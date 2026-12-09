@@ -1,0 +1,1 @@
+You have received Tk 1,250.00 from 01700000000. TrxID FAKE12345A. Reference: order-8. Your new balance is Tk 500.00. This is a fake test message.

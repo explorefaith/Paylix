@@ -1,0 +1,1 @@
+Your balance is Tk 9,999.00. You have received Tk 1,250.00 from 01700000000. TrxID BAL12345FAKE. Reference: order-balance. This is a fake test message.

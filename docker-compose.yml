@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-paylix}
+      POSTGRES_USER: ${POSTGRES_USER:-paylix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paylix-dev-password}
+    volumes:
+      - paylix-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5432:5432"
+
+  api:
+    build:
+      context: ./server
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-paylix}:${POSTGRES_PASSWORD:-paylix-dev-password}@db:5432/${POSTGRES_DB:-paylix}?sslmode=disable
+      PAYLIX_ADDR: :8080
+      PAYLIX_ENV: ${PAYLIX_ENV:-development}
+      PAYLIX_PUBLIC_URL: ${PAYLIX_PUBLIC_URL:-http://localhost:3000}
+      PAYLIX_CORS_ORIGINS: ${PAYLIX_CORS_ORIGINS:-http://localhost:3000}
+      PAYLIX_COOKIE_SECURE: ${PAYLIX_COOKIE_SECURE:-false}
+      PAYLIX_SESSION_TTL_HOURS: ${PAYLIX_SESSION_TTL_HOURS:-168}
+      PAYLIX_MASTER_KEY: ${PAYLIX_MASTER_KEY:-ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=}
+      PAYLIX_RETENTION_DAYS: ${PAYLIX_RETENTION_DAYS:-30}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: ./apps/web
+    environment:
+      INTERNAL_API_URL: http://api:8080
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+volumes:
+  paylix-db:

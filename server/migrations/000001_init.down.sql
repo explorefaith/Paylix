@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS nonces;
+DROP TABLE IF EXISTS webhook_deliveries;
+DROP TABLE IF EXISTS webhooks;
+DROP TABLE IF EXISTS verifications;
+DROP TABLE IF EXISTS transactions;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS api_keys;
+DROP TABLE IF EXISTS allowed_senders;
+DROP TABLE IF EXISTS pairing_codes;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS merchants;
