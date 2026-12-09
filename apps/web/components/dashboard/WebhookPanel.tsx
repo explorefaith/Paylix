@@ -1,0 +1,125 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import type { WebhookSettings } from "@/lib/types";
+
+export function WebhookPanel() {
+  const [hook, setHook] = useState<WebhookSettings | null>(null);
+  const [url, setUrl] = useState("");
+  const [active, setActive] = useState(false);
+  const [secret, setSecret] = useState("");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    api<{ webhook: WebhookSettings | null }>("/v1/webhook")
+      .then((data) => {
+        if (!current || !data.webhook) return;
+        setHook(data.webhook);
+        setUrl(data.webhook.url);
+        setActive(data.webhook.active);
+      })
+      .catch((cause) => {
+        if (current) setError(cause instanceof Error ? cause.message : "Could not load webhook settings.");
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      const data = await api<{ webhook: WebhookSettings; secret?: string }>("/v1/webhook", {
+        method: "PUT",
+        body: { url, active },
+      });
+      setHook(data.webhook);
+      if (data.secret) setSecret(data.secret);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save the webhook.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rotate() {
+    if (!window.confirm("Rotate the signing secret? Your endpoint must use the new secret at once.")) return;
+    setError("");
+    try {
+      const data = await api<{ secret: string }>("/v1/webhook/rotate", { method: "POST" });
+      setSecret(data.secret);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not rotate the secret.");
+    }
+  }
+
+  return (
+    <>
+      <form className="auth-form" onSubmit={save} style={{ maxWidth: 560 }}>
+        <div className="field-group">
+          <label htmlFor="webhook-url">Endpoint URL</label>
+          <input
+            className="input"
+            id="webhook-url"
+            type="url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://example.com/paylix"
+            required
+          />
+          <p className="form-hint">
+            HTTPS only. Private, loopback, and link-local addresses are blocked. Redirects are not
+            followed.
+          </p>
+        </div>
+        <div className="checkbox-row">
+          <input
+            id="webhook-active"
+            type="checkbox"
+            checked={active}
+            onChange={(event) => setActive(event.target.checked)}
+          />
+          <label htmlFor="webhook-active">Send webhook deliveries</label>
+        </div>
+        <button className="button button-quiet" type="submit" disabled={busy} style={{ justifySelf: "start" }}>
+          {busy ? "Saving..." : hook ? "Save webhook" : "Add webhook"}
+        </button>
+      </form>
+      {saved ? <p className="form-hint" style={{ color: "var(--verified)", marginTop: 16 }}>Webhook saved.</p> : null}
+      {error ? (
+        <p className="form-error" role="alert" style={{ marginTop: 16 }}>
+          {error}
+        </p>
+      ) : null}
+      {secret ? (
+        <div className="secret-reveal" style={{ maxWidth: 560 }}>
+          <p>
+            <strong>Signing secret. Copy it now.</strong> It is shown once.
+          </p>
+          <code>{secret}</code>
+        </div>
+      ) : null}
+      <div style={{ marginTop: 32, maxWidth: 560 }}>
+        <p className="form-hint">
+          Paylix sends <code>verification.verified</code> with an <code>X-Paylix-Signature</code>{" "}
+          header in the form <code>t=&lt;unix&gt;,v1=&lt;hmac&gt;</code>. Sign{" "}
+          <code>timestamp + &quot;.&quot; + raw_body</code> with HMAC-SHA256. Reject old timestamps
+          and duplicate delivery IDs. Failed deliveries retry five times with backoff.
+        </p>
+        {hook ? (
+          <button className="text-button danger" type="button" onClick={rotate} style={{ marginTop: 16 }}>
+            Rotate signing secret
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
