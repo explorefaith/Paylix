@@ -1,0 +1,228 @@
+# Local setup
+
+## Prerequisites
+
+- Docker Engine with Compose for the full local stack.
+- For development without Docker: Go 1.23+, Node.js 20.9+ with npm, and PostgreSQL 16.
+- For the Android app: Flutter 3.24+, an Android SDK, and a physical phone or emulator with an SMS
+  service. A physical phone is needed to test real SMS delivery.
+
+No C++, Python, Redis, or AI service is used.
+
+## 1. Environment
+
+From the repository root:
+
+```bash
+cp .env.example .env
+openssl rand -base64 32
+```
+
+Put the generated value in `PAYLIX_MASTER_KEY`. It must decode to exactly 32 bytes. The value in
+`.env.example` is a public development key and is rejected when `PAYLIX_ENV=production`.
+
+Change `POSTGRES_PASSWORD` too. Never commit `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local database credentials |
+| `DATABASE_URL` | API database connection |
+| `PAYLIX_ADDR` | API listen address, default `:8080` |
+| `PAYLIX_ENV` | `development` or `production` |
+| `PAYLIX_PUBLIC_URL` | Public web URL, used for production checks |
+| `PAYLIX_CORS_ORIGINS` | Comma-separated web origins |
+| `PAYLIX_COOKIE_SECURE` | Must be `true` in production |
+| `PAYLIX_SESSION_TTL_HOURS` | Session lifetime |
+| `PAYLIX_MASTER_KEY` | Base64 32-byte key for encrypting SMS, device and webhook secrets |
+| `PAYLIX_RETENTION_DAYS` | Raw SMS retention, default 30 |
+| `INTERNAL_API_URL` | Web server's private API URL |
+| `NEXT_PUBLIC_SITE_URL` | Public site URL for metadata and HSTS |
+
+## 2. Start the stack
+
+```bash
+./scripts/dev.sh
+```
+
+or:
+
+```bash
+docker compose up --build
+```
+
+The API automatically applies migrations on startup. Services:
+
+- Web: http://localhost:3000
+- API: http://localhost:8080
+- Health: http://localhost:8080/health
+- PostgreSQL: localhost:5432
+
+## 3. Seed demo data
+
+With the stack running:
+
+```bash
+docker compose exec api /app/seed
+```
+
+The seed creates a demo merchant and fake data. It prints:
+
+- Email: `demo@paylix.test`
+- Password: `paylix-demo-password`
+- API key: `plx_demo_DEV_ONLY_KEY_do_not_use_in_production`
+- Device secret: `demo-device-secret-do-not-use-in-production`
+
+The seed refuses to run when `PAYLIX_ENV=production`. The credentials are public test values. Do not
+reuse them.
+
+## 4. Run the end-to-end API check
+
+The script registers a merchant, adds a sender, creates a key, pairs a device, uploads a fake
+payment SMS, verifies it twice, and makes two simultaneous claims. It also checks pairing-code
+reuse, OTP rejection, nonce replay, webhook save and secret rotation.
+
+```bash
+PAYLIX_API_URL=http://localhost:8080 node scripts/e2e.mjs
+```
+
+Expected output includes:
+
+```text
+verify and repeat verified verified
+simultaneous claims already_used, verified
+mismatch and not found amount_mismatch not_found
+OTP upload rejected 422
+nonce replay 409
+webhook save and secret rotation https://example.com/paylix-e2e
+```
+
+The fake SMS is not real bKash or Nagad data.
+
+## 5. Development without Docker
+
+Start PostgreSQL 16 and create a database. Then:
+
+```bash
+cd server
+export DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable'
+export PAYLIX_MASTER_KEY="$(openssl rand -base64 32)"
+export PAYLIX_ENV=development
+export PAYLIX_CORS_ORIGINS=http://localhost:3000
+go run ./cmd/api
+```
+
+In another terminal:
+
+```bash
+cd server
+go run ./cmd/seed
+```
+
+In a third terminal:
+
+```bash
+cd apps/web
+printf 'INTERNAL_API_URL=http://127.0.0.1:8080\nNEXT_PUBLIC_SITE_URL=http://localhost:3000\n' > .env.local
+npm install
+npm run dev
+```
+
+The web app proxies `/backend/*` to the API with its server-side `INTERNAL_API_URL`, so the browser
+does not need a second CORS origin.
+
+## 6. Android app
+
+The Flutter project is in `apps/mobile`. The Android SMS receiver, encrypted local queue, signed
+uploads and foreground service are in
+`apps/mobile/android/app/src/main/kotlin/bd/paylix/app`.
+
+Prepare:
+
+```bash
+cd apps/mobile
+flutter pub get
+```
+
+Point the app at the API. A local emulator reaches the host at `10.0.2.2`:
+
+```bash
+flutter run --dart-define=PAYLIX_API_URL=http://10.0.2.2:8080
+```
+
+For a phone on the same network, use the host's LAN URL and set a matching
+`PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The Android network security config
+allows cleartext only to `10.0.2.2`, `localhost` and `127.0.0.1`.
+
+Build an APK:
+
+```bash
+flutter build apk --debug --dart-define=PAYLIX_API_URL=https://api.example.com
+```
+
+The current Gradle release block uses the debug signing key. Configure a private release keystore
+before distributing the APK.
+
+Flow:
+
+1. Install on the phone that receives the payment SMS.
+2. Read the permission explanation and allow SMS and notifications. On Android 13+, allow
+   notifications or the persistent service notification cannot be seen in the shade.
+3. In the web dashboard, pair a phone and scan the 5-minute QR code.
+4. Choose the local allowed senders and test with a fake payment before using real orders.
+5. Android may stop background work to save power. Use the app's status screen and the persistent
+   notification. Do not hide or disable the notification.
+
+The app has no iOS target.
+
+## 7. Tests
+
+```bash
+./scripts/test.sh
+```
+
+This runs:
+
+```bash
+gofmt check
+go vet ./...
+go test ./...
+npm run lint
+npm run build
+```
+
+The script also runs the concurrency test when `PAYLIX_TEST_DATABASE_URL` is set, and checks
+Flutter formatting and static analysis when `flutter` and `dart` are installed. The PostgreSQL
+integration tests need a database:
+
+```bash
+cd server
+PAYLIX_TEST_DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable' \
+  go test ./internal/store -run 'TestConcurrentClaims|TestCleanupDeletesExpiredMessages' -v
+```
+
+The test uses a new merchant each run and is safe to repeat.
+
+Flutter static analysis and APK builds must be run on a machine with Flutter and the Android SDK:
+
+```bash
+cd apps/mobile
+dart format --set-exit-if-changed lib
+flutter analyze
+flutter build apk --debug
+```
+
+## 8. Production checklist
+
+- Set `PAYLIX_ENV=production` and `PAYLIX_COOKIE_SECURE=true`.
+- Use HTTPS for `PAYLIX_PUBLIC_URL` and every CORS origin.
+- Generate a new 32-byte master key. Back it up securely; rotation is not automated.
+- Use a database account with the minimum required rights and TLS on `DATABASE_URL`.
+- Put the API and web app behind a TLS reverse proxy. Do not expose PostgreSQL.
+- Set a strict CORS allowlist. Do not use wildcards.
+- Run migrations in a controlled release step and back up the database first.
+- Configure real webhook URLs only after testing signature verification.
+- Replace fake SMS samples with anonymized real bKash and Nagad messages and update the parser.
+- Complete the legal review and a separate security audit before live orders.
+- Configure alerting for 5xx errors, webhook failures, database health, and disk usage.
+- Android release: use a private keystore, review foreground service behavior on current Android
+  versions, and test on the seller's actual phone model.

@@ -1,0 +1,155 @@
+# Paylix
+
+Payment SMS verification for online sellers in Bangladesh. A seller installs a Paylix Android app
+on a phone they own. The app forwards payment SMS from allowlisted senders to the Paylix server. The
+server extracts the amount, TrxID, sender number, reference and time. The seller's store calls the
+verify API before it fulfils an order.
+
+Paylix never receives, holds or transfers money. It is not affiliated with bKash or Nagad.
+
+> **Early development.** This is a working preview, not a launched product. The SMS parser is
+> **unconfirmed** because no real, anonymized bKash or Nagad messages were available. The samples in
+> `server/testdata` are fake. Do not use Paylix to decide live orders until real samples are tested,
+> the policy is reviewed by a lawyer, and an independent security audit is complete.
+
+There are no testimonials, customer counts, partner claims or invented licenses in this repository.
+
+## What is built
+
+- Go API with PostgreSQL 16, pgx and golang-migrate.
+- Argon2id passwords, hashed sessions, CSRF, revocable hashed API keys and a strict CORS allowlist.
+- One-time 5-minute device pairing and HMAC-signed device requests with timestamp and nonce replay
+  protection.
+- bKash and Nagad parser scaffolds with fake test data, OTP/PIN rejection, encrypted raw SMS and a
+  30-day retention job.
+- Atomic TrxID claims with idempotent order IDs. Two simultaneous claims produce one `verified` and
+  one `already_used`.
+- HMAC-signed webhooks with SSRF protection, retries and backoff.
+- Next.js web app: landing page, policy, register, login and a dashboard with devices, pairing QR,
+  allowed senders, API keys, transactions and webhook settings.
+- Flutter Android app with a native SMS receiver, foreground service, encrypted offline queue,
+  signed uploads and visible notification.
+- Docker Compose for PostgreSQL, API and web.
+
+The landing page uses a ruled-notebook direction with a calm paper palette, EB Garamond, Caveat only
+inside the notebook, hand-drawn writing and a green verification stamp.
+
+## Stack
+
+| Part | Technology |
+|---|---|
+| API | Go 1.23, standard library HTTP, pgx, golang-migrate |
+| Database | PostgreSQL 16 |
+| Web | Next.js 16 App Router, TypeScript, Tailwind CSS |
+| Mobile UI | Flutter |
+| Android SMS and service | Kotlin |
+| Local stack | Docker Compose |
+
+No Redis, C++, Python or AI parsing is used.
+
+## Quick start
+
+Prerequisites: Docker Compose, or Go 1.23+, Node 20.9+ and PostgreSQL 16.
+
+```bash
+cp .env.example .env
+openssl rand -base64 32
+# Put the generated value in PAYLIX_MASTER_KEY, then:
+./scripts/dev.sh
+```
+
+Open:
+
+- Web: http://localhost:3000
+- API health: http://localhost:8080/health
+
+Seed fake demo data:
+
+```bash
+docker compose exec api /app/seed
+```
+
+Demo login: `demo@paylix.test` / `paylix-demo-password`. These are public development credentials.
+The seed refuses to run in production.
+
+Run the real end-to-end API check while the stack is up:
+
+```bash
+node scripts/e2e.mjs
+```
+
+The script registers a new merchant, pairs a device, uploads a fake SMS, verifies it, repeats the
+verify, and makes two simultaneous claims. Full setup and production notes are in
+[docs/setup.md](docs/setup.md).
+
+## Verify API
+
+```bash
+curl -X POST http://localhost:8080/v1/verify \
+  -H 'Authorization: Bearer plx_YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{"provider":"bkash","trx_id":"FAKE12345A","amount":125000,"order_id":"order-8"}'
+```
+
+`amount` is an integer in paisa. Results: `verified`, `not_found`, `amount_mismatch`,
+`already_used`. The full API is documented in [docs/api.md](docs/api.md).
+
+## Android app
+
+```bash
+cd apps/mobile
+flutter pub get
+flutter run --dart-define=PAYLIX_API_URL=http://10.0.2.2:8080
+```
+
+The app must run on a phone that receives the payment SMS. It asks for SMS and notification
+permissions with a clear explanation, shows a persistent foreground notification, drops
+non-allowlisted and OTP/PIN messages on the phone, and keeps an encrypted queue for retry.
+
+A real APK build was not run in the environment used to create this repository because Flutter and
+the Android SDK were unavailable. See [docs/setup.md](docs/setup.md) for build and test commands.
+
+## Repository layout
+
+```text
+apps/mobile/        Flutter app, Kotlin SMS receiver and foreground service
+apps/web/           Next.js site and dashboard
+server/             Go API, parser, migrations, tests and fake testdata
+docs/               API, setup, security and decisions
+scripts/            dev, test and end-to-end scripts
+docker-compose.yml  PostgreSQL, API and web
+```
+
+## Tests
+
+```bash
+./scripts/test.sh
+```
+
+This checks Go formatting, runs `go vet`, unit tests, ESLint and a production web build. The
+PostgreSQL integration tests cover simultaneous claims and SMS retention:
+
+```bash
+cd server
+PAYLIX_TEST_DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable' \
+  go test ./internal/store -run 'TestConcurrentClaims|TestCleanupDeletesExpiredMessages' -v
+```
+
+## Security and known limits
+
+Read [docs/security.md](docs/security.md) before a launch. Key limits:
+
+- The parser is unconfirmed until real, anonymized messages are tested.
+- No independent audit, email verification, password reset, MFA or shared rate limiting yet.
+- Webhook delivery is at-least-once.
+- Android background execution is controlled by the operating system; test the seller's phone.
+- The policy is a draft that needs a Bangladesh-qualified lawyer.
+
+## Decisions
+
+Architecture and product choices are recorded in [docs/decisions.md](docs/decisions.md).
+
+## Contact
+
+- GitHub: [github.com/explorearafat](https://github.com/explorearafat)
+- Facebook: [facebook.com/exploreeyasin](https://facebook.com/exploreeyasin)
