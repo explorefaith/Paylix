@@ -1,0 +1,94 @@
+package config
+
+import (
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Addr          string
+	Env           string
+	DatabaseURL   string
+	PublicURL     string
+	CORSOrigins   []string
+	CookieSecure  bool
+	SessionTTL    time.Duration
+	MasterKey     []byte
+	RetentionDays int
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		Addr:          env("PAYLIX_ADDR", ":8080"),
+		Env:           env("PAYLIX_ENV", "development"),
+		DatabaseURL:   env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
+		PublicURL:     strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
+		CORSOrigins:   split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
+		SessionTTL:    time.Duration(envInt("PAYLIX_SESSION_TTL_HOURS", 168)) * time.Hour,
+		RetentionDays: envInt("PAYLIX_RETENTION_DAYS", 30),
+	}
+	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("PAYLIX_COOKIE_SECURE: %w", err)
+	}
+	cfg.CookieSecure = secure
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("PAYLIX_MASTER_KEY"))
+	if err != nil || len(key) != 32 {
+		return Config{}, errors.New("PAYLIX_MASTER_KEY must be a base64-encoded 32-byte key")
+	}
+	cfg.MasterKey = key
+	if cfg.SessionTTL <= 0 {
+		return Config{}, errors.New("PAYLIX_SESSION_TTL_HOURS must be positive")
+	}
+	if cfg.RetentionDays < 1 || cfg.RetentionDays > 365 {
+		return Config{}, errors.New("PAYLIX_RETENTION_DAYS must be between 1 and 365")
+	}
+	if cfg.Env == "production" {
+		if string(cfg.MasterKey) == "dev-only-32-byte-key-do-not-use-" {
+			return Config{}, errors.New("PAYLIX_MASTER_KEY must not use the development default in production")
+		}
+		if !cfg.CookieSecure {
+			return Config{}, errors.New("PAYLIX_COOKIE_SECURE must be true in production")
+		}
+		if !strings.HasPrefix(cfg.PublicURL, "https://") {
+			return Config{}, errors.New("PAYLIX_PUBLIC_URL must use https in production")
+		}
+		for _, origin := range cfg.CORSOrigins {
+			if !strings.HasPrefix(origin, "https://") {
+				return Config{}, errors.New("CORS origins must use https in production")
+			}
+		}
+	}
+	return cfg, nil
+}
+
+func env(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	value, err := strconv.Atoi(env(key, strconv.Itoa(fallback)))
+	if err != nil {
+		return fallback
+	}
+	return value
+}
+
+func split(value string) []string {
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if item := strings.TrimSpace(part); item != "" {
+			result = append(result, item)
+		}
+	}
+	return result
+}

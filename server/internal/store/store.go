@@ -1,0 +1,147 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
+)
+
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func Open(ctx context.Context, url string) (*Store, error) {
+	config, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("parse database url: %w", err)
+	}
+	config.MaxConns = 10
+	config.MinConns = 1
+	config.MaxConnLifetime = time.Hour
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping database: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+func (s *Store) Close() {
+	s.pool.Close()
+}
+
+func (s *Store) Pool() *pgxpool.Pool {
+	return s.pool
+}
+
+type Merchant struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type AuthSession struct {
+	ID           string
+	MerchantID   string
+	CSRFToken    string
+	ExpiresAt    time.Time
+	Email        string
+	MerchantMade time.Time
+}
+
+type Device struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
+	RevokedAt  *time.Time `json:"revoked_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+type DeviceAuth struct {
+	ID              string
+	MerchantID      string
+	SecretEncrypted []byte
+	RevokedAt       *time.Time
+}
+
+type APIKey struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+type APIKeyAuth struct {
+	ID         string
+	MerchantID string
+}
+
+type AllowedSender struct {
+	ID       string    `json:"id"`
+	Provider string    `json:"provider"`
+	SenderID string    `json:"sender_id"`
+	AddedAt  time.Time `json:"created_at"`
+}
+
+type MessageRecord struct {
+	ID           string
+	MerchantID   string
+	DeviceID     string
+	Provider     string
+	RawEncrypted []byte
+	Status       string
+	ReceivedAt   time.Time
+	DeleteAfter  time.Time
+}
+
+type TransactionInput struct {
+	Provider     string
+	TrxID        string
+	AmountPaisa  int64
+	SenderNumber string
+	Reference    string
+	OccurredAt   time.Time
+}
+
+type Transaction struct {
+	ID             string     `json:"id"`
+	Provider       string     `json:"provider"`
+	TrxID          string     `json:"trx_id"`
+	AmountPaisa    int64      `json:"amount_paisa"`
+	SenderNumber   string     `json:"sender_number"`
+	Reference      string     `json:"reference"`
+	OccurredAt     time.Time  `json:"occurred_at"`
+	ClaimedOrderID *string    `json:"claimed_order_id"`
+	ClaimedAt      *time.Time `json:"claimed_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
+type Webhook struct {
+	ID        string    `json:"id"`
+	URL       string    `json:"url"`
+	Active    bool      `json:"active"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Delivery struct {
+	ID            string
+	WebhookID     string
+	URL           string
+	Secret        []byte
+	Event         string
+	Payload       []byte
+	Attempt       int
+	NextAttemptAt time.Time
+}

@@ -1,0 +1,227 @@
+package httpx
+
+import (
+	"crypto/subtle"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"time"
+
+	"paylix/server/internal/crypto"
+	"paylix/server/internal/device"
+	"paylix/server/internal/store"
+)
+
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Pragma", "no-cache")
+		if s.cfg.CookieSecure {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) cors(next http.Handler) http.Handler {
+	allowed := map[string]bool{}
+	for _, origin := range s.cfg.CORSOrigins {
+		allowed[origin] = true
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			if !allowed[origin] {
+				writeError(w, http.StatusForbidden, "origin is not allowed")
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-CSRF-Token, X-Device-Id, X-Timestamp, X-Nonce, X-Signature")
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) logging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(recorder, r)
+		log.Printf("%s %s %d %s", r.Method, r.URL.Path, recorder.status, time.Since(start).Round(time.Millisecond))
+	})
+}
+
+func (s *Server) recoverPanic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				log.Printf("panic: %v\n%s", recovered, debug.Stack())
+				writeError(w, http.StatusInternalServerError, "internal server error")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) session(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie("paylix_session")
+		if err != nil || cookie.Value == "" {
+			writeError(w, http.StatusUnauthorized, "sign in required")
+			return
+		}
+		authSession, err := s.store.SessionByToken(r.Context(), crypto.SHA256(cookie.Value))
+		if err != nil {
+			if err == store.ErrNotFound {
+				writeError(w, http.StatusUnauthorized, "sign in required")
+				return
+			}
+			log.Printf("read session: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		state := sessionState{ID: authSession.ID, MerchantID: authSession.MerchantID, Email: authSession.Email, CSRF: authSession.CSRFToken, CreatedAt: authSession.MerchantMade}
+		next.ServeHTTP(w, r.WithContext(withSession(r.Context(), state)))
+	})
+}
+
+func (s *Server) web(next http.Handler) http.Handler {
+	return s.session(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			session, _ := sessionFrom(r.Context())
+			header := r.Header.Get("X-CSRF-Token")
+			if header == "" || subtle.ConstantTimeCompare([]byte(header), []byte(session.CSRF)) != 1 {
+				writeError(w, http.StatusForbidden, "CSRF token is missing or invalid")
+				return
+			}
+			origin := r.Header.Get("Origin")
+			if origin != "" && !slices.Contains(s.cfg.CORSOrigins, origin) {
+				writeError(w, http.StatusForbidden, "origin is not allowed")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+func (s *Server) apiKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") {
+			writeError(w, http.StatusUnauthorized, "API key required")
+			return
+		}
+		raw := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
+		if !strings.HasPrefix(raw, "plx_") || len(raw) < 30 {
+			writeError(w, http.StatusUnauthorized, "API key required")
+			return
+		}
+		key, err := s.store.APIKeyByHash(r.Context(), crypto.SHA256(raw))
+		if err != nil {
+			if err == store.ErrNotFound {
+				writeError(w, http.StatusUnauthorized, "API key is invalid or revoked")
+				return
+			}
+			log.Printf("read api key: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if err := s.store.TouchAPIKey(r.Context(), key.ID); err != nil {
+			log.Printf("touch api key: %v", err)
+		}
+		next.ServeHTTP(w, r.WithContext(withAPIKey(r.Context(), key)))
+	})
+}
+
+func (s *Server) device(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deviceID := r.Header.Get("X-Device-Id")
+		timestamp := r.Header.Get("X-Timestamp")
+		nonce := r.Header.Get("X-Nonce")
+		signature := r.Header.Get("X-Signature")
+		if deviceID == "" || !device.ValidTimestamp(timestamp, time.Now()) || !device.ValidNonce(nonce) || signature == "" {
+			writeError(w, http.StatusUnauthorized, "device signature is invalid")
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
+		if err != nil {
+			writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
+			return
+		}
+		authDevice, err := s.store.DeviceAuthByID(r.Context(), deviceID)
+		if err != nil {
+			if err == store.ErrNotFound {
+				writeError(w, http.StatusUnauthorized, "device is invalid or revoked")
+				return
+			}
+			log.Printf("read device: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if authDevice.RevokedAt != nil {
+			writeError(w, http.StatusUnauthorized, "device is invalid or revoked")
+			return
+		}
+		secret, err := s.encryptor.Decrypt(authDevice.SecretEncrypted, []byte("device-secret"))
+		if err != nil {
+			log.Printf("decrypt device secret: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		message := device.SigningString(r.Method, r.URL.Path, timestamp, nonce, body)
+		if !crypto.HMACEqual(signature, secret, []byte(message)) {
+			writeError(w, http.StatusUnauthorized, "device signature is invalid")
+			return
+		}
+		if err := s.store.UseNonce(r.Context(), authDevice.ID, nonce); err != nil {
+			if err == store.ErrConflict {
+				writeError(w, http.StatusConflict, "request nonce was already used")
+				return
+			}
+			log.Printf("store nonce: %v", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if err := s.store.TouchDevice(r.Context(), authDevice.ID); err != nil {
+			log.Printf("touch device: %v", err)
+		}
+		r.Body = io.NopCloser(strings.NewReader(string(body)))
+		state := deviceState{ID: authDevice.ID, MerchantID: authDevice.MerchantID}
+		next.ServeHTTP(w, r.WithContext(withDevice(r.Context(), state)))
+	})
+}
+
+func (s *Server) clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}

@@ -1,0 +1,5 @@
+paylix-api
+coverage.out
+*.log
+Dockerfile
+.dockerignore
