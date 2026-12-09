@@ -75,7 +75,9 @@ class _SendersScreenState extends State<SendersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Allowed senders')),
+      appBar: AppBar(
+        title: const Text('Allowed senders', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -84,7 +86,7 @@ class _SendersScreenState extends State<SendersScreen> {
             children: [
               const Text('Choose which senders this phone may forward. Paylix still checks the same list on the server.'),
               const SizedBox(height: 8),
-              const Text('Add or remove senders in the Paylix dashboard, then refresh here.', style: TextStyle(color: muted, fontSize: 14)),
+              Text('Add or remove senders in the Paylix dashboard, then refresh here.', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 24),
               if (_loading) const Center(child: CircularProgressIndicator()),
               if (_error != null) ...[
@@ -100,7 +102,7 @@ class _SendersScreenState extends State<SendersScreen> {
                     return CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _selected.contains(sender.key),
-                      title: Text(sender.senderId, style: const TextStyle(fontSize: 20)),
+                      title: Text(sender.senderId, style: Theme.of(context).textTheme.titleMedium),
                       subtitle: Text(sender.providerName),
                       controlAffinity: ListTileControlAffinity.leading,
                       onChanged: (value) {

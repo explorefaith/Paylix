@@ -20,7 +20,7 @@ android {
 
     defaultConfig {
         applicationId = "bd.paylix.app"
-        minSdk = 23
+        minSdk = flutter.minSdkVersion
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
@@ -30,6 +30,7 @@ android {
         release {
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

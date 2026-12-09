@@ -46,7 +46,7 @@ class ApiClient {
   }
 
   Future<List<AllowedSender>> senders(DeviceConfig config) async {
-    final path = '/v1/device/senders';
+    const path = '/v1/device/senders';
     final response = await http
         .get(_uri(path), headers: _deviceHeaders(config, 'GET', path, const <int>[]))
         .timeout(const Duration(seconds: 15));

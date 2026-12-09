@@ -17,6 +17,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   PermissionState? _permissions;
   bool _busy = false;
+  bool _opening = false;
   String? _error;
 
   @override
@@ -55,12 +56,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _openPairing() async {
-    final result = await Navigator.of(context).push<DeviceConfig>(
-      MaterialPageRoute(builder: (_) => const PairingScreen()),
-    );
-    if (!mounted) return;
-    if (result != null) {
-      widget.onPaired(result);
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final result = await Navigator.of(context).push<DeviceConfig>(
+        MaterialPageRoute(builder: (_) => const PairingScreen()),
+      );
+      if (!mounted) return;
+      if (result != null) {
+        widget.onPaired(result);
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
@@ -71,8 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final permissions = _permissions;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Paylix', style: TextStyle(fontSize: 26)),
-        toolbarHeight: 72,
+        title: const Text('Paylix', maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -88,9 +94,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 'Paylix reads payment SMS from senders you allow and sends them to your Paylix account. Your store asks Paylix before it fulfils an order.',
               ),
               const SizedBox(height: 32),
-              _Explainer(icon: Icons.sms_outlined, title: 'Only allowed senders', body: 'The phone checks the sender first. Messages from every other sender stay on the phone.'),
-              _Explainer(icon: Icons.lock_outline, title: 'OTPs and PINs stay away', body: 'Messages that look like an OTP or PIN are dropped on this phone and never uploaded.'),
-              _Explainer(icon: Icons.visibility_outlined, title: 'A visible foreground service', body: 'Android shows a persistent notification while forwarding is on. Paylix has no hidden or stealth mode.'),
+              const _Explainer(icon: Icons.sms_outlined, title: 'Only allowed senders', body: 'The phone checks the sender first. Messages from every other sender stay on the phone.'),
+              const _Explainer(icon: Icons.lock_outline, title: 'OTPs and PINs stay away', body: 'Messages that look like an OTP or PIN are dropped on this phone and never uploaded.'),
+              const _Explainer(icon: Icons.visibility_outlined, title: 'A visible foreground service', body: 'Android shows a persistent notification while forwarding is on. Paylix has no hidden or stealth mode.'),
               const SizedBox(height: 32),
               Text('Permissions', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -111,12 +117,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ] else
                 FilledButton(
-                  onPressed: _openPairing,
+                  onPressed: _opening ? null : _openPairing,
                   child: const Text('Pair this phone'),
                 ),
               if (!_ready && permissions != null) ...[
                 const SizedBox(height: 12),
-                const Text('Both permissions are required for a paired phone that can forward payment messages.', style: TextStyle(color: muted, fontSize: 14)),
+                Text('Both permissions are required for a paired phone that can forward payment messages.', style: Theme.of(context).textTheme.bodySmall),
               ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
@@ -125,9 +131,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 32),
               const Divider(),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Paylix is independent and not affiliated with bKash or Nagad. It never holds or moves money. It is in early development.',
-                style: TextStyle(color: muted, fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -160,9 +166,9 @@ class _Explainer extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 2),
-                Text(body, style: const TextStyle(color: muted, fontSize: 16, height: 1.45)),
+                Text(body, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: muted)),
               ],
             ),
           ),
@@ -187,7 +193,13 @@ class _PermissionRow extends StatelessWidget {
           Icon(granted ? Icons.check_circle_outline : Icons.circle_outlined, color: granted ? verified : muted, size: 20),
           const SizedBox(width: 12),
           Expanded(child: Text(label)),
-          Text(granted ? 'Allowed' : 'Not allowed', style: TextStyle(color: granted ? verified : muted, fontSize: 15)),
+          Flexible(
+            child: Text(
+              granted ? 'Allowed' : 'Not allowed',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: granted ? verified : muted),
+            ),
+          ),
         ],
       ),
     );

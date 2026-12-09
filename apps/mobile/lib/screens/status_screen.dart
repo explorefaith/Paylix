@@ -24,6 +24,7 @@ class _StatusScreenState extends State<StatusScreen> {
   PermissionState? _permissions;
   Timer? _timer;
   String? _error;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -56,6 +57,8 @@ class _StatusScreenState extends State<StatusScreen> {
   }
 
   Future<void> _toggle() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       if (_status?.running == true) {
         await DeviceChannel.pause();
@@ -65,6 +68,8 @@ class _StatusScreenState extends State<StatusScreen> {
       await _refresh();
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not change forwarding.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -113,15 +118,14 @@ class _StatusScreenState extends State<StatusScreen> {
             : 'Forwarding is paused.';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Paylix', style: TextStyle(fontSize: 26)),
-        toolbarHeight: 72,
+        title: const Text('Paylix', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 24),
             child: Center(
               child: Text(
                 running ? 'On' : 'Off',
-                style: TextStyle(color: running ? verified : muted, fontSize: 16),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: running ? verified : muted),
               ),
             ),
           ),
@@ -137,7 +141,7 @@ class _StatusScreenState extends State<StatusScreen> {
               const SizedBox(height: 24),
               Text(statusText, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 8),
-              Text(_config.deviceName, style: const TextStyle(color: muted, fontSize: 16)),
+              Text(_config.deviceName, style: Theme.of(context).textTheme.bodySmall),
               if (!permissionsReady) ...[
                 const SizedBox(height: 16),
                 OutlinedButton(onPressed: () => DeviceChannel.openSettings(), child: const Text('Open Android settings')),
@@ -156,7 +160,7 @@ class _StatusScreenState extends State<StatusScreen> {
               ),
               const SizedBox(height: 32),
               FilledButton(
-                onPressed: _toggle,
+                onPressed: _busy ? null : _toggle,
                 child: Text(running ? 'Pause forwarding' : 'Resume forwarding'),
               ),
               const SizedBox(height: 12),
@@ -169,9 +173,9 @@ class _StatusScreenState extends State<StatusScreen> {
               const _Step(number: '3', text: 'The message waits in an encrypted local queue.'),
               const _Step(number: '4', text: 'Paylix signs the upload and keeps retrying while offline.'),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'The foreground service is visible in the notification shade. Paylix does not hide the app, its icon, or its notification. Pausing stops forwarding without unpairing.',
-                style: TextStyle(color: muted, fontSize: 14, height: 1.5),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 32),
               const Divider(),
@@ -199,8 +203,8 @@ class _Count extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value, style: const TextStyle(fontSize: 32, color: ink)),
-        Text(label, style: const TextStyle(color: muted, fontSize: 14)),
+        Text(value, style: Theme.of(context).textTheme.headlineMedium),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }
@@ -220,11 +224,11 @@ class _Step extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 24,
-            height: 24,
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            padding: const EdgeInsets.all(4),
             alignment: Alignment.center,
             decoration: BoxDecoration(border: Border.all(color: ruled), shape: BoxShape.circle),
-            child: Text(number, style: const TextStyle(fontSize: 13)),
+            child: Text(number, style: Theme.of(context).textTheme.bodySmall),
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(text, style: const TextStyle(height: 1.45))),

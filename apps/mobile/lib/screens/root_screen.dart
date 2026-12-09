@@ -24,6 +24,10 @@ class _RootScreenState extends State<RootScreen> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final config = await SecureConfig.load();
       if (!mounted) return;
@@ -46,7 +50,23 @@ class _RootScreenState extends State<RootScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_error != null) {
-      return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!))));
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: _load, child: const Text('Try again')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     }
     if (_config == null) {
       return OnboardingScreen(

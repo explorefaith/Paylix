@@ -149,7 +149,9 @@ class _PairingScreenState extends State<PairingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pair this phone')),
+      appBar: AppBar(
+        title: const Text('Pair this phone', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
@@ -159,13 +161,15 @@ class _PairingScreenState extends State<PairingScreen> {
               const Text('Scan the one-time code from your Paylix dashboard. It expires after five minutes.'),
               const SizedBox(height: 24),
               Container(
-                height: 260,
                 decoration: BoxDecoration(border: Border.all(color: ruled), color: soft),
                 clipBehavior: Clip.antiAlias,
                 child: _cameraAllowed == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
                     : _cameraAllowed!
-                        ? MobileScanner(controller: _scanner, onDetect: _detected)
+                        ? SizedBox(
+                            height: 260,
+                            child: MobileScanner(controller: _scanner, onDetect: _detected),
+                          )
                         : Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
@@ -208,9 +212,9 @@ class _PairingScreenState extends State<PairingScreen> {
                 child: Text(_busy ? 'Pairing...' : 'Pair phone'),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Pairing returns a device secret. The app uses it to sign every message upload. You can revoke this phone from the dashboard.',
-                style: TextStyle(color: muted, fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
