@@ -20,8 +20,11 @@ const sections = [
 export default function PolicyPage() {
   return (
     <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <SiteHeader />
-      <main className="policy-page">
+      <main className="policy-page" id="main">
         <div className="shell">
           <header className="policy-header">
             <h1>Policy</h1>
@@ -188,8 +191,14 @@ export default function PolicyPage() {
                 <h2>Contact</h2>
                 <p>
                   For privacy, deletion, or policy questions, contact the developer through{" "}
-                  <a href="https://github.com/explorearafat">github.com/explorearafat</a> or{" "}
-                  <a href="https://facebook.com/exploreeyasin">facebook.com/exploreeyasin</a>. Do not
+                  <a href="https://github.com/explorearafat" rel="noreferrer noopener" target="_blank">
+                    github.com/explorearafat
+                  </a>{" "}
+                  or{" "}
+                  <a href="https://facebook.com/exploreeyasin" rel="noreferrer noopener" target="_blank">
+                    facebook.com/exploreeyasin
+                  </a>
+                  .{" "}Do not
                   send a PIN, OTP, password, or full API key in a message.
                 </p>
                 <p>Last updated: 9 December 2026. Draft, pending legal review.</p>

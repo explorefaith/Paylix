@@ -7,8 +7,11 @@ export const metadata: Metadata = { title: "Create an account" };
 export default function RegisterPage() {
   return (
     <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <SiteHeader />
-      <main className="auth-page">
+      <main className="auth-page" id="main">
         <div className="auth-card">
           <h1 className="auth-title">Create your account.</h1>
           <p className="auth-intro">

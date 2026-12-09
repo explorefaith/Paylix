@@ -96,6 +96,9 @@ export function Dashboard() {
 
   return (
     <div className="dashboard-page">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <header className="dashboard-top">
         <div className="shell dashboard-top-inner">
           <Brand small />
@@ -107,7 +110,7 @@ export function Dashboard() {
           </div>
         </div>
       </header>
-      <div className="shell dashboard-layout">
+      <main className="shell dashboard-layout" id="main">
         <nav className="dashboard-nav" aria-label="Dashboard">
           {sectionButtons}
           <Link className="text-button" href="/" style={{ paddingLeft: 16 }}>
@@ -115,7 +118,7 @@ export function Dashboard() {
           </Link>
         </nav>
         <div className="dashboard-main">
-          <div className="dashboard-tabs-mobile" aria-label="Dashboard sections">
+          <div className="dashboard-tabs-mobile" role="navigation" aria-label="Dashboard sections">
             {sectionButtons}
           </div>
           <div className="dashboard-heading">
@@ -132,7 +135,7 @@ export function Dashboard() {
             {section === "webhook" ? <WebhookPanel /> : null}
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

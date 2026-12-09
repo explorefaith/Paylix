@@ -12,7 +12,8 @@
   --muted: #5d6a83;
   --panel: #f4f7fc;
   --soft: #eef3fa;
-  --step-0: 0.75rem;
+  --field: #7c8aa3;
+  --step-0: 0.85rem;
   --step-1: 1rem;
   --step-2: 1.333rem;
   --step-3: 1.777rem;
@@ -32,6 +33,7 @@
     --muted: #a4b0c4;
     --panel: #17202e;
     --soft: #1b2534;
+    --field: #55688c;
     color-scheme: dark;
   }
 }
@@ -41,7 +43,7 @@
 }
 
 html {
-  font-size: 19px;
+  font-size: 118.75%;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
@@ -55,7 +57,6 @@ body {
   line-height: 1.55;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
-  overflow-x: clip;
 }
 
 ::selection {
@@ -243,6 +244,18 @@ ol {
   color: var(--paper);
 }
 
+.button:active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.button-secondary:active {
+  background: var(--pen);
+  border-color: var(--pen);
+  color: var(--paper);
+}
+
 .button-small {
   min-height: 40px;
   padding: 8px 16px;
@@ -262,6 +275,11 @@ ol {
   border-color: var(--margin);
   background: transparent;
   color: var(--margin);
+}
+
+.button-quiet:active {
+  border-color: var(--pen);
+  color: var(--pen);
 }
 
 .button:disabled {
@@ -301,6 +319,11 @@ ol {
   text-decoration: underline;
 }
 
+.site-nav-link[aria-current="page"] {
+  color: var(--pen);
+  text-decoration: underline;
+}
+
 .site-footer {
   border-top: 1px solid var(--ruled);
   margin-top: 96px;
@@ -328,7 +351,7 @@ ol {
 
 .footer-brand .fine {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--step-0);
   max-width: 42ch;
 }
 
@@ -368,7 +391,7 @@ ol {
   justify-content: space-between;
   gap: 16px;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--step-0);
 }
 
 .auth-page {
@@ -379,7 +402,7 @@ ol {
 }
 
 .auth-card {
-  width: min(440px, calc(100vw - 48px));
+  width: min(440px, calc(100% - 48px));
 }
 
 .auth-title {
@@ -416,10 +439,16 @@ ol {
   width: 100%;
   min-height: 48px;
   padding: 8px 12px;
-  border: 1px solid var(--ruled);
+  border: 1px solid var(--field);
   border-radius: 2px;
   background: var(--paper);
   color: var(--ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .input:hover,
@@ -429,8 +458,8 @@ ol {
 
 .form-hint {
   color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.45;
+  font-size: var(--step-0);
+  line-height: 1.5;
 }
 
 .form-error {
@@ -448,6 +477,10 @@ ol {
 
 .auth-switch a {
   color: var(--pen);
+}
+
+.auth-switch a:hover {
+  color: var(--margin);
 }
 
 .policy-page {
@@ -606,6 +639,10 @@ ol {
   color: var(--ink);
 }
 
+.dashboard-nav button:active {
+  color: var(--pen);
+}
+
 .dashboard-nav button[aria-current="page"] {
   border-left-color: var(--margin);
   color: var(--ink);
@@ -704,6 +741,10 @@ ol {
   text-underline-offset: 0.2em;
 }
 
+.text-button:hover {
+  text-decoration-thickness: 2px;
+}
+
 .text-button.danger {
   color: var(--margin);
 }
@@ -732,7 +773,7 @@ ol {
 
 .secret-reveal code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
+  font-size: var(--step-0);
 }
 
 .secret-reveal p {
@@ -786,7 +827,7 @@ ol {
   border: 1px solid var(--ruled);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--step-0);
   white-space: nowrap;
 }
 
@@ -805,6 +846,8 @@ ol {
   width: 18px;
   height: 18px;
   accent-color: var(--pen);
+  outline: 1px solid var(--field);
+  outline-offset: 2px;
 }
 
 .dashboard-loading {
@@ -868,7 +911,7 @@ ol {
     background: transparent;
     color: var(--muted);
     padding: 6px 12px;
-    font-size: 0.7rem;
+    font-size: var(--step-0);
     white-space: nowrap;
   }
 
@@ -937,7 +980,7 @@ ol {
   }
 
   .auth-card {
-    width: calc(100vw - 40px);
+    width: calc(100% - 40px);
   }
 
   .data-row {
@@ -969,6 +1012,53 @@ ol {
 
   .transaction-row {
     grid-template-columns: 1fr auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .brand,
+  .site-nav-link,
+  .hero-link,
+  .footer-links a,
+  .policy-toc a,
+  .text-button,
+  .replay,
+  .write-again,
+  .dashboard-tabs-mobile button,
+  .button-small,
+  .button-quiet {
+    min-height: 44px;
+  }
+
+  .site-nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  .hero-link,
+  .footer-links a,
+  .policy-toc a,
+  .text-button,
+  .replay,
+  .write-again {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .checkbox-row {
+    min-height: 44px;
+  }
+
+  .checkbox-row label {
+    padding-block: 8px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 860px) {
+  .site-nav-secondary {
+    display: none;
   }
 }
 
