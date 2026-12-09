@@ -3,6 +3,7 @@ package httpx
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,7 +35,7 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	name := cleanName(input.Name)
+	name := strings.TrimSpace(input.Name)
 	if len(name) < 1 || len(name) > 60 {
 		writeError(w, http.StatusBadRequest, "name must be 1 to 60 characters")
 		return

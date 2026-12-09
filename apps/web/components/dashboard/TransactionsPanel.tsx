@@ -1,51 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
 import { formatBDT, formatDate, providerName } from "@/lib/format";
 import type { PaymentTransaction } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
 
 export function TransactionsPanel() {
-  const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await api<{ transactions: PaymentTransaction[] }>("/v1/transactions?limit=50");
-      setTransactions(data.transactions);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load transactions.");
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    api<{ transactions: PaymentTransaction[] }>("/v1/transactions?limit=50")
-      .then((data) => {
-        if (active) setTransactions(data.transactions);
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load transactions.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function refresh() {
-    setBusy(true);
-    setError("");
-    await load();
-    setBusy(false);
-  }
+  const { data, error, reload } = useApi<{ transactions: PaymentTransaction[] }>(
+    "/v1/transactions?limit=50",
+    "Could not load transactions.",
+  );
+  const transactions = data?.transactions ?? [];
 
   return (
     <>
       <div className="dashboard-toolbar">
         <p className="data-meta">Showing the latest 50 parsed payments.</p>
-        <button className="button button-quiet" type="button" onClick={refresh} disabled={busy}>
-          {busy ? "Refreshing..." : "Refresh"}
+        <button className="button button-quiet" type="button" onClick={reload}>
+          Refresh
         </button>
       </div>
       {error ? (

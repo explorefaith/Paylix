@@ -56,7 +56,7 @@ func (s *Store) QueueDelivery(ctx context.Context, merchantID, event string, pay
 
 func (s *Store) DueDeliveries(ctx context.Context, limit int) ([]Delivery, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT d.id::text, w.id::text, w.url, w.secret_encrypted, d.event, d.payload, d.attempt, d.next_attempt_at
+		`SELECT d.id::text, w.url, w.secret_encrypted, d.event, d.payload, d.attempt
 		 FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
 		 WHERE d.delivered_at IS NULL AND d.next_attempt_at <= now() AND w.active = true AND d.attempt < 5
 		 ORDER BY d.next_attempt_at LIMIT $1`, limit)
@@ -67,8 +67,8 @@ func (s *Store) DueDeliveries(ctx context.Context, limit int) ([]Delivery, error
 	deliveries := []Delivery{}
 	for rows.Next() {
 		var delivery Delivery
-		if err := rows.Scan(&delivery.ID, &delivery.WebhookID, &delivery.URL, &delivery.Secret,
-			&delivery.Event, &delivery.Payload, &delivery.Attempt, &delivery.NextAttemptAt); err != nil {
+		if err := rows.Scan(&delivery.ID, &delivery.URL, &delivery.EncryptedSecret,
+			&delivery.Event, &delivery.Payload, &delivery.Attempt); err != nil {
 			return nil, err
 		}
 		deliveries = append(deliveries, delivery)

@@ -29,7 +29,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       final value = await DeviceChannel.permissions();
       if (!mounted) return;
-      setState(() => _permissions = value);
+      setState(() {
+        _permissions = value;
+        _error = null;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = 'Could not read the Android permission state.');
@@ -55,6 +58,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final result = await Navigator.of(context).push<DeviceConfig>(
       MaterialPageRoute(builder: (_) => const PairingScreen()),
     );
+    if (!mounted) return;
     if (result != null) {
       widget.onPaired(result);
     }

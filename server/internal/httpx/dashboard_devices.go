@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"paylix/server/internal/auth"
+	"paylix/server/internal/device"
 	"paylix/server/internal/store"
 )
 
@@ -72,7 +73,11 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	}
 	paired, secret, err := s.devices.Pair(r.Context(), input.Code, input.DeviceName)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "pairing code is invalid or expired")
+		if errors.Is(err, device.ErrInvalidPairingCode) {
+			writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		s.internalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"device": paired, "secret": secret})

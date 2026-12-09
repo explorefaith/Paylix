@@ -2,29 +2,35 @@ package webhook
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
 )
 
-func ValidateURL(raw string, allowHTTP bool) (*url.URL, error) {
+var ErrInvalidURL = errors.New("webhook URL is invalid")
+
+func ValidateURL(raw string, allowHTTP bool) error {
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return nil, errors.New("webhook URL is invalid")
+		return fmt.Errorf("%w: could not parse", ErrInvalidURL)
 	}
-	if parsed.User != nil || parsed.Hostname() == "" {
-		return nil, errors.New("webhook URL must not contain credentials")
+	if parsed.User != nil {
+		return fmt.Errorf("%w: credentials are not allowed", ErrInvalidURL)
+	}
+	if parsed.Hostname() == "" {
+		return fmt.Errorf("%w: host is required", ErrInvalidURL)
 	}
 	if parsed.Scheme != "https" && !(allowHTTP && parsed.Scheme == "http") {
-		return nil, errors.New("webhook URL must use https")
+		return fmt.Errorf("%w: must use https", ErrInvalidURL)
 	}
 	if port := parsed.Port(); port != "" && port != "80" && port != "443" {
-		return nil, errors.New("webhook URL must use port 80 or 443")
+		return fmt.Errorf("%w: must use port 80 or 443", ErrInvalidURL)
 	}
 	if err := ensurePublicHost(parsed.Hostname()); err != nil {
-		return nil, err
+		return fmt.Errorf("%w: %s", ErrInvalidURL, err)
 	}
-	return parsed, nil
+	return nil
 }
 
 func ensurePublicHost(host string) error {

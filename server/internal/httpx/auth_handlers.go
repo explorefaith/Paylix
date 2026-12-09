@@ -3,10 +3,8 @@ package httpx
 import (
 	"errors"
 	"log"
-	"strings"
-	"time"
-
 	"net/http"
+	"time"
 
 	"paylix/server/internal/auth"
 	"paylix/server/internal/crypto"
@@ -138,15 +136,11 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "sign in required")
 		return
 	}
-	merchant := store.Merchant{ID: session.MerchantID, Email: session.Email, CreatedAt: session.CreatedAt}
+	merchant := store.Merchant{ID: session.MerchantID, Email: session.Email, CreatedAt: session.MerchantCreatedAt}
 	writeJSON(w, http.StatusOK, map[string]any{"merchant": merchant, "csrf_token": session.CSRF})
 }
 
 func (s *Server) internalError(w http.ResponseWriter, err error) {
 	log.Printf("request failed: %v", err)
 	writeError(w, http.StatusInternalServerError, "internal server error")
-}
-
-func cleanName(value string) string {
-	return strings.TrimSpace(value)
 }

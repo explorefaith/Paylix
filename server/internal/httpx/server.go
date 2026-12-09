@@ -70,7 +70,7 @@ func (s *Server) RunJobs(ctx context.Context) {
 }
 
 func (s *Server) runRetention(ctx context.Context) {
-	result, err := s.messages.RunRetention(ctx)
+	result, err := s.store.Cleanup(ctx)
 	if err != nil {
 		log.Printf("retention job: %v", err)
 		return

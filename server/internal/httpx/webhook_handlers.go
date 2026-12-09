@@ -3,8 +3,10 @@ package httpx
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"paylix/server/internal/store"
+	"paylix/server/internal/webhook"
 )
 
 func (s *Server) getWebhook(w http.ResponseWriter, r *http.Request) {
@@ -31,9 +33,13 @@ func (s *Server) saveWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	hook, secret, err := s.hooks.Set(r.Context(), session.MerchantID, cleanName(input.URL), input.Active)
+	hook, secret, err := s.hooks.Set(r.Context(), session.MerchantID, strings.TrimSpace(input.URL), input.Active)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "webhook could not be saved: "+err.Error())
+		if errors.Is(err, webhook.ErrInvalidURL) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		s.internalError(w, err)
 		return
 	}
 	response := map[string]any{"webhook": hook}

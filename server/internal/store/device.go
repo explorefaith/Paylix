@@ -130,7 +130,7 @@ func (s *Store) AddAllowedSender(ctx context.Context, merchantID, provider, send
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO allowed_senders (id, merchant_id, provider, sender_id)
 		 VALUES ($1, $2, $3, $4)
-		 ON CONFLICT (merchant_id, provider, sender_id) DO NOTHING
+		 ON CONFLICT DO NOTHING
 		 RETURNING id::text, provider, sender_id, created_at`,
 		uuid.NewString(), merchantID, provider, senderID).
 		Scan(&sender.ID, &sender.Provider, &sender.SenderID, &sender.AddedAt)

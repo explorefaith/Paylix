@@ -83,6 +83,16 @@ export function Dashboard() {
   }
 
   const active = sections.find((item) => item.id === section) ?? sections[0];
+  const sectionButtons = sections.map((item) => (
+    <button
+      key={item.id}
+      type="button"
+      aria-current={section === item.id ? "page" : undefined}
+      onClick={() => setSection(item.id)}
+    >
+      {item.label}
+    </button>
+  ));
 
   return (
     <div className="dashboard-page">
@@ -99,32 +109,14 @@ export function Dashboard() {
       </header>
       <div className="shell dashboard-layout">
         <nav className="dashboard-nav" aria-label="Dashboard">
-          {sections.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={section === item.id ? "page" : undefined}
-              onClick={() => setSection(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {sectionButtons}
           <Link className="text-button" href="/" style={{ paddingLeft: 16 }}>
             Public site
           </Link>
         </nav>
         <div className="dashboard-main">
           <div className="dashboard-tabs-mobile" aria-label="Dashboard sections">
-            {sections.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={section === item.id ? "page" : undefined}
-                onClick={() => setSection(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {sectionButtons}
           </div>
           <div className="dashboard-heading">
             <div>

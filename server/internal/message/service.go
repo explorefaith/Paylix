@@ -80,7 +80,3 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID, provider, s
 	}
 	return Receipt{MessageID: record.ID, Status: record.Status, TransactionID: transactionID}, nil
 }
-
-func (s *Service) RunRetention(ctx context.Context) (store.CleanupResult, error) {
-	return s.store.Cleanup(ctx)
-}

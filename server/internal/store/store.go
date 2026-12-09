@@ -52,12 +52,11 @@ type Merchant struct {
 }
 
 type AuthSession struct {
-	ID           string
-	MerchantID   string
-	CSRFToken    string
-	ExpiresAt    time.Time
-	Email        string
-	MerchantMade time.Time
+	ID                string
+	MerchantID        string
+	CSRFToken         string
+	Email             string
+	MerchantCreatedAt time.Time
 }
 
 type Device struct {
@@ -136,12 +135,10 @@ type Webhook struct {
 }
 
 type Delivery struct {
-	ID            string
-	WebhookID     string
-	URL           string
-	Secret        []byte
-	Event         string
-	Payload       []byte
-	Attempt       int
-	NextAttemptAt time.Time
+	ID              string
+	URL             string
+	EncryptedSecret []byte
+	Event           string
+	Payload         []byte
+	Attempt         int
 }

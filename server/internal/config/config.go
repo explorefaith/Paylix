@@ -23,14 +23,22 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	sessionHours, err := envInt("PAYLIX_SESSION_TTL_HOURS", 168)
+	if err != nil {
+		return Config{}, err
+	}
+	retentionDays, err := envInt("PAYLIX_RETENTION_DAYS", 30)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:          env("PAYLIX_ADDR", ":8080"),
 		Env:           env("PAYLIX_ENV", "development"),
 		DatabaseURL:   env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
 		PublicURL:     strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
 		CORSOrigins:   split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
-		SessionTTL:    time.Duration(envInt("PAYLIX_SESSION_TTL_HOURS", 168)) * time.Hour,
-		RetentionDays: envInt("PAYLIX_RETENTION_DAYS", 30),
+		SessionTTL:    time.Duration(sessionHours) * time.Hour,
+		RetentionDays: retentionDays,
 	}
 	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
 	if err != nil {
@@ -74,12 +82,12 @@ func env(key, fallback string) string {
 	return fallback
 }
 
-func envInt(key string, fallback int) int {
+func envInt(key string, fallback int) (int, error) {
 	value, err := strconv.Atoi(env(key, strconv.Itoa(fallback)))
 	if err != nil {
-		return fallback
+		return 0, fmt.Errorf("%s must be a whole number", key)
 	}
-	return value
+	return value, nil
 }
 
 func split(value string) []string {

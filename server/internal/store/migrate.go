@@ -22,6 +22,7 @@ func Migrate(databaseURL string) error {
 	if err != nil {
 		return fmt.Errorf("open migration database: %w", err)
 	}
+	defer db.Close()
 	driver, err := pgxmigrate.WithInstance(db, &pgxmigrate.Config{})
 	if err != nil {
 		return fmt.Errorf("create migration driver: %w", err)

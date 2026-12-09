@@ -72,6 +72,7 @@ class _StatusScreenState extends State<StatusScreen> {
     final updated = await Navigator.of(context).push<DeviceConfig>(
       MaterialPageRoute(builder: (_) => SendersScreen(config: _config)),
     );
+    if (!mounted) return;
     if (updated != null) {
       setState(() => _config = updated);
     }
@@ -93,7 +94,7 @@ class _StatusScreenState extends State<StatusScreen> {
     try {
       await DeviceChannel.disconnect();
       await SecureConfig.clear();
-      widget.onDisconnected();
+      if (mounted) widget.onDisconnected();
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not disconnect the device.');
     }

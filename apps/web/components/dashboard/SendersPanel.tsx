@@ -1,38 +1,20 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
+import { providerName } from "@/lib/format";
 import type { AllowedSender } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
 
 export function SendersPanel() {
-  const [senders, setSenders] = useState<AllowedSender[]>([]);
+  const { data, error, setError, reload } = useApi<{ allowed_senders: AllowedSender[] }>(
+    "/v1/allowed-senders",
+    "Could not load allowed senders.",
+  );
+  const senders = data?.allowed_senders ?? [];
   const [provider, setProvider] = useState<"bkash" | "nagad">("bkash");
   const [senderID, setSenderID] = useState("");
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await api<{ allowed_senders: AllowedSender[] }>("/v1/allowed-senders");
-      setSenders(data.allowed_senders);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load allowed senders.");
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    api<{ allowed_senders: AllowedSender[] }>("/v1/allowed-senders")
-      .then((data) => {
-        if (active) setSenders(data.allowed_senders);
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load allowed senders.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +23,7 @@ export function SendersPanel() {
     try {
       await api("/v1/allowed-senders", { method: "POST", body: { provider, sender_id: senderID } });
       setSenderID("");
-      await load();
+      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not add the sender.");
     } finally {
@@ -52,7 +34,7 @@ export function SendersPanel() {
   async function remove(id: string) {
     try {
       await api(`/v1/allowed-senders/${id}`, { method: "DELETE" });
-      await load();
+      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not remove the sender.");
     }
@@ -111,7 +93,7 @@ export function SendersPanel() {
             <div className="data-row" key={sender.id}>
               <div>
                 <strong>{sender.sender_id}</strong>
-                <p className="data-meta">{sender.provider === "bkash" ? "bKash" : "Nagad"}</p>
+                <p className="data-meta">{providerName(sender.provider)}</p>
               </div>
               <span className="status-tag">Allowed</span>
               <div className="data-actions">

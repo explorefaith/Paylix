@@ -144,10 +144,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun statusMap(): Map<String, Any> {
-        val settings = LocalStore.settings(this)
         return mapOf(
             "running" to SmsForegroundService.isRunning,
-            "enabled" to (settings?.enabled == true),
             "queued" to QueueStore.count(this),
         )
     }

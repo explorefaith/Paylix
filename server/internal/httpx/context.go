@@ -16,11 +16,11 @@ const (
 )
 
 type sessionState struct {
-	ID         string
-	MerchantID string
-	Email      string
-	CSRF       string
-	CreatedAt  time.Time
+	ID                string
+	MerchantID        string
+	Email             string
+	CSRF              string
+	MerchantCreatedAt time.Time
 }
 
 type deviceState struct {

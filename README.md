@@ -126,8 +126,17 @@ docker-compose.yml  PostgreSQL, API and web
 ./scripts/test.sh
 ```
 
-This checks Go formatting, runs `go vet`, unit tests, ESLint and a production web build. The
-PostgreSQL integration tests cover simultaneous claims and SMS retention:
+This checks Go formatting, runs `go vet`, unit tests, ESLint and a production web build. The public
+webhook check needs internet access and runs separately:
+
+```bash
+PAYLIX_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
+```
+
+It sends a real delivery to a temporary public HTTPS receiver and checks the signature, the first
+backoff retry and delivery ID reuse. See [docs/setup.md](docs/setup.md).
+
+The integration tests cover simultaneous claims and SMS retention:
 
 ```bash
 cd server

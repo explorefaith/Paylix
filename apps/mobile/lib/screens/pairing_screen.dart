@@ -19,8 +19,7 @@ class _PairingScreenState extends State<PairingScreen> {
   final _code = TextEditingController();
   final _name = TextEditingController(text: 'My phone');
   final _scanner = MobileScannerController();
-  bool _cameraAllowed = false;
-  bool _cameraChecked = false;
+  bool? _cameraAllowed;
   bool _busy = false;
   String? _error;
   String? _notice;
@@ -40,16 +39,26 @@ class _PairingScreenState extends State<PairingScreen> {
   }
 
   Future<void> _checkCamera() async {
-    final permissions = await DeviceChannel.permissions();
-    if (!mounted) return;
-    setState(() {
-      _cameraAllowed = permissions.camera;
-      _cameraChecked = true;
-    });
+    try {
+      final permissions = await DeviceChannel.permissions();
+      if (!mounted) return;
+      setState(() => _cameraAllowed = permissions.camera);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cameraAllowed = false;
+        _error = 'Could not read the camera permission.';
+      });
+    }
   }
 
   Future<void> _requestCamera() async {
-    await DeviceChannel.requestPermissions(camera: true);
+    try {
+      await DeviceChannel.requestPermissions(camera: true);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'The camera permission request did not complete.');
+      return;
+    }
     await _checkCamera();
   }
 
@@ -153,9 +162,9 @@ class _PairingScreenState extends State<PairingScreen> {
                 height: 260,
                 decoration: BoxDecoration(border: Border.all(color: ruled), color: soft),
                 clipBehavior: Clip.antiAlias,
-                child: !_cameraChecked
+                child: _cameraAllowed == null
                     ? const Center(child: CircularProgressIndicator())
-                    : _cameraAllowed
+                    : _cameraAllowed!
                         ? MobileScanner(controller: _scanner, onDetect: _detected)
                         : Center(
                             child: Padding(

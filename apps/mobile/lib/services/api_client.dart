@@ -23,15 +23,14 @@ class PairResult {
 }
 
 class ApiClient {
-  ApiClient({required this.baseUrl, http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({required this.baseUrl});
 
   final String baseUrl;
-  final http.Client _client;
 
   Uri _uri(String path) => Uri.parse('${baseUrl.replaceAll(RegExp(r'/$'), '')}$path');
 
   Future<PairResult> pair(String code, String deviceName) async {
-    final response = await _client
+    final response = await http
         .post(
           _uri('/v1/pair'),
           headers: {'Content-Type': 'application/json'},
@@ -48,8 +47,9 @@ class ApiClient {
 
   Future<List<AllowedSender>> senders(DeviceConfig config) async {
     final path = '/v1/device/senders';
-    final headers = _deviceHeaders(config, 'GET', path, const <int>[]);
-    final response = await _client.get(_uri(path), headers: headers).timeout(const Duration(seconds: 15));
+    final response = await http
+        .get(_uri(path), headers: _deviceHeaders(config, 'GET', path, const <int>[]))
+        .timeout(const Duration(seconds: 15));
     final data = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(data['error'] as String? ?? 'Could not load allowed senders.');
@@ -76,12 +76,13 @@ class ApiClient {
   }
 
   Map<String, dynamic> _decode(http.Response response) {
+    Object? value;
     try {
-      final value = jsonDecode(response.body);
-      if (value is Map<String, dynamic>) return value;
+      value = jsonDecode(response.body);
     } on FormatException {
-      throw ApiException('The server returned an invalid response.');
+      throw const ApiException('The server returned an invalid response.');
     }
-    throw ApiException('The server returned an invalid response.');
+    if (value is Map<String, dynamic>) return value;
+    throw const ApiException('The server returned an invalid response.');
   }
 }

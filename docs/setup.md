@@ -98,6 +98,34 @@ webhook save and secret rotation https://example.com/paylix-e2e
 
 The fake SMS is not real bKash or Nagad data.
 
+### Public webhook delivery check
+
+The delivery test needs internet access. It creates a temporary receiver at `webhook.site`, sends a
+verified fake payment, and switches the receiver from `500` to `200`. It then checks:
+
+- the HMAC-SHA256 signature on every attempt
+- the first retry after the one-minute backoff
+- the same delivery ID and body on both attempts, so a receiver can deduplicate
+
+```bash
+PAYLIX_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
+```
+
+Expected output includes:
+
+```text
+receiver failure probe 500
+first delivery captured ...
+receiver switched to success 200
+signature verification 2/2 passed
+retry after 84.0s
+duplicate delivery ids 1/2 attempts
+```
+
+The test takes about two minutes and deletes its temporary receiver. Set `PAYLIX_WEBHOOK_KEEP=1` to
+keep the receiver for debugging. The first retry waits for the real one-minute backoff and the
+30-second worker interval.
+
 ## 5. Development without Docker
 
 Start PostgreSQL 16 and create a database. Then:

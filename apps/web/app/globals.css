@@ -71,7 +71,6 @@ a {
 
 button,
 input,
-textarea,
 select {
   font: inherit;
   color: inherit;
@@ -413,7 +412,6 @@ ol {
 }
 
 .input,
-.textarea,
 .select {
   width: 100%;
   min-height: 48px;
@@ -425,14 +423,8 @@ ol {
 }
 
 .input:hover,
-.textarea:hover,
 .select:hover {
   border-color: var(--muted);
-}
-
-.textarea {
-  min-height: 96px;
-  resize: vertical;
 }
 
 .form-hint {

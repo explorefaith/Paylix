@@ -1,42 +1,23 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Device, Pairing } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
 
 export function DevicesPanel() {
-  const [devices, setDevices] = useState<Device[]>([]);
+  const { data, error, setError, reload } = useApi<{ devices: Device[] }>(
+    "/v1/devices",
+    "Could not load devices.",
+  );
+  const devices = data?.devices ?? [];
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [qr, setQr] = useState("");
   const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await api<{ devices: Device[] }>("/v1/devices");
-      setDevices(data.devices);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load devices.");
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    api<{ devices: Device[] }>("/v1/devices")
-      .then((data) => {
-        if (active) setDevices(data.devices);
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load devices.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!pairing) return;
@@ -50,9 +31,9 @@ export function DevicesPanel() {
     setBusy(true);
     setError("");
     try {
-      const data = await api<{ pairing: Pairing }>("/v1/devices/pairing", { method: "POST" });
-      setPairing(data.pairing);
-      setQr(await QRCode.toDataURL(data.pairing.uri, { width: 400, margin: 1, color: { dark: "#15213b", light: "#ffffff" } }));
+      const result = await api<{ pairing: Pairing }>("/v1/devices/pairing", { method: "POST" });
+      setPairing(result.pairing);
+      setQr(await QRCode.toDataURL(result.pairing.uri, { width: 400, margin: 1, color: { dark: "#15213b", light: "#ffffff" } }));
       setSeconds(300);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create a pairing code.");
@@ -65,7 +46,7 @@ export function DevicesPanel() {
     if (!window.confirm("Revoke this device? It will stop sending payment messages.")) return;
     try {
       await api(`/v1/devices/${id}`, { method: "DELETE" });
-      await load();
+      reload();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Could not revoke the device.");
     }

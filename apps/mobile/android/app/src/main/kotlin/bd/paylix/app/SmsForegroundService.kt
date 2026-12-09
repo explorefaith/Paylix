@@ -18,7 +18,6 @@ import java.util.concurrent.Executors
 
 class SmsForegroundService : Service() {
     companion object {
-        const val ACTION_PROCESS = "bd.paylix.app.action.PROCESS"
         private const val channelId = "paylix_forwarding"
         private const val notificationId = 4101
         @Volatile
@@ -26,8 +25,7 @@ class SmsForegroundService : Service() {
             private set
 
         fun start(context: Context) {
-            val intent = Intent(context, SmsForegroundService::class.java).setAction(ACTION_PROCESS)
-            ContextCompat.startForegroundService(context, intent)
+            ContextCompat.startForegroundService(context, Intent(context, SmsForegroundService::class.java))
         }
     }
 
@@ -49,12 +47,12 @@ class SmsForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        isRunning = true
         handler.postDelayed(heartbeat, 15 * 60 * 1000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundNow()
+        isRunning = true
         val settings = LocalStore.settings(this)
         if (settings == null || !settings.enabled) {
             stopSelf()

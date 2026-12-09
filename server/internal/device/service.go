@@ -13,6 +13,8 @@ import (
 	"paylix/server/internal/store"
 )
 
+var ErrInvalidPairingCode = errors.New("pairing code is invalid or expired")
+
 type Pairing struct {
 	Code      string    `json:"code"`
 	URI       string    `json:"uri"`
@@ -22,15 +24,14 @@ type Pairing struct {
 type Service struct {
 	store     *store.Store
 	encryptor *crypto.Encryptor
-	now       func() time.Time
 }
 
 func NewService(st *store.Store, encryptor *crypto.Encryptor) *Service {
-	return &Service{store: st, encryptor: encryptor, now: time.Now}
+	return &Service{store: st, encryptor: encryptor}
 }
 
 func (s *Service) CreatePairing(ctx context.Context, merchantID string) (Pairing, error) {
-	expiresAt := s.now().UTC().Add(5 * time.Minute)
+	expiresAt := time.Now().UTC().Add(5 * time.Minute)
 	for attempt := 0; attempt < 5; attempt++ {
 		code, err := crypto.RandomDigits(8)
 		if err != nil {
@@ -50,12 +51,12 @@ func (s *Service) CreatePairing(ctx context.Context, merchantID string) (Pairing
 func (s *Service) Pair(ctx context.Context, code, name string) (store.Device, string, error) {
 	code = strings.TrimSpace(code)
 	if len(code) != 8 {
-		return store.Device{}, "", errors.New("pairing code is invalid or expired")
+		return store.Device{}, "", ErrInvalidPairingCode
 	}
 	merchantID, err := s.store.ConsumePairingCode(ctx, crypto.SHA256(code))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return store.Device{}, "", errors.New("pairing code is invalid or expired")
+			return store.Device{}, "", ErrInvalidPairingCode
 		}
 		return store.Device{}, "", err
 	}

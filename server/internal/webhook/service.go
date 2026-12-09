@@ -15,9 +15,7 @@ import (
 	"paylix/server/internal/store"
 )
 
-const maxAttempts = 5
-
-var backoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 6 * time.Hour}
+var backoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
 
 type Service struct {
 	store     *store.Store
@@ -49,14 +47,10 @@ func NewService(st *store.Store, encryptor *crypto.Encryptor, allowHTTP bool) *S
 }
 
 func (s *Service) Set(ctx context.Context, merchantID, rawURL string, active bool) (store.Webhook, string, error) {
-	if _, err := ValidateURL(rawURL, s.allowHTTP); err != nil {
+	if err := ValidateURL(rawURL, s.allowHTTP); err != nil {
 		return store.Webhook{}, "", err
 	}
-	secret, err := crypto.RandomToken(32)
-	if err != nil {
-		return store.Webhook{}, "", err
-	}
-	encrypted, err := s.encryptor.Encrypt([]byte(secret), []byte("webhook-secret"))
+	secret, encrypted, err := s.newSecret()
 	if err != nil {
 		return store.Webhook{}, "", err
 	}
@@ -74,12 +68,20 @@ func (s *Service) Get(ctx context.Context, merchantID string) (store.Webhook, er
 	return s.store.GetWebhook(ctx, merchantID)
 }
 
-func (s *Service) Rotate(ctx context.Context, merchantID string) (string, error) {
+func (s *Service) newSecret() (string, []byte, error) {
 	secret, err := crypto.RandomToken(32)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	encrypted, err := s.encryptor.Encrypt([]byte(secret), []byte("webhook-secret"))
+	if err != nil {
+		return "", nil, err
+	}
+	return secret, encrypted, nil
+}
+
+func (s *Service) Rotate(ctx context.Context, merchantID string) (string, error) {
+	secret, encrypted, err := s.newSecret()
 	if err != nil {
 		return "", err
 	}
@@ -135,7 +137,7 @@ func (s *Service) process(ctx context.Context) {
 }
 
 func (s *Service) deliver(ctx context.Context, delivery store.Delivery) {
-	secret, err := s.encryptor.Decrypt(delivery.Secret, []byte("webhook-secret"))
+	secret, err := s.encryptor.Decrypt(delivery.EncryptedSecret, []byte("webhook-secret"))
 	if err != nil {
 		log.Printf("webhook secret: %v", err)
 		return

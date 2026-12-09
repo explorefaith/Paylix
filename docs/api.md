@@ -475,8 +475,8 @@ timestamp + "." + raw_request_body
 ```
 
 using the signing secret. Compare in constant time. Reject old timestamps. A 2xx response marks the
-delivery done. Failed deliveries retry after 1 minute, 5 minutes, 15 minutes, 1 hour, and 6 hours.
-The worker gives up after five attempts. Delivery is at-least-once; use `X-Paylix-Delivery` to
+delivery done. Failed deliveries retry after 1 minute, 5 minutes, 15 minutes, and 1 hour. The
+worker stops after five attempts. Delivery is at-least-once; use `X-Paylix-Delivery` to
 deduplicate. Replaying a verified order can queue another delivery.
 
 ## Health

@@ -1,40 +1,21 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { APIKeySummary } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
 
 export function KeysPanel() {
-  const [keys, setKeys] = useState<APIKeySummary[]>([]);
+  const { data, error, setError, reload } = useApi<{ api_keys: APIKeySummary[] }>(
+    "/v1/api-keys",
+    "Could not load API keys.",
+  );
+  const keys = data?.api_keys ?? [];
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await api<{ api_keys: APIKeySummary[] }>("/v1/api-keys");
-      setKeys(data.api_keys);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load API keys.");
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    api<{ api_keys: APIKeySummary[] }>("/v1/api-keys")
-      .then((data) => {
-        if (active) setKeys(data.api_keys);
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load API keys.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,10 +23,10 @@ export function KeysPanel() {
     setError("");
     setCopied(false);
     try {
-      const data = await api<{ key: string }>("/v1/api-keys", { method: "POST", body: { name } });
-      setSecret(data.key);
+      const result = await api<{ key: string }>("/v1/api-keys", { method: "POST", body: { name } });
+      setSecret(result.key);
       setName("");
-      await load();
+      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create the API key.");
     } finally {
@@ -57,7 +38,7 @@ export function KeysPanel() {
     if (!window.confirm("Revoke this API key? Your store will stop verifying with it.")) return;
     try {
       await api(`/v1/api-keys/${id}`, { method: "DELETE" });
-      await load();
+      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not revoke the key.");
     }

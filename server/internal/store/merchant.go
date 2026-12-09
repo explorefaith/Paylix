@@ -46,10 +46,10 @@ func (s *Store) CreateSession(ctx context.Context, merchantID string, tokenHash 
 func (s *Store) SessionByToken(ctx context.Context, tokenHash []byte) (AuthSession, error) {
 	var session AuthSession
 	err := s.pool.QueryRow(ctx,
-		`SELECT s.id::text, s.merchant_id::text, s.csrf_token, s.expires_at, m.email, m.created_at
+		`SELECT s.id::text, s.merchant_id::text, s.csrf_token, m.email, m.created_at
 		 FROM sessions s JOIN merchants m ON m.id = s.merchant_id
 		 WHERE s.token_hash = $1 AND s.expires_at > now()`,
-		tokenHash).Scan(&session.ID, &session.MerchantID, &session.CSRFToken, &session.ExpiresAt, &session.Email, &session.MerchantMade)
+		tokenHash).Scan(&session.ID, &session.MerchantID, &session.CSRFToken, &session.Email, &session.MerchantCreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AuthSession{}, ErrNotFound
 	}

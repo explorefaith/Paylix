@@ -57,7 +57,7 @@ func main() {
 	for _, sender := range [][2]string{{"bkash", "bKash"}, {"nagad", "Nagad"}} {
 		if _, err := st.Pool().Exec(ctx,
 			`INSERT INTO allowed_senders (merchant_id, provider, sender_id) VALUES ($1, $2, $3)
-			 ON CONFLICT (merchant_id, provider, sender_id) DO NOTHING`,
+			 ON CONFLICT DO NOTHING`,
 			merchantID, sender[0], sender[1]); err != nil {
 			log.Fatal(err)
 		}

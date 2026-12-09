@@ -1,7 +1,9 @@
 package httpx
 
 import (
+	"bytes"
 	"crypto/subtle"
+	"errors"
 	"io"
 	"log"
 	"net"
@@ -10,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"paylix/server/internal/crypto"
 	"paylix/server/internal/device"
@@ -89,7 +93,7 @@ func (s *Server) session(next http.Handler) http.Handler {
 		}
 		authSession, err := s.store.SessionByToken(r.Context(), crypto.SHA256(cookie.Value))
 		if err != nil {
-			if err == store.ErrNotFound {
+			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusUnauthorized, "sign in required")
 				return
 			}
@@ -97,7 +101,7 @@ func (s *Server) session(next http.Handler) http.Handler {
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			return
 		}
-		state := sessionState{ID: authSession.ID, MerchantID: authSession.MerchantID, Email: authSession.Email, CSRF: authSession.CSRFToken, CreatedAt: authSession.MerchantMade}
+		state := sessionState{ID: authSession.ID, MerchantID: authSession.MerchantID, Email: authSession.Email, CSRF: authSession.CSRFToken, MerchantCreatedAt: authSession.MerchantCreatedAt}
 		next.ServeHTTP(w, r.WithContext(withSession(r.Context(), state)))
 	})
 }
@@ -135,7 +139,7 @@ func (s *Server) apiKey(next http.Handler) http.Handler {
 		}
 		key, err := s.store.APIKeyByHash(r.Context(), crypto.SHA256(raw))
 		if err != nil {
-			if err == store.ErrNotFound {
+			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusUnauthorized, "API key is invalid or revoked")
 				return
 			}
@@ -160,6 +164,10 @@ func (s *Server) device(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "device signature is invalid")
 			return
 		}
+		if _, err := uuid.Parse(deviceID); err != nil {
+			writeError(w, http.StatusUnauthorized, "device is invalid or revoked")
+			return
+		}
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
 		if err != nil {
 			writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
@@ -167,7 +175,7 @@ func (s *Server) device(next http.Handler) http.Handler {
 		}
 		authDevice, err := s.store.DeviceAuthByID(r.Context(), deviceID)
 		if err != nil {
-			if err == store.ErrNotFound {
+			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusUnauthorized, "device is invalid or revoked")
 				return
 			}
@@ -202,7 +210,7 @@ func (s *Server) device(next http.Handler) http.Handler {
 		if err := s.store.TouchDevice(r.Context(), authDevice.ID); err != nil {
 			log.Printf("touch device: %v", err)
 		}
-		r.Body = io.NopCloser(strings.NewReader(string(body)))
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		state := deviceState{ID: authDevice.ID, MerchantID: authDevice.MerchantID}
 		next.ServeHTTP(w, r.WithContext(withDevice(r.Context(), state)))
 	})

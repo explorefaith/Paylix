@@ -76,6 +76,13 @@ const csrf = registration.csrf_token;
 console.log("register", registration.merchant.email);
 
 await call("/v1/allowed-senders", { method: "POST", csrf, body: { provider: "bkash", sender_id: "bKash" } });
+const duplicateSender = await fetch(base + "/v1/allowed-senders", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, Cookie: cookies() },
+  body: JSON.stringify({ provider: "bkash", sender_id: "BKASH" }),
+});
+assert.equal(duplicateSender.status, 409);
+console.log("case-insensitive duplicate sender", duplicateSender.status);
 const keyResult = await call("/v1/api-keys", { method: "POST", csrf, body: { name: "E2E store" } });
 const apiKey = keyResult.key;
 console.log("api key", apiKey.slice(0, 12) + "...");
@@ -167,6 +174,24 @@ assert.equal(heartbeatOne.status, 200);
 const heartbeatTwo = await fetch(base + heartbeatPath, { method: "POST", headers: heartbeatHeaders, body: heartbeatBody });
 assert.equal(heartbeatTwo.status, 409);
 console.log("nonce replay", heartbeatTwo.status);
+
+const badDeviceHeaders = signedHeaders(paired.device.id, paired.secret, "POST", heartbeatPath, heartbeatBody);
+badDeviceHeaders["X-Device-Id"] = "not-a-uuid";
+const badDevice = await fetch(base + heartbeatPath, {
+  method: "POST",
+  headers: badDeviceHeaders,
+  body: heartbeatBody,
+});
+assert.equal(badDevice.status, 401);
+console.log("invalid device id", badDevice.status);
+
+const badWebhook = await fetch(base + "/v1/webhook", {
+  method: "PUT",
+  headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, Cookie: cookies() },
+  body: JSON.stringify({ url: "https://127.0.0.1/hook", active: false }),
+});
+assert.equal(badWebhook.status, 400);
+console.log("private webhook rejected", badWebhook.status);
 
 const webhook = await call("/v1/webhook", {
   method: "PUT",

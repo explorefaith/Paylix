@@ -23,7 +23,8 @@
    the device secret to travel after pairing.
 9. **The phone keeps a second allowlist.** The app fetches the server allowlist through a signed GET
    endpoint. The seller can choose a subset on the phone. The server always rechecks its own list, so
-   a compromised local config cannot add a new sender.
+   a compromised local config cannot add a new sender. Sender IDs are unique per merchant and
+   provider without regard to case, so `bKash` and `bkash` cannot both be added.
 10. **Obfuscation is not used.** SMS text is encrypted with AES-GCM at rest and deleted after the
     retention window. Device secrets and webhook secrets are encrypted with the same environment
     key. Logs never include message bodies, keys, tokens or passwords.

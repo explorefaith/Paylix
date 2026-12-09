@@ -3,16 +3,14 @@ import 'package:flutter/services.dart';
 import '../models/device_config.dart';
 
 class DeviceStatus {
-  const DeviceStatus({required this.running, required this.enabled, required this.queued});
+  const DeviceStatus({required this.running, required this.queued});
 
   final bool running;
-  final bool enabled;
   final int queued;
 
   factory DeviceStatus.fromMap(Map<dynamic, dynamic> map) {
     return DeviceStatus(
       running: map['running'] as bool? ?? false,
-      enabled: map['enabled'] as bool? ?? false,
       queued: map['queued'] as int? ?? 0,
     );
   }
