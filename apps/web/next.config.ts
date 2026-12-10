@@ -4,6 +4,7 @@ const secureSite = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://
 const isDev = process.env.NODE_ENV !== "production";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     const headers = [
