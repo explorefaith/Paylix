@@ -20,6 +20,7 @@ type Config struct {
 	SessionTTL    time.Duration
 	MasterKey     []byte
 	RetentionDays int
+	SkipMigrate   bool
 }
 
 func Load() (Config, error) {
@@ -45,6 +46,11 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("PAYLIX_COOKIE_SECURE: %w", err)
 	}
 	cfg.CookieSecure = secure
+	skip, err := strconv.ParseBool(env("PAYLIX_SKIP_MIGRATE", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("PAYLIX_SKIP_MIGRATE: %w", err)
+	}
+	cfg.SkipMigrate = skip
 	key, err := base64.StdEncoding.DecodeString(os.Getenv("PAYLIX_MASTER_KEY"))
 	if err != nil || len(key) != 32 {
 		return Config{}, errors.New("PAYLIX_MASTER_KEY must be a base64-encoded 32-byte key")

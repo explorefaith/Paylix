@@ -20,8 +20,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := store.Migrate(cfg.DatabaseURL); err != nil {
-		log.Fatal(err)
+	if !cfg.SkipMigrate {
+		if err := store.Migrate(cfg.DatabaseURL); err != nil {
+			log.Fatal(err)
+		}
 	}
 	encryptor, err := crypto.NewEncryptor(cfg.MasterKey)
 	if err != nil {
