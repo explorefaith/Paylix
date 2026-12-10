@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../models/device_config.dart';
+import '../models/payment_message.dart';
 
 class DeviceStatus {
   const DeviceStatus({required this.running, required this.queued});
@@ -77,5 +78,22 @@ class DeviceChannel {
 
   static Future<void> openSettings() async {
     await _channel.invokeMethod<void>('openSettings');
+  }
+
+  static Future<List<PaymentMessage>> messages() async {
+    final value = await _channel.invokeListMethod<dynamic>('messages') ?? const [];
+    return value
+        .whereType<Map<dynamic, dynamic>>()
+        .map(PaymentMessage.fromMap)
+        .toList(growable: false);
+  }
+
+  static Future<void> clearMessages() async {
+    await _channel.invokeMethod<void>('clearMessages');
+  }
+
+  static Future<bool> retryNow() async {
+    final value = await _channel.invokeMethod<bool>('retryNow');
+    return value ?? false;
   }
 }

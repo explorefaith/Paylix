@@ -17,6 +17,8 @@ class PaylixApp extends StatelessWidget {
       title: 'Paylix',
       debugShowCheckedModeBanner: false,
       theme: paylixTheme(),
+      darkTheme: paylixDarkTheme(),
+      themeMode: ThemeMode.system,
       home: const RootScreen(),
     );
   }

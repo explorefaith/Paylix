@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { Caveat, EB_Garamond } from "next/font/google";
+import { Fraunces, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 
-const garamond = EB_Garamond({
+const fraunces = Fraunces({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-garamond",
+  variable: "--font-display",
   weight: ["400", "500", "600"],
   style: ["normal", "italic"],
 });
 
-const caveat = Caveat({
+const instrument = Instrument_Sans({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-caveat",
+  variable: "--font-sans",
   weight: ["400", "500", "600"],
 });
 
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${garamond.variable} ${caveat.variable}`}>
+    <html lang="en" className={`${fraunces.variable} ${instrument.variable}`}>
       <body>{children}</body>
     </html>
   );

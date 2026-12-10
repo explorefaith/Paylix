@@ -25,15 +25,16 @@ object QueueStore {
     private fun prefs(context: Context) = context.getSharedPreferences(file, Context.MODE_PRIVATE)
 
     @Synchronized
-    fun add(context: Context, provider: String, senderId: String, body: String, receivedAt: String) {
+    fun add(context: Context, provider: String, senderId: String, body: String, receivedAt: String): String {
         val messages = read(context).toMutableList()
         if (messages.size >= maxMessages) {
             messages.removeAt(0)
             Log.w(tag, "Local queue reached its limit; the oldest message was dropped.")
         }
+        val id = UUID.randomUUID().toString()
         messages.add(
             QueuedMessage(
-                id = UUID.randomUUID().toString(),
+                id = id,
                 provider = provider,
                 senderId = senderId,
                 body = body,
@@ -43,6 +44,7 @@ object QueueStore {
             )
         )
         write(context, messages)
+        return id
     }
 
     @Synchronized

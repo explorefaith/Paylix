@@ -70,7 +70,7 @@ class _PairingScreenState extends State<PairingScreen> {
     if (match == null) return;
     setState(() {
       _code.text = match.group(0)!;
-      _notice = 'Code scanned. Check your phone name, then pair.';
+      _notice = 'Code scanned. Check the phone name, then pair.';
     });
     _scanner.stop();
   }
@@ -148,41 +148,83 @@ class _PairingScreenState extends State<PairingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pair this phone', maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+      appBar: AppBar(title: const Text('Pair this phone')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Scan the one-time code from your Paylix dashboard. It expires after five minutes.'),
-              const SizedBox(height: 24),
-              Container(
-                decoration: BoxDecoration(border: Border.all(color: ruled), color: soft),
-                clipBehavior: Clip.antiAlias,
-                child: _cameraAllowed == null
-                    ? const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
-                    : _cameraAllowed!
-                        ? SizedBox(
-                            height: 260,
-                            child: MobileScanner(controller: _scanner, onDetect: _detected),
-                          )
-                        : Center(
-                            child: Padding(
+              Text(
+                'Connect this phone\nto your store.',
+                style: MediaQuery.sizeOf(context).width < 360
+                    ? Theme.of(context).textTheme.headlineMedium
+                    : Theme.of(context).textTheme.displayMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Scan or type the one-time code from your Paylix dashboard. It expires after five minutes.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: palette.inkSoft),
+              ),
+              const SizedBox(height: 22),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 220),
+                  decoration: BoxDecoration(
+                    color: palette.tint,
+                    border: Border.all(color: palette.line),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: _cameraAllowed == null
+                      ? const SizedBox(height: 220, child: Center(child: CircularProgressIndicator()))
+                      : _cameraAllowed!
+                          ? SizedBox(
+                              height: 240,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  MobileScanner(controller: _scanner, onDetect: _detected),
+                                  IgnorePointer(
+                                    child: Center(
+                                      child: Container(
+                                        width: 150,
+                                        height: 150,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Padding(
                               padding: const EdgeInsets.all(24),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Text('Camera access is off. You can allow it, or type the code below.'),
-                                  const SizedBox(height: 16),
-                                  OutlinedButton(onPressed: _requestCamera, child: const Text('Allow camera')),
+                                  Icon(Icons.no_photography_outlined, color: palette.inkMute, size: 26),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Camera access is off. You can allow it, or type the code below.',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: palette.inkSoft),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  OutlinedButton(
+                                    onPressed: _requestCamera,
+                                    style: OutlinedButton.styleFrom(minimumSize: const Size(180, 46)),
+                                    child: const Text('Allow camera'),
+                                  ),
                                 ],
                               ),
                             ),
-                          ),
+                ),
               ),
               const SizedBox(height: 24),
               TextField(
@@ -191,29 +233,32 @@ class _PairingScreenState extends State<PairingScreen> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(labelText: 'Phone name', counterText: ''),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               TextField(
                 controller: _code,
                 keyboardType: TextInputType.number,
                 maxLength: 8,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(letterSpacing: 3),
                 decoration: const InputDecoration(labelText: 'Pairing code', counterText: '', hintText: '12345678'),
               ),
-              if (_notice != null) ...[
-                const SizedBox(height: 8),
-                Text(_notice!, style: const TextStyle(color: verified)),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(_error!, style: const TextStyle(color: margin)),
-              ],
-              const SizedBox(height: 24),
+              if (_notice != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(_notice!, style: TextStyle(color: palette.pine)),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(_error!, style: TextStyle(color: palette.clay)),
+                ),
+              const SizedBox(height: 22),
               FilledButton(
                 onPressed: _busy ? null : _pair,
-                child: Text(_busy ? 'Pairing...' : 'Pair phone'),
+                child: Text(_busy ? 'Pairing…' : 'Pair phone'),
               ),
               const SizedBox(height: 16),
               Text(
-                'Pairing returns a device secret. The app uses it to sign every message upload. You can revoke this phone from the dashboard.',
+                'Pairing gives this phone a device secret. The app signs every upload with it. You can revoke this phone from the dashboard.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

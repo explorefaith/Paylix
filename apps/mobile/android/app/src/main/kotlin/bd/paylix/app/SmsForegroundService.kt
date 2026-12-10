@@ -109,11 +109,19 @@ class SmsForegroundService : Service() {
                 continue
             }
             when (Uploader.upload(this, message)) {
-                UploadOutcome.DELIVERED, UploadOutcome.DROP -> QueueStore.remove(this, message.id)
+                UploadOutcome.DELIVERED -> {
+                    QueueStore.remove(this, message.id)
+                    MessageStore.mark(this, message.id, "forwarded", message.attempts)
+                }
+                UploadOutcome.DROP -> {
+                    QueueStore.remove(this, message.id)
+                    MessageStore.mark(this, message.id, "rejected", message.attempts)
+                }
                 UploadOutcome.RETRY -> {
                     val attempts = message.attempts + 1
                     val delay = backoff(attempts)
                     QueueStore.markRetry(this, message.id, attempts, now + delay)
+                    MessageStore.mark(this, message.id, "waiting", attempts)
                     nextDelay = minOf(nextDelay, delay)
                 }
             }

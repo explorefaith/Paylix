@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/device_config.dart';
 import '../services/secure_config.dart';
+import '../theme.dart';
+import '../widgets/ui.dart';
+import 'app_shell.dart';
 import 'onboarding_screen.dart';
-import 'status_screen.dart';
 
 class RootScreen extends StatefulWidget {
   const RootScreen({super.key});
@@ -46,40 +48,73 @@ class _RootScreenState extends State<RootScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    Widget body;
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    if (_error != null) {
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(onPressed: _load, child: const Text('Try again')),
-                ],
-              ),
-            ),
+      body = const _Splash();
+    } else if (_error != null) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: _load, child: const Text('Try again')),
+            ],
           ),
         ),
       );
-    }
-    if (_config == null) {
-      return OnboardingScreen(
-        onPaired: (config) {
-          setState(() => _config = config);
-        },
+    } else if (_config == null) {
+      body = OnboardingScreen(onPaired: (config) => setState(() => _config = config));
+    } else {
+      body = AppShell(
+        key: ValueKey(_config!.deviceId),
+        config: _config!,
+        onDisconnected: () => setState(() => _config = null),
       );
     }
-    return StatusScreen(
-      config: _config!,
-      onDisconnected: () {
-        setState(() => _config = null);
-      },
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: body,
+      ),
+    );
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Center(
+      child: FadeSlideIn(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PaylixMark(size: 58, color: palette.ink),
+            const SizedBox(height: 16),
+            Text('Paylix', style: Theme.of(context).textTheme.displayMedium),
+            const SizedBox(height: 10),
+            Text(
+              'Payment verification, quietly done.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2, color: palette.bronze),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

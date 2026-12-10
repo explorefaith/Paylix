@@ -11,11 +11,14 @@ export function SiteHeader() {
       <div className="shell site-header-inner">
         <Brand />
         <nav className="site-nav" aria-label="Main">
+          <Link className="site-nav-link site-nav-secondary" href="/#features">
+            Features
+          </Link>
           <Link className="site-nav-link site-nav-secondary" href="/#how-it-works">
             How it works
           </Link>
           <Link className="site-nav-link site-nav-secondary" href="/#questions">
-            Questions
+            FAQ
           </Link>
           <Link
             className="site-nav-link"

@@ -30,6 +30,20 @@ class MainActivity : FlutterActivity() {
             "configure" -> configure(call, result)
             "setSenders" -> setSenders(call, result)
             "status" -> result.success(statusMap())
+            "messages" -> result.success(messagesMap())
+            "clearMessages" -> {
+                MessageStore.clear(this)
+                result.success(null)
+            }
+            "retryNow" -> {
+                val settings = LocalStore.settings(this)
+                if (settings == null || !settings.enabled) {
+                    result.error("not_paired", "This phone is not paired.", null)
+                } else {
+                    startServiceSafely()
+                    result.success(true)
+                }
+            }
             "pause" -> {
                 LocalStore.setEnabled(this, false)
                 stopService(Intent(this, SmsForegroundService::class.java))
@@ -148,6 +162,22 @@ class MainActivity : FlutterActivity() {
             "running" to SmsForegroundService.isRunning,
             "queued" to QueueStore.count(this),
         )
+    }
+
+    private fun messagesMap(): List<Map<String, Any?>> {
+        return MessageStore.all(this).map { record ->
+            mapOf(
+                "id" to record.id,
+                "provider" to record.provider,
+                "sender_id" to record.senderId,
+                "amount" to record.amount,
+                "trx_id" to record.trxId,
+                "reference" to record.reference,
+                "received_at" to record.receivedAt,
+                "status" to record.status,
+                "attempts" to record.attempts,
+            )
+        }
     }
 
     private fun serverAllowed(value: String): Boolean {

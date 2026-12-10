@@ -30,8 +30,9 @@ class SmsReceiver : BroadcastReceiver() {
         val allowed = settings.senders.firstOrNull { it.substringAfter(':', "").equals(sender, ignoreCase = true) } ?: return
         val provider = allowed.substringBefore(':')
         if (provider != "bkash" && provider != "nagad") return
-        val timestamp = messages.minOf { it.timestampMillis }
-        QueueStore.add(context, provider, sender, body, timestamp(timestamp))
+        val receivedAt = timestamp(messages.minOf { it.timestampMillis })
+        val id = QueueStore.add(context, provider, sender, body, receivedAt)
+        MessageStore.add(context, id, provider, sender, body, receivedAt)
         try {
             SmsForegroundService.start(context)
         } catch (exception: RuntimeException) {
