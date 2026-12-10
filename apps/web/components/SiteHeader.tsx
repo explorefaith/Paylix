@@ -34,6 +34,13 @@ export function SiteHeader() {
           >
             Start
           </Link>
+          <Link
+            className="button button-small"
+            href="/download"
+            download
+          >
+            Download
+          </Link>
         </nav>
       </div>
     </header>
