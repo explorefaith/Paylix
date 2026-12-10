@@ -36,7 +36,7 @@ export function SiteHeader() {
           </Link>
           <Link
             className="button button-small"
-            href="/download"
+            href="/download/paylix.apk"
             download
           >
             Download

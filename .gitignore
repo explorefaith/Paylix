@@ -30,3 +30,4 @@ apps/web/AGENTS.md
 
 .env.production
 .env.local
+apps/web/public/download/*.apk
