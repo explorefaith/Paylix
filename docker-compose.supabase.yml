@@ -1,0 +1,36 @@
+# Production-ish stack: web + Go API on Supabase Postgres (no local db service).
+# Usage: cp .env.production.example .env.production  (fill real values), then:
+#   docker compose -f docker-compose.supabase.yml --env-file .env.production up -d --build
+services:
+  api:
+    build:
+      context: ./server
+    env_file:
+      - .env.production
+    environment:
+      PAYLIX_ADDR: :8080
+      PAYLIX_ENV: production
+      PAYLIX_COOKIE_SECURE: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://localhost}
+    environment:
+      INTERNAL_API_URL: http://api:8080
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://localhost}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

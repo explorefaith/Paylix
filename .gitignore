@@ -27,3 +27,6 @@ apps/web/freebuff-sites-build/
 apps/web/freebuff.wrangler.jsonc
 apps/web/freebuff.open-next.config.ts
 apps/web/AGENTS.md
+
+.env.production
+.env.local

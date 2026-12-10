@@ -25,7 +25,8 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	}
 	config.MaxConns = 10
 	config.MinConns = 1
-	config.MaxConnLifetime = time.Hour
+	config.MaxConnLifetime = 30 * time.Minute
+	config.MaxConnIdleTime = 5 * time.Minute
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
