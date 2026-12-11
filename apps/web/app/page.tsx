@@ -168,26 +168,33 @@ export default async function Home() {
         </section>
 
         <section className="stats">
-          <div className="shell stats-grid">
-            <div>
+          <div className="shell">
+            <div className="stats-head">
               <span className="eyebrow">{t("stats.eyebrow")}</span>
               <h2>{t("stats.title")}</h2>
               <p className="stats-copy">{t("stats.body")}</p>
             </div>
-            <div className="stat-tiles">
-              <div className="stat-tile">
-                <strong>৳0</strong>
-                <span>{t("stats.1")}</span>
-              </div>
-              <div className="stat-tile">
-                <strong>30</strong>
-                <span>{t("stats.2")}</span>
-              </div>
-              <div className="stat-tile">
-                <strong>5</strong>
-                <span>{t("stats.3")}</span>
-              </div>
-            </div>
+            <ol className="ledger">
+              <li className="ledger-row">
+                <span className="ledger-label">{t("stats.1")}</span>
+                <span className="ledger-dots" aria-hidden="true" />
+                <strong className="ledger-value">৳0</strong>
+                <span className="ledger-x" aria-hidden="true">×</span>
+              </li>
+              <li className="ledger-row">
+                <span className="ledger-label">{t("stats.2")}</span>
+                <span className="ledger-dots" aria-hidden="true" />
+                <strong className="ledger-value">30</strong>
+                <span className="ledger-x" aria-hidden="true">×</span>
+              </li>
+              <li className="ledger-row">
+                <span className="ledger-label">{t("stats.3")}</span>
+                <span className="ledger-dots" aria-hidden="true" />
+                <strong className="ledger-value">5</strong>
+                <span className="ledger-x" aria-hidden="true">×</span>
+              </li>
+            </ol>
+            <p className="ledger-foot">Paylix · ৳0 — 30 — 5 ✓</p>
           </div>
         </section>
 
