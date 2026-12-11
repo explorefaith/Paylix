@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { SiteHeader } from "@/components/SiteHeader";
-import { getServerT } from "@/lib/i18n/server";
+import { getServerLocale, getServerT } from "@/lib/i18n/server";
+import { PhoneStatusBar } from "@/components/PhoneStatusBar";
+import type { Locale } from "@/lib/i18n/core";
 import "./landing.css";
 
 function Plus() {
@@ -77,11 +79,12 @@ function HeadsetIcon() {
 
 type T = Awaited<ReturnType<typeof getServerT>>;
 
-function HeroPhone({ t }: { t: T }) {
+function HeroPhone({ t, locale }: { t: T; locale: Locale }) {
   return (
     <div className="phone-wrap">
       <div className="phone">
         <div className="phone-screen">
+          <PhoneStatusBar locale={locale} />
           <div className="app-top">
             <span className="app-brand">
               <Mark />
@@ -147,6 +150,7 @@ function HeroPhone({ t }: { t: T }) {
             <span><i /> {t("phone.tabSettings")}</span>
             <span><i /> {t("phone.tabMore")}</span>
           </div>
+          <div className="phone-home" aria-hidden="true" />
         </div>
       </div>
     </div>
@@ -154,6 +158,7 @@ function HeroPhone({ t }: { t: T }) {
 }
 
 export default async function Home() {
+  const locale = await getServerLocale();
   const t = await getServerT();
   return (
     <>
@@ -183,7 +188,7 @@ export default async function Home() {
             <div className="hero-visual">
               <span className="hero-glow" aria-hidden="true" />
               <img src="/logos/bkash.png" alt="bKash" className="chip chip--bkash" />
-              <HeroPhone t={t} />
+              <HeroPhone t={t} locale={locale} />
               <img src="/logos/nagad.png" alt="Nagad" className="chip chip--nagad" />
               <img src="/logos/rocket.png" alt="Rocket" className="chip chip--rocket" />
               <img src="/logos/upay.png" alt="Upay" className="chip chip--upay" />
@@ -248,6 +253,7 @@ export default async function Home() {
             <div className="phones">
               <div className="phone" aria-hidden="true">
                 <div className="phone-screen">
+                  <PhoneStatusBar locale={locale} />
                   <div className="app-top">
                     <span className="app-brand"><Mark /> Paylix</span>
                     <span className="app-avatar">PL</span>
@@ -258,10 +264,12 @@ export default async function Home() {
                   <div className="mini-row"><img src="/logos/nagad.png" alt="Nagad" className="app-dot nagad" /> {t("mini.nagadPayment")} <span>{t("phone.waiting")}</span></div>
                   <div className="mini-row"><Mark /> {t("mini.allowlist")} <span>{t("mini.senders")}</span></div>
                   <div className="mini-note">{t("mini.previewNote")}</div>
+                  <div className="phone-home" aria-hidden="true" />
                 </div>
               </div>
               <div className="phone" aria-hidden="true">
                 <div className="phone-screen">
+                  <PhoneStatusBar locale={locale} />
                   <div className="app-top">
                     <span className="app-brand"><Mark /> Paylix</span>
                     <span className="app-avatar">PL</span>
@@ -272,6 +280,7 @@ export default async function Home() {
                   <div className="mini-row"><PhoneIcon /> {t("mini.nagadSender")} <span>{t("mini.inProgress")}</span></div>
                   <div className="mini-row"><ShieldIcon /> {t("mini.otpPin")} <span>{t("mini.dropped")}</span></div>
                   <div className="mini-note">{t("mini.droppedNote")}</div>
+                  <div className="phone-home" aria-hidden="true" />
                 </div>
               </div>
             </div>
