@@ -283,11 +283,24 @@ ol {
 }
 
 .site-header {
+  background: transparent;
+  backdrop-filter: none;
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 50;
+  transform: translateY(0);
+  transition: transform 280ms ease, background-color 280ms ease, box-shadow 280ms ease;
+}
+
+.site-header.header-solid {
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   backdrop-filter: blur(12px);
-  position: sticky;
-  top: 0;
-  z-index: 20;
+  box-shadow: 0 8px 30px -18px rgba(64, 48, 28, 0.4);
+}
+
+.site-header.header-hidden {
+  transform: translateY(-110%);
 }
 
 .site-header-inner {

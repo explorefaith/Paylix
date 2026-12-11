@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { Brand } from "./Brand";
 import { LanguageMenu } from "./LanguageMenu";
@@ -9,8 +10,24 @@ import { useT } from "./LanguageProvider";
 export function SiteHeader() {
   const pathname = usePathname();
   const t = useT();
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const hidden = y > lastY && y > 140;
+      node.classList.toggle("header-hidden", hidden);
+      node.classList.toggle("header-solid", y > 24);
+      lastY = y;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   return (
-    <header className="site-header">
+    <header className="site-header" ref={headerRef}>
       <div className="shell site-header-inner">
         <Brand />
         <nav className="site-nav" aria-label={t("a11y.mainNav")}>

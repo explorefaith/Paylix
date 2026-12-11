@@ -45,32 +45,55 @@
 
 .hero {
   position: relative;
-  padding-block: 64px 104px;
-  background:
-    radial-gradient(80% 90% at 78% 20%, rgba(214, 186, 146, 0.35), transparent 62%),
-    radial-gradient(60% 70% at 8% 90%, rgba(226, 208, 176, 0.3), transparent 70%);
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  padding-block: 118px 72px;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #f0e3cc;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  background: url("/hero-bg.jpg") right center / cover no-repeat;
+  z-index: -2;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(247, 242, 232, 0.94) 0%, rgba(247, 242, 232, 0.82) 38%, rgba(247, 242, 232, 0.18) 62%, transparent 78%);
+  z-index: -1;
+  pointer-events: none;
 }
 
 .hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-  gap: 64px;
-  align-items: center;
+  width: 100%;
+}
+
+.hero-copy {
+  max-width: 520px;
 }
 
 .hero h1 {
-  font-size: clamp(2.7rem, 5.6vw, 4.4rem);
-  line-height: 1.02;
+  font-size: clamp(2.65rem, 5.2vw, 4.3rem);
+  line-height: 1.04;
   letter-spacing: -0.035em;
   text-wrap: balance;
+  text-align: start;
 }
 
 .hero-lede {
-  margin-top: 24px;
+  margin-top: 22px;
   font-size: 1.08rem;
   line-height: 1.65;
-  color: var(--muted);
-  max-width: 46ch;
+  color: #4f4638;
+  max-width: 44ch;
 }
 
 .hero-actions {
@@ -83,12 +106,12 @@
 
 .hero-proof {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  margin-top: 28px;
-  color: var(--muted);
-  font-size: 0.85rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 26px;
+  color: #4f4638;
+  font-size: 0.9rem;
 }
 
 .hero-proof span {
@@ -98,27 +121,17 @@
 }
 
 .hero-proof svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   color: var(--verified);
   flex: none;
 }
 
-.hero-visual {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-}
-
-.hero-glow {
-  position: absolute;
-  inset: 6% 8% auto;
-  height: 70%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(200, 165, 118, 0.45), transparent);
-  filter: blur(10px);
-  z-index: 0;
+.hero-caption {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
 }
 
 .phone-wrap {
@@ -509,57 +522,6 @@
   background: currentColor;
 }
 
-.phone-caption {
-  position: relative;
-  z-index: 1;
-  color: var(--muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
-}
-
-.chip {
-  position: absolute;
-  z-index: 2;
-  width: 68px;
-  height: 44px;
-  object-fit: contain;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid var(--ruled);
-  box-shadow: 0 14px 30px -22px rgba(60, 45, 25, 0.55);
-}
-
-.chip--bkash {
-  top: 104px;
-  left: 0;
-  transform: rotate(-6deg);
-}
-
-.chip--nagad {
-  bottom: 128px;
-  right: 0;
-  transform: rotate(5deg);
-}
-
-.chip--rocket {
-  top: 42px;
-  right: 12px;
-  transform: rotate(7deg);
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-}
-
-.chip--upay {
-  bottom: 42px;
-  left: 10px;
-  transform: rotate(-4deg);
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-}
-
 .features {
   padding-block: 104px;
   border-top: 1px solid var(--ruled);
@@ -621,7 +583,7 @@
 
 .showcase-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 64px;
   align-items: center;
 }
@@ -1054,15 +1016,18 @@ details[open] .faq-plus {
 }
 
 @media (max-width: 1024px) {
-  .hero-grid,
   .showcase-grid,
   .stats-grid {
     grid-template-columns: 1fr;
     gap: 48px;
   }
 
+  .hero-copy {
+    max-width: 600px;
+  }
+
   .hero {
-    padding-block: 48px 80px;
+    padding-block: 112px 64px;
   }
 
   .feature-grid {
@@ -1084,14 +1049,6 @@ details[open] .faq-plus {
 }
 
 @media (max-width: 720px) {
-  .chip--bkash {
-    left: -6px;
-  }
-
-  .chip--nagad {
-    right: -6px;
-  }
-
   .feature-grid,
   .stat-tiles,
   .step-grid {
@@ -1170,10 +1127,6 @@ details[open] .faq-plus {
   .phone-island {
     width: 78px;
     height: 22px;
-  }
-
-  .chip {
-    display: none;
   }
 
   .features,
