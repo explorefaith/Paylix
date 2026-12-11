@@ -15,7 +15,6 @@ export const en = {
   "nav.download": "Download",
   "nav.language": "Language",
 
-  "hero.eyebrow": "Payment verification for sellers",
   "hero.title": "Know the payment is real, before you ship.",
   "hero.lede":
     "Paylix reads payment SMS on the seller's own phone and answers one question for your store: did this payment arrive, for this amount, under this TrxID?",

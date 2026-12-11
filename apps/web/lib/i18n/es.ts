@@ -17,7 +17,6 @@ export const es: Dict = {
   "nav.download": "Descargar",
   "nav.language": "Idioma",
 
-  "hero.eyebrow": "Verificación de pagos para vendedores",
   "hero.title": "Confirma que el pago es real antes de enviar.",
   "hero.lede":
     "Paylix lee los SMS de pago en el teléfono del propio vendedor y responde una pregunta a tu tienda: ¿llegó este pago, por este monto y con este TrxID?",

@@ -165,7 +165,6 @@ export default async function Home() {
         <section className="hero">
           <div className="shell hero-grid">
             <div>
-              <span className="eyebrow">{t("hero.eyebrow")}</span>
               <h1>{t("hero.title")}</h1>
               <p className="hero-lede">{t("hero.lede")}</p>
               <div className="hero-actions">
