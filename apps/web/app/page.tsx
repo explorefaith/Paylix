@@ -174,27 +174,21 @@ export default async function Home() {
               <h2>{t("stats.title")}</h2>
               <p className="stats-copy">{t("stats.body")}</p>
             </div>
-            <ol className="ledger">
-              <li className="ledger-row">
-                <span className="ledger-label">{t("stats.1")}</span>
-                <span className="ledger-dots" aria-hidden="true" />
-                <strong className="ledger-value">৳0</strong>
-                <span className="ledger-x" aria-hidden="true">×</span>
-              </li>
-              <li className="ledger-row">
-                <span className="ledger-label">{t("stats.2")}</span>
-                <span className="ledger-dots" aria-hidden="true" />
-                <strong className="ledger-value">30</strong>
-                <span className="ledger-x" aria-hidden="true">×</span>
-              </li>
-              <li className="ledger-row">
-                <span className="ledger-label">{t("stats.3")}</span>
-                <span className="ledger-dots" aria-hidden="true" />
-                <strong className="ledger-value">5</strong>
-                <span className="ledger-x" aria-hidden="true">×</span>
-              </li>
-            </ol>
-            <p className="ledger-foot">Paylix · ৳0 — 30 — 5 ✓</p>
+            <div className="stair" role="list">
+              <div className="stair-step" role="listitem">
+                <span className="stair-label">{t("stats.1")}</span>
+                <strong className="stair-value">৳0</strong>
+              </div>
+              <div className="stair-step" role="listitem">
+                <span className="stair-label">{t("stats.2")}</span>
+                <strong className="stair-value">30</strong>
+              </div>
+              <div className="stair-step" role="listitem">
+                <span className="stair-label">{t("stats.3")}</span>
+                <strong className="stair-value">5</strong>
+              </div>
+              <span className="stair-tick" aria-hidden="true">✓</span>
+            </div>
           </div>
         </section>
 
