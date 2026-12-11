@@ -106,28 +106,40 @@ export default async function Home() {
               <h2>{t("features.title")}</h2>
               <p>{t("features.lede")}</p>
             </div>
-            <div className="feature-grid">
-              <article className="feature-card">
+            <ol className="feature-list">
+              <li className="feature-row">
+                <span className="feature-num" aria-hidden="true">01</span>
+                <div className="feature-text">
+                  <h3>{t("features.1.title")}</h3>
+                  <p>{t("features.1.body")}</p>
+                </div>
                 <span className="feature-icon"><ShieldIcon /></span>
-                <h3>{t("features.1.title")}</h3>
-                <p>{t("features.1.body")}</p>
-              </article>
-              <article className="feature-card">
+              </li>
+              <li className="feature-row">
+                <span className="feature-num" aria-hidden="true">02</span>
+                <div className="feature-text">
+                  <h3>{t("features.2.title")}</h3>
+                  <p>{t("features.2.body")}</p>
+                </div>
                 <span className="feature-icon"><BoltIcon /></span>
-                <h3>{t("features.2.title")}</h3>
-                <p>{t("features.2.body")}</p>
-              </article>
-              <article className="feature-card">
+              </li>
+              <li className="feature-row">
+                <span className="feature-num" aria-hidden="true">03</span>
+                <div className="feature-text">
+                  <h3>{t("features.3.title")}</h3>
+                  <p>{t("features.3.body")}</p>
+                </div>
                 <span className="feature-icon"><PhoneIcon /></span>
-                <h3>{t("features.3.title")}</h3>
-                <p>{t("features.3.body")}</p>
-              </article>
-              <article className="feature-card">
+              </li>
+              <li className="feature-row">
+                <span className="feature-num" aria-hidden="true">04</span>
+                <div className="feature-text">
+                  <h3>{t("features.4.title")}</h3>
+                  <p>{t("features.4.body")}</p>
+                </div>
                 <span className="feature-icon"><CodeIcon /></span>
-                <h3>{t("features.4.title")}</h3>
-                <p>{t("features.4.body")}</p>
-              </article>
-            </div>
+              </li>
+            </ol>
           </div>
         </section>
 
