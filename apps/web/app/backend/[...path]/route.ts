@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
+// The API runs on a free host that sleeps when idle. A cold start can take about
+// a minute, so give the proxy the longest duration this plan allows.
+export const maxDuration = 60;
+export const runtime = "nodejs";
 
 const requestHeaders = [
   "content-type",
