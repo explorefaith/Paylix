@@ -256,7 +256,7 @@ export default async function Home() {
                   <p className="mini-title">{t("phone.greet")}</p>
                   <p className="mini-sub">{t("mini.activity")}</p>
                   <div className="mini-row"><img src="/logos/bkash.png" alt="bKash" className="app-dot bkash" /> {t("mini.bkashPayment")} <span>{t("phone.verifiedTag")}</span></div>
-                  <div className="mini-row"><img src="/logos/nagad.png" alt="Nagad" className="app-dot nagad" />
+                  <div className="mini-row"><img src="/logos/nagad.png" alt="Nagad" className="app-dot nagad" /> {t("mini.nagadPayment")} <span>{t("phone.waiting")}</span></div>
                   <div className="mini-row"><Mark /> {t("mini.allowlist")} <span>{t("mini.senders")}</span></div>
                   <div className="mini-note">{t("mini.previewNote")}</div>
                 </div>
