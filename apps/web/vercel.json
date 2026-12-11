@@ -2,5 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "redirects": [
+    {
+      "source": "/download/paylix.apk",
+      "destination": "https://github.com/explorefaith/Paylix/releases/download/v0.1.0/app-release.apk",
+      "permanent": false
+    }
+  ]
 }
