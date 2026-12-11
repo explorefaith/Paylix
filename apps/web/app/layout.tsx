@@ -1,6 +1,16 @@
 import type { Metadata } from "next";
-import { Fraunces, Instrument_Sans } from "next/font/google";
+import {
+  Fraunces,
+  Instrument_Sans,
+  Noto_Naskh_Arabic,
+  Noto_Sans_Bengali,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import "./globals.css";
+
+import { LanguageProvider } from "@/components/LanguageProvider";
+import { isRtl } from "@/lib/i18n/core";
+import { getServerLocale } from "@/lib/i18n/server";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -17,6 +27,27 @@ const instrument = Instrument_Sans({
   weight: ["400", "500", "600"],
 });
 
+const bengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  display: "swap",
+  variable: "--font-bn",
+  weight: ["400", "500", "600"],
+});
+
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  display: "swap",
+  variable: "--font-hi",
+  weight: ["400", "500", "600"],
+});
+
+const arabic = Noto_Naskh_Arabic({
+  subsets: ["arabic"],
+  display: "swap",
+  variable: "--font-ur",
+  weight: ["400", "500", "600"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Paylix — Know the payment is real.",
@@ -28,10 +59,15 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg" },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getServerLocale();
+  const fonts = `${fraunces.variable} ${instrument.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
+
   return (
-    <html lang="en" className={`${fraunces.variable} ${instrument.variable}`}>
-      <body>{children}</body>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fonts}>
+      <body>
+        <LanguageProvider locale={locale}>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { useT } from "./LanguageProvider";
 
 export function AuthForm({ mode }: { mode: "register" | "login" }) {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -25,7 +27,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       router.replace("/dashboard");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not reach the server. Try again.");
+      setError(cause instanceof ApiError ? cause.message : t("auth.networkError"));
       setBusy(false);
     }
   }
@@ -33,7 +35,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   return (
     <form className="auth-form" onSubmit={submit}>
       <div className="field-group">
-        <label htmlFor="email">Email</label>
+        <label htmlFor="email">{t("auth.email")}</label>
         <input
           className="input"
           id="email"
@@ -46,7 +48,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         />
       </div>
       <div className="field-group">
-        <label htmlFor="password">Password</label>
+        <label htmlFor="password">{t("auth.password")}</label>
         <input
           className="input"
           id="password"
@@ -59,7 +61,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {registering ? <p className="form-hint">Use at least 12 characters. Nothing is shown twice.</p> : null}
+        {registering ? <p className="form-hint">{t("auth.hint")}</p> : null}
       </div>
       {error ? (
         <p className="form-error" role="alert">
@@ -67,12 +69,12 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         </p>
       ) : null}
       <button className="button" type="submit" disabled={busy}>
-        {busy ? "Working..." : registering ? "Create account" : "Sign in"}
+        {busy ? t("auth.working") : registering ? t("auth.create") : t("auth.signin")}
       </button>
       <p className="auth-switch">
-        {registering ? "Already have an account? " : "New to Paylix? "}
+        {registering ? t("auth.haveAccount") : t("auth.newHere")}
         <Link href={registering ? "/login" : "/register"}>
-          {registering ? "Sign in" : "Create an account"}
+          {registering ? t("auth.signin") : t("auth.createLink")}
         </Link>
       </p>
     </form>

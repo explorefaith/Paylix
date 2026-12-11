@@ -1,37 +1,39 @@
 import Link from "next/link";
+import { getServerT } from "@/lib/i18n/server";
 import { Brand } from "./Brand";
 
-export function Footer() {
+export async function Footer() {
+  const t = await getServerT();
   return (
     <footer className="site-footer">
       <div className="shell footer-grid">
         <div className="footer-brand">
           <Brand small />
-          <p>Payment verification for online sellers in Bangladesh.</p>
-          <p className="fine">Paylix is not affiliated with bKash or Nagad. No money passes through Paylix.</p>
+          <p>{t("footer.tagline")}</p>
+          <p className="fine">{t("footer.disclaimer")}</p>
         </div>
         <div className="footer-links">
           <div>
-            <p className="footer-heading">Product</p>
-            <Link href="/#how-it-works">How it works</Link>
-            <Link href="/#questions">Questions</Link>
-            <Link href="/dashboard">Dashboard</Link>
+            <p className="footer-heading">{t("footer.product")}</p>
+            <Link href="/#how-it-works">{t("footer.how")}</Link>
+            <Link href="/#questions">{t("footer.questions")}</Link>
+            <Link href="/dashboard">{t("footer.dashboard")}</Link>
           </div>
           <div>
-            <p className="footer-heading">Elsewhere</p>
+            <p className="footer-heading">{t("footer.elsewhere")}</p>
             <a href="https://github.com/explorearafat" rel="noreferrer noopener" target="_blank">
-              GitHub
+              {t("footer.github")}
             </a>
             <a href="https://facebook.com/exploreeyasin" rel="noreferrer noopener" target="_blank">
-              Facebook
+              {t("footer.facebook")}
             </a>
-            <Link href="/policy">Policy</Link>
+            <Link href="/policy">{t("footer.policy")}</Link>
           </div>
         </div>
       </div>
       <div className="shell footer-base">
-        <span>© 2026 Paylix</span>
-        <span>Built in Bangladesh. Early development.</span>
+        <span>{t("footer.rights")}</span>
+        <span>{t("footer.built")}</span>
       </div>
     </footer>
   );

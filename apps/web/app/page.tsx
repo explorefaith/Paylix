@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { SiteHeader } from "@/components/SiteHeader";
+import { getServerT } from "@/lib/i18n/server";
 import "./landing.css";
 
 function Plus() {
@@ -74,7 +75,9 @@ function HeadsetIcon() {
   );
 }
 
-function HeroPhone() {
+type T = Awaited<ReturnType<typeof getServerT>>;
+
+function HeroPhone({ t }: { t: T }) {
   return (
     <div className="phone-wrap">
       <div className="phone">
@@ -86,11 +89,11 @@ function HeroPhone() {
             </span>
             <span className="app-avatar" aria-hidden="true">PL</span>
           </div>
-          <p className="app-greet">Good evening</p>
+          <p className="app-greet">{t("phone.greet")}</p>
           <div className="app-total">
-            <span>Verified today · example</span>
+            <span>{t("phone.verifiedToday")}</span>
             <strong>৳1,250.00</strong>
-            <em>Not a real payment</em>
+            <em>{t("phone.notReal")}</em>
           </div>
           <div className="verify-card">
             <span className="verify-check">
@@ -98,13 +101,13 @@ function HeroPhone() {
                 <path d="M4.5 10.4l3.4 3.4L15.6 6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <b>Payment verified</b>
+            <b>{t("phone.verified")}</b>
             <strong>৳1,250.00</strong>
             <small>TrxID FAKE12345A · bKash</small>
           </div>
           <div className="app-list-head">
-            <strong>Recent</strong>
-            <span>Example data</span>
+            <strong>{t("phone.recent")}</strong>
+            <span>{t("phone.exampleData")}</span>
           </div>
           <div className="app-row">
             <span className="app-dot bkash" aria-hidden="true">bK</span>
@@ -112,21 +115,21 @@ function HeroPhone() {
               <strong>bKash · ৳1,250</strong>
               <span>TrxID FAKE12345A</span>
             </div>
-            <em>Verified</em>
+            <em>{t("phone.verifiedTag")}</em>
           </div>
           <div className="app-row">
             <span className="app-dot nagad" aria-hidden="true">Na</span>
             <div>
               <strong>Nagad · ৳500</strong>
-              <span>Waiting for sender</span>
+              <span>{t("phone.waitingSender")}</span>
             </div>
-            <em>Waiting</em>
+            <em>{t("phone.waiting")}</em>
           </div>
           <div className="app-tabs" aria-hidden="true">
-            <span><i /> Home</span>
-            <span><i /> Messages</span>
-            <span><i /> Settings</span>
-            <span><i /> More</span>
+            <span><i /> {t("phone.tabHome")}</span>
+            <span><i /> {t("phone.tabMessages")}</span>
+            <span><i /> {t("phone.tabSettings")}</span>
+            <span><i /> {t("phone.tabMore")}</span>
           </div>
         </div>
       </div>
@@ -134,42 +137,40 @@ function HeroPhone() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const t = await getServerT();
   return (
     <>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t("a11y.skip")}
       </a>
       <SiteHeader />
       <main className="landing-main" id="main">
         <section className="hero">
           <div className="shell hero-grid">
             <div>
-              <span className="eyebrow">Payment verification for sellers</span>
-              <h1>Know the payment is real, before you ship.</h1>
-              <p className="hero-lede">
-                Paylix reads payment SMS on the seller&apos;s own phone and answers one question for
-                your store: did this payment arrive, for this amount, under this TrxID?
-              </p>
+              <span className="eyebrow">{t("hero.eyebrow")}</span>
+              <h1>{t("hero.title")}</h1>
+              <p className="hero-lede">{t("hero.lede")}</p>
               <div className="hero-actions">
                 <Link className="button" href="/register">
-                  Create an account
+                  {t("hero.ctaPrimary")}
                 </Link>
                 <a className="button button-secondary" href="#how-it-works">
-                  See how it works
+                  {t("hero.ctaSecondary")}
                 </a>
               </div>
               <p className="hero-proof">
-                <span><Check /> No money passes through Paylix</span>
-                <span><Check /> OTP and PIN messages stay on the phone</span>
+                <span><Check /> {t("hero.proof1")}</span>
+                <span><Check /> {t("hero.proof2")}</span>
               </p>
             </div>
             <div className="hero-visual">
               <span className="hero-glow" aria-hidden="true" />
               <span className="chip chip--bkash"><i aria-hidden="true">bK</i> bKash</span>
-              <HeroPhone />
+              <HeroPhone t={t} />
               <span className="chip chip--nagad"><i aria-hidden="true">Na</i> Nagad</span>
-              <p className="phone-caption">App preview · example data</p>
+              <p className="phone-caption">{t("hero.caption")}</p>
             </div>
           </div>
         </section>
@@ -177,44 +178,30 @@ export default function Home() {
         <section className="features" id="features">
           <div className="shell">
             <div className="section-head">
-              <span className="eyebrow">Built for one job</span>
-              <h2>Everything you need. Nothing you do not.</h2>
-              <p>
-                A small set of tools for sellers who ship after the money arrives. No wallet, no
-                balance, no payout button.
-              </p>
+              <span className="eyebrow">{t("features.eyebrow")}</span>
+              <h2>{t("features.title")}</h2>
+              <p>{t("features.lede")}</p>
             </div>
             <div className="feature-grid">
               <article className="feature-card">
                 <span className="feature-icon"><ShieldIcon /></span>
-                <h3>Private by default</h3>
-                <p>
-                  The phone checks the sender against your allowlist. Messages from other senders
-                  never leave the device.
-                </p>
+                <h3>{t("features.1.title")}</h3>
+                <p>{t("features.1.body")}</p>
               </article>
               <article className="feature-card">
                 <span className="feature-icon"><BoltIcon /></span>
-                <h3>Instant checks</h3>
-                <p>
-                  The amount and the TrxID are read the moment the payment message arrives, without
-                  a screenshot.
-                </p>
+                <h3>{t("features.2.title")}</h3>
+                <p>{t("features.2.body")}</p>
               </article>
               <article className="feature-card">
                 <span className="feature-icon"><PhoneIcon /></span>
-                <h3>One clear answer</h3>
-                <p>
-                  Verified, not found, amount mismatch, or already used. Your store gets a short
-                  answer it can act on.
-                </p>
+                <h3>{t("features.3.title")}</h3>
+                <p>{t("features.3.body")}</p>
               </article>
               <article className="feature-card">
                 <span className="feature-icon"><CodeIcon /></span>
-                <h3>Developer ready</h3>
-                <p>
-                  A small REST API with hashed keys, one-time pairing, and a strict CORS allowlist.
-                </p>
+                <h3>{t("features.4.title")}</h3>
+                <p>{t("features.4.body")}</p>
               </article>
             </div>
           </div>
@@ -223,24 +210,21 @@ export default function Home() {
         <section className="showcase" id="app">
           <div className="shell showcase-grid">
             <div>
-              <span className="eyebrow">Our app</span>
-              <h2>Powerful on mobile, careful with your data.</h2>
-              <p className="showcase-lede">
-                Pair the phone you already carry. The app shows what it read, what it sent, and what
-                it kept, in plain language.
-              </p>
+              <span className="eyebrow">{t("showcase.eyebrow")}</span>
+              <h2>{t("showcase.title")}</h2>
+              <p className="showcase-lede">{t("showcase.lede")}</p>
               <ul className="check-list">
-                <li><Check /> A sender allowlist you control, not a full inbox scan.</li>
-                <li><Check /> A visible notification while the service runs.</li>
-                <li><Check /> An encrypted queue, so a lost signal does not lose a payment.</li>
-                <li><Check /> Raw messages deleted on the server after 30 days.</li>
+                <li><Check /> {t("showcase.1")}</li>
+                <li><Check /> {t("showcase.2")}</li>
+                <li><Check /> {t("showcase.3")}</li>
+                <li><Check /> {t("showcase.4")}</li>
               </ul>
               <div className="showcase-actions">
                 <Link className="button" href="/register">
-                  Start with a phone
+                  {t("showcase.ctaPrimary")}
                 </Link>
                 <a className="button button-secondary" href="#how-it-works">
-                  Read the steps
+                  {t("showcase.ctaSecondary")}
                 </a>
               </div>
             </div>
@@ -251,12 +235,12 @@ export default function Home() {
                     <span className="app-brand"><Mark /> Paylix</span>
                     <span className="app-avatar">PL</span>
                   </div>
-                  <p className="mini-title">Good evening</p>
-                  <p className="mini-sub">Recent activity</p>
-                  <div className="mini-row"><span className="app-dot bkash">bK</span> bKash payment <span>Verified</span></div>
-                  <div className="mini-row"><span className="app-dot nagad">Na</span> Nagad payment <span>Waiting</span></div>
-                  <div className="mini-row"><Mark /> Sender allowlist <span>3 senders</span></div>
-                  <div className="mini-note">This preview uses example amounts. No real payment data is shown.</div>
+                  <p className="mini-title">{t("phone.greet")}</p>
+                  <p className="mini-sub">{t("mini.activity")}</p>
+                  <div className="mini-row"><span className="app-dot bkash">bK</span> {t("mini.bkashPayment")} <span>{t("phone.verifiedTag")}</span></div>
+                  <div className="mini-row"><span className="app-dot nagad">Na</span> {t("mini.nagadPayment")} <span>{t("phone.waiting")}</span></div>
+                  <div className="mini-row"><Mark /> {t("mini.allowlist")} <span>{t("mini.senders")}</span></div>
+                  <div className="mini-note">{t("mini.previewNote")}</div>
                 </div>
               </div>
               <div className="phone" aria-hidden="true">
@@ -265,12 +249,12 @@ export default function Home() {
                     <span className="app-brand"><Mark /> Paylix</span>
                     <span className="app-avatar">PL</span>
                   </div>
-                  <p className="mini-title">SMS setup</p>
-                  <p className="mini-sub">Only allowed senders</p>
-                  <div className="mini-row"><PhoneIcon /> bKash sender <span className="mini-toggle" /></div>
-                  <div className="mini-row"><PhoneIcon /> Nagad sender <span>In progress</span></div>
-                  <div className="mini-row"><ShieldIcon /> OTP and PIN <span>Dropped</span></div>
-                  <div className="mini-note">OTP and PIN messages are dropped on this phone and never reach Paylix.</div>
+                  <p className="mini-title">{t("mini.smsSetup")}</p>
+                  <p className="mini-sub">{t("mini.onlyAllowed")}</p>
+                  <div className="mini-row"><PhoneIcon /> {t("mini.bkashSender")} <span className="mini-toggle" /></div>
+                  <div className="mini-row"><PhoneIcon /> {t("mini.nagadSender")} <span>{t("mini.inProgress")}</span></div>
+                  <div className="mini-row"><ShieldIcon /> {t("mini.otpPin")} <span>{t("mini.dropped")}</span></div>
+                  <div className="mini-note">{t("mini.droppedNote")}</div>
                 </div>
               </div>
             </div>
@@ -280,25 +264,22 @@ export default function Home() {
         <section className="stats">
           <div className="shell stats-grid">
             <div>
-              <span className="eyebrow">Our impact, honestly</span>
-              <h2>Early, and open about it.</h2>
-              <p className="stats-copy">
-                Paylix is in early development. We do not publish customer counts or testimonials
-                that do not exist yet. These are the limits the product is built on.
-              </p>
+              <span className="eyebrow">{t("stats.eyebrow")}</span>
+              <h2>{t("stats.title")}</h2>
+              <p className="stats-copy">{t("stats.body")}</p>
             </div>
             <div className="stat-tiles">
               <div className="stat-tile">
                 <strong>৳0</strong>
-                <span>Money held by Paylix</span>
+                <span>{t("stats.1")}</span>
               </div>
               <div className="stat-tile">
                 <strong>30</strong>
-                <span>Days before raw SMS is deleted</span>
+                <span>{t("stats.2")}</span>
               </div>
               <div className="stat-tile">
                 <strong>5</strong>
-                <span>Details read from one message</span>
+                <span>{t("stats.3")}</span>
               </div>
             </div>
           </div>
@@ -307,25 +288,25 @@ export default function Home() {
         <section className="steps" id="how-it-works">
           <div className="shell">
             <div className="section-head">
-              <span className="eyebrow">How it works</span>
-              <h2>Get started in three small steps.</h2>
-              <p>A one-time pairing, a strict sender list, and a quiet check before you ship.</p>
+              <span className="eyebrow">{t("steps.eyebrow")}</span>
+              <h2>{t("steps.title")}</h2>
+              <p>{t("steps.lede")}</p>
             </div>
             <ol className="step-grid">
               <li className="step">
                 <span className="step-number">1</span>
-                <h3>Pair your phone</h3>
-                <p>Scan a one-time code from the dashboard. The code expires in five minutes.</p>
+                <h3>{t("steps.1.title")}</h3>
+                <p>{t("steps.1.body")}</p>
               </li>
               <li className="step">
                 <span className="step-number">2</span>
-                <h3>Allow your senders</h3>
-                <p>Add the bKash or Nagad sender IDs you trust. Everything else stays on the phone.</p>
+                <h3>{t("steps.2.title")}</h3>
+                <p>{t("steps.2.body")}</p>
               </li>
               <li className="step">
                 <span className="step-number">3</span>
-                <h3>Start verifying</h3>
-                <p>Your store asks the API, and Paylix answers from the message on your phone.</p>
+                <h3>{t("steps.3.title")}</h3>
+                <p>{t("steps.3.body")}</p>
               </li>
             </ol>
           </div>
@@ -334,76 +315,58 @@ export default function Home() {
         <section className="faq" id="questions">
           <div className="shell faq-grid">
             <div className="faq-intro">
-              <span className="eyebrow">FAQs</span>
-              <h2>Frequently asked questions.</h2>
-              <p>Short answers, including the ones that keep this product honest.</p>
+              <span className="eyebrow">{t("faq.eyebrow")}</span>
+              <h2>{t("faq.title")}</h2>
+              <p>{t("faq.lede")}</p>
               <div className="faq-list">
                 <details>
                   <summary>
-                    Does Paylix hold my money?
+                    {t("faq.1.q")}
                     <Plus />
                   </summary>
-                  <p className="faq-answer">
-                    No. Paylix never receives, holds, or transfers money. The buyer pays you through
-                    bKash or Nagad. Paylix only checks the payment message on your phone.
-                  </p>
+                  <p className="faq-answer">{t("faq.1.a")}</p>
                 </details>
                 <details>
                   <summary>
-                    Are you part of bKash or Nagad?
+                    {t("faq.2.q")}
                     <Plus />
                   </summary>
-                  <p className="faq-answer">
-                    No. Paylix is independent and not affiliated with either provider. Provider
-                    names are used only to describe which messages the software can read.
-                  </p>
+                  <p className="faq-answer">{t("faq.2.a")}</p>
                 </details>
                 <details>
                   <summary>
-                    Does the app read all my SMS?
+                    {t("faq.3.q")}
                     <Plus />
                   </summary>
-                  <p className="faq-answer">
-                    No. The Android app checks the sender against your allowlist first. Messages
-                    from other senders stay on the phone. OTP and PIN messages are dropped on the
-                    phone. Raw payment messages are encrypted on the server and deleted after 30
-                    days.
-                  </p>
+                  <p className="faq-answer">{t("faq.3.a")}</p>
                 </details>
                 <details>
                   <summary>
-                    What happens if my phone is offline?
+                    {t("faq.4.q")}
                     <Plus />
                   </summary>
-                  <p className="faq-answer">
-                    The app keeps allowed payment messages in an encrypted local queue and retries
-                    with backoff. A payment shows as not found until the message arrives.
-                  </p>
+                  <p className="faq-answer">{t("faq.4.a")}</p>
                 </details>
                 <details>
                   <summary>
-                    Is Paylix available for live orders?
+                    {t("faq.5.q")}
                     <Plus />
                   </summary>
-                  <p className="faq-answer">
-                    Not yet. Paylix is in early development, and the parser is unconfirmed until
-                    real, anonymized payment messages are tested. Do not use it as the only check
-                    before shipping.
-                  </p>
+                  <p className="faq-answer">{t("faq.5.a")}</p>
                 </details>
               </div>
             </div>
             <aside className="support-card">
               <span className="support-icon"><HeadsetIcon /></span>
-              <h3>Still have questions?</h3>
-              <p>Read the API notes, or open an issue on GitHub. We answer in the open.</p>
+              <h3>{t("faq.support.title")}</h3>
+              <p>{t("faq.support.body")}</p>
               <a
                 className="button button-secondary button-small"
                 href="https://github.com/explorearafat"
                 rel="noreferrer noopener"
                 target="_blank"
               >
-                Contact support
+                {t("faq.support.cta")}
               </a>
             </aside>
           </div>
@@ -412,18 +375,15 @@ export default function Home() {
         <section className="cta">
           <div className="shell">
             <div className="cta-card">
-              <span className="eyebrow">Get started today</span>
-              <h2>Ready to check a payment the quiet way?</h2>
-              <p>
-                Create an account, pair the phone in your pocket, and let your store ask one clear
-                question before it ships.
-              </p>
+              <span className="eyebrow">{t("cta.eyebrow")}</span>
+              <h2>{t("cta.title")}</h2>
+              <p>{t("cta.body")}</p>
               <div className="cta-actions">
                 <Link className="button" href="/register">
-                  Create an account
+                  {t("cta.primary")}
                 </Link>
                 <Link className="button button-secondary" href="/login">
-                  Sign in
+                  {t("cta.secondary")}
                 </Link>
               </div>
             </div>

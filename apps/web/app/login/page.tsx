@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import { AuthForm } from "@/components/AuthForm";
 import { SiteHeader } from "@/components/SiteHeader";
+import { getServerT } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const t = await getServerT();
   return (
     <>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t("a11y.skip")}
       </a>
       <SiteHeader />
       <main className="auth-page" id="main">
         <div className="auth-card">
-          <h1 className="auth-title">Sign in to Paylix.</h1>
-          <p className="auth-intro">Your devices, sender list, and API keys are waiting.</p>
+          <h1 className="auth-title">{t("auth.loginTitle")}</h1>
+          <p className="auth-intro">{t("auth.loginIntro")}</p>
           <AuthForm mode="login" />
         </div>
       </main>

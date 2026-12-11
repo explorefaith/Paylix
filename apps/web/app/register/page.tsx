@@ -1,23 +1,22 @@
 import type { Metadata } from "next";
 import { AuthForm } from "@/components/AuthForm";
 import { SiteHeader } from "@/components/SiteHeader";
+import { getServerT } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Create an account" };
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const t = await getServerT();
   return (
     <>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t("a11y.skip")}
       </a>
       <SiteHeader />
       <main className="auth-page" id="main">
         <div className="auth-card">
-          <h1 className="auth-title">Create your account.</h1>
-          <p className="auth-intro">
-            One account holds your devices, allowed senders, and API keys. Paylix is in early
-            development.
-          </p>
+          <h1 className="auth-title">{t("auth.registerTitle")}</h1>
+          <p className="auth-intro">{t("auth.registerIntro")}</p>
           <AuthForm mode="register" />
         </div>
       </main>
