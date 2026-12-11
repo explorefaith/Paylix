@@ -289,20 +289,14 @@
   height: 26px;
   flex: none;
   border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-size: 0.6rem;
-  font-weight: 600;
-  color: #fff;
+  object-fit: contain;
+  background: var(--surface);
+  border: 1px solid var(--ruled);
+  padding: 2px;
 }
 
-.app-dot.bkash {
-  background: #d12053;
-}
-
-.app-dot.nagad {
-  background: #ec5c24;
-}
+.app-dot.bkash { background: #fff; }
+.app-dot.nagad { background: #fff; }
 
 .app-row div {
   display: grid;
@@ -370,27 +364,14 @@
 .chip {
   position: absolute;
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  width: 68px;
+  height: 44px;
+  object-fit: contain;
+  padding: 8px 10px;
   border-radius: 14px;
-  background: var(--surface);
+  background: #fff;
   border: 1px solid var(--ruled);
   box-shadow: 0 14px 30px -22px rgba(60, 45, 25, 0.55);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.chip i {
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-size: 0.5rem;
-  color: #fff;
 }
 
 .chip--bkash {
@@ -399,18 +380,28 @@
   transform: rotate(-6deg);
 }
 
-.chip--bkash i {
-  background: #d12053;
-}
-
 .chip--nagad {
   bottom: 128px;
   right: 0;
   transform: rotate(5deg);
 }
 
-.chip--nagad i {
-  background: #ec5c24;
+.chip--rocket {
+  top: 42px;
+  right: 12px;
+  transform: rotate(7deg);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.chip--upay {
+  bottom: 42px;
+  left: 10px;
+  transform: rotate(-4deg);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
 }
 
 .features {

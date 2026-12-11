@@ -110,7 +110,7 @@ function HeroPhone({ t }: { t: T }) {
             <span>{t("phone.exampleData")}</span>
           </div>
           <div className="app-row">
-            <span className="app-dot bkash" aria-hidden="true">bK</span>
+            <img src="/logos/bkash.png" alt="bKash" className="app-dot bkash" />
             <div>
               <strong>bKash · ৳1,250</strong>
               <span>TrxID FAKE12345A</span>
@@ -118,9 +118,25 @@ function HeroPhone({ t }: { t: T }) {
             <em>{t("phone.verifiedTag")}</em>
           </div>
           <div className="app-row">
-            <span className="app-dot nagad" aria-hidden="true">Na</span>
+            <img src="/logos/nagad.png" alt="Nagad" className="app-dot nagad" />
             <div>
               <strong>Nagad · ৳500</strong>
+              <span>{t("phone.waitingSender")}</span>
+            </div>
+            <em>{t("phone.waiting")}</em>
+          </div>
+          <div className="app-row">
+            <img src="/logos/rocket.png" alt="Rocket" className="app-dot rocket" />
+            <div>
+              <strong>Rocket · ৳750</strong>
+              <span>TrxID FAKE67890B</span>
+            </div>
+            <em>{t("phone.verifiedTag")}</em>
+          </div>
+          <div className="app-row">
+            <img src="/logos/upay.png" alt="Upay" className="app-dot upay" />
+            <div>
+              <strong>Upay · ৳300</strong>
               <span>{t("phone.waitingSender")}</span>
             </div>
             <em>{t("phone.waiting")}</em>
@@ -167,9 +183,11 @@ export default async function Home() {
             </div>
             <div className="hero-visual">
               <span className="hero-glow" aria-hidden="true" />
-              <span className="chip chip--bkash"><i aria-hidden="true">bK</i> bKash</span>
+              <img src="/logos/bkash.png" alt="bKash" className="chip chip--bkash" />
               <HeroPhone t={t} />
-              <span className="chip chip--nagad"><i aria-hidden="true">Na</i> Nagad</span>
+              <img src="/logos/nagad.png" alt="Nagad" className="chip chip--nagad" />
+              <img src="/logos/rocket.png" alt="Rocket" className="chip chip--rocket" />
+              <img src="/logos/upay.png" alt="Upay" className="chip chip--upay" />
               <p className="phone-caption">{t("hero.caption")}</p>
             </div>
           </div>
@@ -237,8 +255,8 @@ export default async function Home() {
                   </div>
                   <p className="mini-title">{t("phone.greet")}</p>
                   <p className="mini-sub">{t("mini.activity")}</p>
-                  <div className="mini-row"><span className="app-dot bkash">bK</span> {t("mini.bkashPayment")} <span>{t("phone.verifiedTag")}</span></div>
-                  <div className="mini-row"><span className="app-dot nagad">Na</span> {t("mini.nagadPayment")} <span>{t("phone.waiting")}</span></div>
+                  <div className="mini-row"><img src="/logos/bkash.png" alt="bKash" className="app-dot bkash" /> {t("mini.bkashPayment")} <span>{t("phone.verifiedTag")}</span></div>
+                  <div className="mini-row"><img src="/logos/nagad.png" alt="Nagad" className="app-dot nagad" />
                   <div className="mini-row"><Mark /> {t("mini.allowlist")} <span>{t("mini.senders")}</span></div>
                   <div className="mini-note">{t("mini.previewNote")}</div>
                 </div>
