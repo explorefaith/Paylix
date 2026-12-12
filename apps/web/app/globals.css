@@ -653,15 +653,75 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 
+h1,
+h2,
+h3,
+.button,
+.site-nav-link,
+.field-group label,
+.form-hint,
+.step-count,
+.auth-intro,
+.step-review-row dt,
+.step-review-row dd {
+  overflow-wrap: break-word;
+}
+
+.field-group,
+.auth-form,
+.auth-card,
+.step-actions {
+  min-width: 0;
+}
+
+.input,
+.select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 720px) {
   .auth-page--signup {
     align-items: start;
+    padding: 104px 0 48px;
+  }
+
+  .auth-page--signup::after {
+    background: linear-gradient(to bottom, rgba(247, 242, 232, 0.97) 0%, rgba(247, 242, 232, 0.92) 45%, rgba(247, 242, 232, 0.82) 100%);
   }
 
   .auth-page--signup .auth-card {
     margin-inline-start: 0;
-    width: calc(100% - 40px);
+    width: calc(100% - 32px);
     margin-inline: auto;
+    padding: 24px 20px;
+    border-radius: 20px;
+  }
+
+  .auth-title {
+    font-size: var(--step-3);
+    line-height: 1.15;
+  }
+
+  .auth-intro {
+    font-size: var(--step-0);
+    line-height: 1.6;
+  }
+
+  .step-dot {
+    width: 30px;
+    height: 30px;
+    font-size: 0.75rem;
+  }
+
+  .step-actions .button {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .input,
+  .select {
+    font-size: 16px;
   }
 }
 
@@ -1161,8 +1221,34 @@ textarea::placeholder {
     padding-top: 48px;
   }
 
-  .auth-card {
-    width: calc(100% - 40px);
+  .auth-page--signup {
+    padding-top: 104px;
+  }
+
+  .auth-title {
+    overflow-wrap: anywhere;
+  }
+
+  .site-header-inner {
+    flex-wrap: nowrap;
+    min-height: 68px;
+    gap: 12px;
+  }
+
+  .site-nav {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .site-nav .button-small {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+
+  .lang-select {
+    max-width: 92px;
   }
 
   .field-row {
@@ -1365,14 +1451,15 @@ textarea::placeholder {
   }
 
   .site-header-inner {
-    flex-wrap: wrap;
-    row-gap: 10px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .site-nav {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     row-gap: 8px;
+    min-width: 0;
   }
 
   .site-nav-link {
@@ -1403,6 +1490,31 @@ textarea::placeholder {
   :root[dir="rtl"] .lang-select {
     padding: 6px 26px 6px 22px;
     background-position: 12px 15px, 7px 15px;
+  }
+}
+
+@media (max-width: 420px) {
+  .site-nav-link {
+    display: none;
+  }
+
+  .brand {
+    font-size: 1.1rem;
+    gap: 6px;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .site-nav .button-small {
+    padding-inline: 12px;
+    font-size: 0.8rem;
+  }
+
+  .lang-select {
+    max-width: 74px;
   }
 }
 

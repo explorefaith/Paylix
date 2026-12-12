@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             PaylixTheme {
                 PaylixAppRoot()
@@ -120,7 +122,10 @@ private fun PaylixAppRoot() {
         onDispose { state?.stop() }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = palette.canvas) {
+    Surface(
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        color = palette.canvas,
+    ) {
         when {
             !loaded -> {
                 Splash()
@@ -273,6 +278,7 @@ private fun AppShell(
     var index by remember { mutableIntStateOf(0) }
     Scaffold(
         containerColor = palette.canvas,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar(containerColor = palette.surface) {
                 NavItem(Icons.Filled.Home, "Home", index == 0) { index = 0; state.refresh(silent = true) }
