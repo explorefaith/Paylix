@@ -906,36 +906,9 @@
   overflow: hidden;
 }
 
-/* Handwritten notebook page: tape, punch holes, red margin, ruled lines */
+/* Handwritten notes on the page background: no paper sheet */
 .steps-sheet {
   position: relative;
-  transform: rotate(-0.6deg);
-  background-color: #fdfaf0;
-  background-image:
-    radial-gradient(circle at 26px 84px, #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
-    radial-gradient(circle at 26px 50%, #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
-    radial-gradient(circle at 26px calc(100% - 84px), #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
-    linear-gradient(90deg, transparent 0 46px, rgba(166, 74, 47, 0.4) 46px, rgba(166, 74, 47, 0.4) 48px, transparent 48px),
-    repeating-linear-gradient(to bottom, transparent 0 33px, rgba(64, 96, 150, 0.16) 33px 34px);
-  border: 1px solid rgba(38, 35, 30, 0.12);
-  border-radius: 6px 22px 8px 26px / 24px 8px 26px 8px;
-  box-shadow: 0 34px 70px -34px rgba(64, 48, 28, 0.55), 0 4px 14px rgba(64, 48, 28, 0.08);
-  padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 64px) clamp(40px, 6vw, 64px) clamp(56px, 7vw, 84px);
-}
-
-/* Sticky tape on top */
-.steps-sheet::before {
-  content: "";
-  position: absolute;
-  top: -16px;
-  left: 50%;
-  width: 172px;
-  height: 34px;
-  transform: translateX(-50%) rotate(-2deg);
-  background: rgba(232, 214, 145, 0.55);
-  border-inline: 1px dashed rgba(38, 35, 30, 0.18);
-  box-shadow: 0 2px 6px rgba(64, 48, 28, 0.12);
-  z-index: 2;
 }
 
 .steps-head {
@@ -1106,21 +1079,6 @@
 }
 
 @media (max-width: 720px) {
-  .steps-sheet {
-    transform: rotate(-0.4deg);
-    padding-inline-start: clamp(44px, 12vw, 56px);
-    background-image:
-      radial-gradient(circle at 20px 72px, #e7dcc2 0 5px, rgba(38, 35, 30, 0.22) 6px, transparent 7px),
-      radial-gradient(circle at 20px calc(100% - 72px), #e7dcc2 0 5px, rgba(38, 35, 30, 0.22) 6px, transparent 7px),
-      linear-gradient(90deg, transparent 0 34px, rgba(166, 74, 47, 0.4) 34px, rgba(166, 74, 47, 0.4) 36px, transparent 36px),
-      repeating-linear-gradient(to bottom, transparent 0 33px, rgba(64, 96, 150, 0.16) 33px 34px);
-  }
-
-  .steps-sheet::before {
-    width: 128px;
-    height: 28px;
-    top: -13px;
-  }
 
   .step-grid {
     grid-template-columns: 1fr;
