@@ -20,9 +20,10 @@ echo "== 1/3 Rust core (parser, signing, upload)"
 bash "$MOBILE/scripts/build-rust-android.sh"
 
 echo "== 2/3 Flutter dependencies"
-"$FLUTTER" pub --directory "$MOBILE" get
+(cd "$MOBILE" && "$FLUTTER" pub get)
 
 echo "== 3/3 Flutter APK build"
+cd "$MOBILE"
 if [ "${1:-}" = "split" ]; then
   "$FLUTTER" build apk --release --split-per-abi --target-platform=android-arm,android-arm64,android-x64
 else
@@ -30,4 +31,4 @@ else
 fi
 
 echo "Done. APKs in: $MOBILE/build/app/outputs/flutter-apk/"
-ls -lh "$MOBILE/build/app/outputs/flutter-apk/app-*-release.apk" 2>/dev/null || true
+ls -lh "$MOBILE"/build/app/outputs/flutter-apk/app-*-release.apk 2>/dev/null || true
