@@ -38,7 +38,7 @@ class SmsForegroundService : Service() {
         override fun run() {
             val settings = LocalStore.settings(this@SmsForegroundService)
             if (settings != null && settings.enabled) {
-                worker.execute { Uploader.heartbeat(this@SmsForegroundService, settings) }
+                worker.execute { RustCore.heartbeat(settings) }
             }
             handler.postDelayed(this, 15 * 60 * 1000L)
         }
@@ -108,7 +108,7 @@ class SmsForegroundService : Service() {
                 nextDelay = minOf(nextDelay, message.nextAttemptAt - now)
                 continue
             }
-            when (Uploader.upload(this, message)) {
+            when (RustCore.uploadOutcome(settings, message)) {
                 UploadOutcome.DELIVERED -> {
                     QueueStore.remove(this, message.id)
                     MessageStore.mark(this, message.id, "forwarded", message.attempts)

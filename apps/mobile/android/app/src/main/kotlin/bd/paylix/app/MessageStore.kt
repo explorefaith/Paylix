@@ -27,7 +27,7 @@ object MessageStore {
 
     @Synchronized
     fun add(context: Context, id: String, provider: String, senderId: String, body: String, receivedAt: String) {
-        val parsed = PaymentParser.parse(body)
+        val parsed = if (RustCore.available()) RustCore.parse(body) else PaymentParser.parse(body)
         val records = read(context).toMutableList()
         records.add(
             0,

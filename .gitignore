@@ -31,3 +31,7 @@ apps/web/AGENTS.md
 .env.production
 .env.local
 apps/web/public/download/*.apk
+
+# Rust core build output (rebuilt by scripts/build-rust-android.sh)
+apps/mobile/rust/target/
+apps/mobile/android/app/src/main/jniLibs/
