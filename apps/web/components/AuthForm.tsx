@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useT } from "./LanguageProvider";
 
@@ -25,6 +25,12 @@ const legalDocTypes = [
   "other",
 ] as const;
 
+const TOTAL_STEPS = 13;
+
+/**
+ * Register: one field per step, 13 steps.
+ * Login: plain single screen (unchanged).
+ */
 export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const t = useT();
   const [email, setEmail] = useState("");
@@ -45,12 +51,70 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const [legalDocType, setLegalDocType] = useState("");
   const [legalDoc, setLegalDoc] = useState("");
   const [error, setError] = useState("");
+  const [stepError, setStepError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
+  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
   const router = useRouter();
   const registering = mode === "register";
 
+  // Focus the first field when the step changes.
+  useEffect(() => {
+    if (registering) {
+      const el = inputRef.current;
+      if (el) el.focus({ preventScroll: true });
+    }
+  }, [step, registering]);
+
+  function validateStep(current: number): string {
+    switch (current) {
+      case 0:
+        return fullName.trim() ? "" : t("auth.stepRequired");
+      case 1: {
+        const value = username.trim();
+        if (!value) return "";
+        return /^[A-Za-z0-9_.-]{3,30}$/.test(value) ? "" : t("auth.usernameHint");
+      }
+      case 4:
+        return /.+@.+\..+/.test(email.trim()) ? "" : t("auth.stepEmailInvalid");
+      case 5:
+        return password.length >= 12 ? "" : t("auth.hint");
+      case 8:
+        return whatsapp.trim() && !/^[+0-9][0-9 ()-]{6,19}$/.test(whatsapp.trim())
+          ? t("auth.stepPhoneInvalid")
+          : "";
+      case 9:
+        return phone.trim() && !/^[+0-9][0-9 ()-]{6,19}$/.test(phone.trim())
+          ? t("auth.stepPhoneInvalid")
+          : "";
+      default:
+        return "";
+    }
+  }
+
+  function nextStep() {
+    const problem = validateStep(step);
+    if (problem) {
+      setStepError(problem);
+      return;
+    }
+    setStepError("");
+    setError("");
+    setStep((value) => Math.min(value + 1, TOTAL_STEPS - 1));
+  }
+
+  function prevStep() {
+    setStepError("");
+    setError("");
+    setStep((value) => Math.max(value - 1, 0));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (registering && step < TOTAL_STEPS - 1) {
+      nextStep();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -84,201 +148,332 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     }
   }
 
-  const selectClass = "input";
+  if (!registering) {
+    return (
+      <form className="auth-form" onSubmit={submit}>
+        <div className="field-group">
+          <label htmlFor="email">{t("auth.email")}</label>
+          <input
+            className="input"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className="field-group">
+          <label htmlFor="password">{t("auth.password")}</label>
+          <input
+            className="input"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={256}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        {error ? (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button className="button" type="submit" disabled={busy}>
+          {busy ? t("auth.working") : t("auth.signin")}
+        </button>
+        <p className="auth-switch">
+          {t("auth.newHere")}
+          <Link href="/register">{t("auth.createLink")}</Link>
+        </p>
+      </form>
+    );
+  }
+
+  const stepTitles = [
+    t("auth.stepFullNameTitle"),
+    t("auth.stepUsernameTitle"),
+    t("auth.stepDobTitle"),
+    t("auth.stepGenderTitle"),
+    t("auth.stepEmailTitle"),
+    t("auth.stepPasswordTitle"),
+    t("auth.stepBusinessNameTitle"),
+    t("auth.stepBusinessTypeTitle"),
+    t("auth.stepWhatsappTitle"),
+    t("auth.stepPhoneTitle"),
+    t("auth.stepLocationTitle"),
+    t("auth.stepWebsiteTitle"),
+    t("auth.stepLegalTitle"),
+  ];
+
+  const isLast = step === TOTAL_STEPS - 1;
+  const progress = Math.round(((step + 1) / TOTAL_STEPS) * 100);
+
+  const reviewRows: Array<[string, string]> = ([
+    [t("auth.fullName"), fullName.trim()],
+    [t("auth.username"), username.trim()],
+    [t("auth.dob"), dob],
+    [t("auth.gender"), gender ? t(`auth.gender.${gender}` as "auth.gender.male") : ""],
+    [t("auth.email"), email.trim()],
+    [t("auth.businessName"), businessName.trim()],
+    [t("auth.businessType"), businessType ? t(`auth.businessType.${businessType}` as "auth.businessType.other") : ""],
+    [t("auth.whatsapp"), whatsapp.trim()],
+    [t("auth.phone"), phone.trim()],
+    [t("auth.country"), country.trim()],
+    [t("auth.city"), city.trim()],
+    [t("auth.address"), address.trim()],
+    [t("auth.website"), website.trim()],
+    [t("auth.taxId"), taxId.trim()],
+    [t("auth.legalDocType"), legalDocType ? t(`auth.legalDocType.${legalDocType}` as "auth.legalDocType.other") : ""],
+    [t("auth.legalDoc"), legalDoc.trim()],
+  ] as Array<[string, string]>).filter(([, value]) => value !== "");
 
   return (
-    <form className="auth-form" onSubmit={submit}>
-      {registering ? (
-        <>
-          <p className="form-section-title">{t("auth.personalSection")}</p>
-          <div className="field-group">
-            <label htmlFor="fullName">{t("auth.fullName")}</label>
-            <input
-              className="input"
-              id="fullName"
-              name="full_name"
-              type="text"
-              autoComplete="name"
-              maxLength={120}
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-            />
-          </div>
-          <div className="field-group">
-            <label htmlFor="username">{t("auth.username")}</label>
-            <input
-              className="input"
-              id="username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              pattern="[A-Za-z0-9_.\-]{3,30}"
-              title={t("auth.usernameHint")}
-              maxLength={30}
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-            <p className="form-hint">{t("auth.usernameHint")}</p>
-          </div>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="dob">{t("auth.dob")}</label>
-              <input
-                className="input"
-                id="dob"
-                name="dob"
-                type="date"
-                autoComplete="bday"
-                value={dob}
-                onChange={(event) => setDob(event.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="gender">{t("auth.gender")}</label>
-              <select
-                className={selectClass}
-                id="gender"
-                name="gender"
-                value={gender}
-                onChange={(event) => setGender(event.target.value)}
-              >
-                <option value="">{t("auth.optionalSelect")}</option>
-                {genders.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`auth.gender.${value}` as "auth.gender.male")}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </>
+    <form className="auth-form auth-steps" onSubmit={submit} noValidate={step !== 4 && step !== 5}>
+      <div className="step-progress" aria-hidden="true">
+        <div className="step-progress-bar" style={{ width: `${progress}%` }} />
+      </div>
+      <ol className="step-dots" aria-label={t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}>
+        {stepTitles.map((title, index) => (
+          <li key={title}>
+            <button
+              type="button"
+              className={`step-dot${index === step ? " is-current" : ""}${index < step ? " is-done" : ""}`}
+              aria-current={index === step ? "step" : undefined}
+              aria-label={`${index + 1}. ${title}`}
+              onClick={() => {
+                if (index < step) {
+                  setStep(index);
+                  setStepError("");
+                }
+              }}
+            >
+              {index < step ? "✓" : index + 1}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="step-count">
+        {t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}
+        <span className="step-count-name"> — {stepTitles[step]}</span>
+      </p>
+
+      {step === 0 ? (
+        <div className="field-group">
+          <label htmlFor="fullName">{t("auth.fullName")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="fullName"
+            name="full_name"
+            type="text"
+            autoComplete="name"
+            maxLength={120}
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+          />
+        </div>
       ) : null}
 
-      <div className="field-group">
-        <label htmlFor="email">{t("auth.email")}</label>
-        <input
-          className="input"
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </div>
-      <div className="field-group">
-        <label htmlFor="password">{t("auth.password")}</label>
-        <input
-          className="input"
-          id="password"
-          name="password"
-          type="password"
-          autoComplete={registering ? "new-password" : "current-password"}
-          required
-          minLength={registering ? 12 : undefined}
-          maxLength={256}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {registering ? <p className="form-hint">{t("auth.hint")}</p> : null}
-      </div>
+      {step === 1 ? (
+        <div className="field-group">
+          <label htmlFor="username">{t("auth.username")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            maxLength={30}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+          <p className="form-hint">{t("auth.usernameHint")}</p>
+        </div>
+      ) : null}
 
-      {registering ? (
+      {step === 2 ? (
+        <div className="field-group">
+          <label htmlFor="dob">{t("auth.dob")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="dob"
+            name="dob"
+            type="date"
+            autoComplete="bday"
+            value={dob}
+            onChange={(event) => setDob(event.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {step === 3 ? (
+        <div className="field-group">
+          <label htmlFor="gender">{t("auth.gender")}</label>
+          <select
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="gender"
+            name="gender"
+            value={gender}
+            onChange={(event) => setGender(event.target.value)}
+          >
+            <option value="">{t("auth.optionalSelect")}</option>
+            {genders.map((value) => (
+              <option key={value} value={value}>
+                {t(`auth.gender.${value}` as "auth.gender.male")}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {step === 4 ? (
+        <div className="field-group">
+          <label htmlFor="email">{t("auth.email")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {step === 5 ? (
+        <div className="field-group">
+          <label htmlFor="password">{t("auth.password")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={256}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <p className="form-hint">{t("auth.hint")}</p>
+        </div>
+      ) : null}
+
+      {step === 6 ? (
+        <div className="field-group">
+          <label htmlFor="businessName">{t("auth.businessName")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="businessName"
+            name="business_name"
+            type="text"
+            autoComplete="organization"
+            maxLength={160}
+            value={businessName}
+            onChange={(event) => setBusinessName(event.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {step === 7 ? (
+        <div className="field-group">
+          <label htmlFor="businessType">{t("auth.businessType")}</label>
+          <select
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="businessType"
+            name="business_type"
+            value={businessType}
+            onChange={(event) => setBusinessType(event.target.value)}
+          >
+            <option value="">{t("auth.optionalSelect")}</option>
+            {businessTypes.map((value) => (
+              <option key={value} value={value}>
+                {t(`auth.businessType.${value}` as "auth.businessType.other")}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {step === 8 ? (
+        <div className="field-group">
+          <label htmlFor="whatsapp">{t("auth.whatsapp")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="whatsapp"
+            name="whatsapp_number"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+880 1XXX-XXXXXX"
+            maxLength={20}
+            value={whatsapp}
+            onChange={(event) => setWhatsapp(event.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {step === 9 ? (
+        <div className="field-group">
+          <label htmlFor="phone">{t("auth.phone")}</label>
+          <input
+            ref={(el) => { inputRef.current = el; }}
+            className="input"
+            id="phone"
+            name="phone_number"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel-national"
+            maxLength={20}
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {step === 10 ? (
         <>
-          <p className="form-section-title">{t("auth.businessSection")}</p>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="businessName">{t("auth.businessName")}</label>
-              <input
-                className="input"
-                id="businessName"
-                name="business_name"
-                type="text"
-                autoComplete="organization"
-                maxLength={160}
-                value={businessName}
-                onChange={(event) => setBusinessName(event.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="businessType">{t("auth.businessType")}</label>
-              <select
-                className={selectClass}
-                id="businessType"
-                name="business_type"
-                value={businessType}
-                onChange={(event) => setBusinessType(event.target.value)}
-              >
-                <option value="">{t("auth.optionalSelect")}</option>
-                {businessTypes.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`auth.businessType.${value}` as "auth.businessType.other")}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="field-group">
+            <label htmlFor="country">{t("auth.country")}</label>
+            <input
+              ref={(el) => { inputRef.current = el; }}
+              className="input"
+              id="country"
+              name="country"
+              type="text"
+              autoComplete="country-name"
+              maxLength={60}
+              value={country}
+              onChange={(event) => setCountry(event.target.value)}
+            />
           </div>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="whatsapp">{t("auth.whatsapp")}</label>
-              <input
-                className="input"
-                id="whatsapp"
-                name="whatsapp_number"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                pattern="[+0-9][0-9 ()\-]{6,19}"
-                placeholder="+880 1XXX-XXXXXX"
-                maxLength={20}
-                value={whatsapp}
-                onChange={(event) => setWhatsapp(event.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="phone">{t("auth.phone")}</label>
-              <input
-                className="input"
-                id="phone"
-                name="phone_number"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel-national"
-                pattern="[+0-9][0-9 ()\-]{6,19}"
-                maxLength={20}
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="country">{t("auth.country")}</label>
-              <input
-                className="input"
-                id="country"
-                name="country"
-                type="text"
-                autoComplete="country-name"
-                maxLength={60}
-                value={country}
-                onChange={(event) => setCountry(event.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="city">{t("auth.city")}</label>
-              <input
-                className="input"
-                id="city"
-                name="city"
-                type="text"
-                autoComplete="address-level2"
-                maxLength={80}
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-              />
-            </div>
+          <div className="field-group">
+            <label htmlFor="city">{t("auth.city")}</label>
+            <input
+              className="input"
+              id="city"
+              name="city"
+              type="text"
+              autoComplete="address-level2"
+              maxLength={80}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+            />
           </div>
           <div className="field-group">
             <label htmlFor="address">{t("auth.address")}</label>
@@ -293,42 +488,51 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
               onChange={(event) => setAddress(event.target.value)}
             />
           </div>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="website">{t("auth.website")}</label>
-              <input
-                className="input"
-                id="website"
-                name="website"
-                type="url"
-                autoComplete="url"
-                placeholder="https://"
-                maxLength={200}
-                value={website}
-                onChange={(event) => setWebsite(event.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="taxId">{t("auth.taxId")}</label>
-              <input
-                className="input"
-                id="taxId"
-                name="tax_id"
-                type="text"
-                maxLength={60}
-                value={taxId}
-                onChange={(event) => setTaxId(event.target.value)}
-              />
-            </div>
-          </div>
+        </>
+      ) : null}
 
+      {step === 11 ? (
+        <>
+          <div className="field-group">
+            <label htmlFor="website">{t("auth.website")}</label>
+            <input
+              ref={(el) => { inputRef.current = el; }}
+              className="input"
+              id="website"
+              name="website"
+              type="url"
+              autoComplete="url"
+              placeholder="https://"
+              maxLength={200}
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+            />
+          </div>
+          <div className="field-group">
+            <label htmlFor="taxId">{t("auth.taxId")}</label>
+            <input
+              className="input"
+              id="taxId"
+              name="tax_id"
+              type="text"
+              maxLength={60}
+              value={taxId}
+              onChange={(event) => setTaxId(event.target.value)}
+            />
+          </div>
+        </>
+      ) : null}
+
+      {step === 12 ? (
+        <>
           <p className="form-section-title">
             {t("auth.legalSection")} <span className="form-optional">{t("auth.optionalSuffix")}</span>
           </p>
           <div className="field-group">
             <label htmlFor="legalDocType">{t("auth.legalDocType")}</label>
             <select
-              className={selectClass}
+              ref={(el) => { inputRef.current = el; }}
+              className="input"
               id="legalDocType"
               name="legal_document_type"
               value={legalDocType}
@@ -356,22 +560,48 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
             />
             <p className="form-hint">{t("auth.legalDocHint")}</p>
           </div>
+          <dl className="step-review">
+            {reviewRows.map(([label, value]) => (
+              <div key={label} className="step-review-row">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </>
       ) : null}
 
+      {stepError ? (
+        <p className="form-error" role="alert">
+          {stepError}
+        </p>
+      ) : null}
       {error ? (
         <p className="form-error" role="alert">
           {error}
         </p>
       ) : null}
-      <button className="button" type="submit" disabled={busy}>
-        {busy ? t("auth.working") : registering ? t("auth.create") : t("auth.signin")}
-      </button>
+
+      <div className="step-actions">
+        {step > 0 ? (
+          <button className="button button-secondary" type="button" onClick={prevStep} disabled={busy}>
+            {t("auth.stepBack")}
+          </button>
+        ) : null}
+        {isLast ? (
+          <button className="button" type="submit" disabled={busy}>
+            {busy ? t("auth.working") : t("auth.create")}
+          </button>
+        ) : (
+          <button className="button" type="submit" disabled={busy}>
+            {t("auth.stepNext")}
+          </button>
+        )}
+      </div>
+
       <p className="auth-switch">
-        {registering ? t("auth.haveAccount") : t("auth.newHere")}
-        <Link href={registering ? "/login" : "/register"}>
-          {registering ? t("auth.signin") : t("auth.createLink")}
-        </Link>
+        {t("auth.haveAccount")}
+        <Link href="/login">{t("auth.signin")}</Link>
       </p>
     </form>
   );

@@ -58,8 +58,16 @@ export function getDictionary(locale: Locale): Dict {
   return dictionaries[locale] ?? en;
 }
 
-export type Translate = (key: DictKey) => string;
+export type Translate = (key: DictKey, vars?: Record<string, string | number>) => string;
 
 export function makeTranslate(dict: Dict): Translate {
-  return (key: DictKey) => dict[key] ?? en[key];
+  return (key, vars) => {
+    let text = dict[key] ?? en[key];
+    if (vars) {
+      for (const [name, value] of Object.entries(vars)) {
+        text = text.replaceAll(`{${name}}`, String(value));
+      }
+    }
+    return text;
+  };
 }

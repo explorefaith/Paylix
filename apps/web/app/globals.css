@@ -512,6 +512,159 @@ textarea::placeholder {
   color: var(--margin);
 }
 
+/* Register: same photo background as the landing hero,
+   light input area on the left side. */
+.auth-page--signup {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  padding: 118px 0 72px;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #f0e3cc;
+  place-items: unset;
+}
+
+.auth-page--signup::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  background: url("/hero-bg.jpg") right center / cover no-repeat;
+  z-index: -2;
+}
+
+.auth-page--signup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(247, 242, 232, 0.94) 0%, rgba(247, 242, 232, 0.82) 38%, rgba(247, 242, 232, 0.18) 62%, transparent 78%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.auth-page--signup .auth-card {
+  width: min(560px, calc(100% - 48px));
+  margin-inline-start: clamp(24px, 4vw, 64px);
+  background: rgba(255, 252, 245, 0.72);
+  border: 1px solid rgba(138, 92, 51, 0.18);
+  border-radius: var(--radius);
+  padding: clamp(24px, 4vw, 40px);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+}
+
+.auth-form.auth-steps {
+  margin-top: 24px;
+  gap: 20px;
+}
+
+.step-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ruled);
+  overflow: hidden;
+}
+
+.step-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pen);
+  transition: width 240ms ease;
+}
+
+.step-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.step-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--field);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+
+.step-dot.is-current {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.step-dot.is-done {
+  background: var(--verified);
+  border-color: var(--verified);
+  color: #fff;
+  cursor: pointer;
+}
+
+.step-count {
+  color: var(--muted);
+  font-size: var(--step-0);
+}
+
+.step-count-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.step-review {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--ruled);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: rgba(247, 242, 232, 0.7);
+}
+
+.step-review-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--step-0);
+}
+
+.step-review-row dt {
+  color: var(--muted);
+}
+
+.step-review-row dd {
+  color: var(--ink);
+  font-weight: 500;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .auth-page--signup {
+    align-items: start;
+  }
+
+  .auth-page--signup .auth-card {
+    margin-inline-start: 0;
+    width: calc(100% - 40px);
+    margin-inline: auto;
+  }
+}
+
 .policy-page {
   padding-block: 80px 32px;
 }

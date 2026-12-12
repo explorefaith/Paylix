@@ -13,7 +13,7 @@ export default async function RegisterPage() {
         {t("a11y.skip")}
       </a>
       <SiteHeader />
-      <main className="auth-page" id="main">
+      <main className="auth-page auth-page--signup" id="main">
         <div className="auth-card">
           <h1 className="auth-title">{t("auth.registerTitle")}</h1>
           <p className="auth-intro">{t("auth.registerIntro")}</p>
