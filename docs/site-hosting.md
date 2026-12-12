@@ -24,3 +24,18 @@ The build output stays in `apps/web/freebuff-sites-build/` and is ignored by Git
   runs on the deployed Worker, so the dashboard shows an error there.
 - Sign in and register need the same API, so their forms cannot sign anyone in
   on the live site.
+
+## The APK download
+
+`/download/paylix.apk` redirects to the APK attached to the latest GitHub release:
+
+    https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk
+
+The redirect lives in `apps/web/next.config.ts` (and `vercel.json` for that host)
+because the worker host rejects files above 25 MB, which a release APK exceeds.
+`scripts/release-apk.sh` still copies the built APK to `apps/web/public/download/`
+for local checks; that file is gitignored and is not what visitors download.
+
+Publishing a release therefore means: `scripts/build-apk.sh`, then attach
+`app/build/outputs/apk/release/app-release.apk` to a new GitHub release under the
+name `paylix.apk`.
