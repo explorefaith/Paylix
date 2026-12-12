@@ -28,8 +28,9 @@ There are no testimonials, customer counts, partner claims or invented licenses 
 - Next.js web app: landing page, policy, a 13-step guided signup, login and a dashboard with devices, pairing QR,
   allowed senders, API keys, transactions and webhook settings.
 - Native Kotlin/Compose Android app with a Rust core, native SMS receiver, foreground service, encrypted offline queue,
-  signed uploads and visible notification. Optional 4-digit PIN lock with fingerprint or face unlock, QR-code pairing
-  from the dashboard, and a layout that adapts to compact phones, large fonts and tablets.
+  signed uploads and visible notification. The app lock uses the phone's own fingerprint or face, falling back to the
+  phone's screen lock (or an optional 4-digit app PIN), plus QR-code pairing from the dashboard and a layout that
+  adapts to compact phones, large fonts and tablets.
 - Docker Compose for PostgreSQL, API and web.
 
 The landing page uses a ruled-notebook direction with a calm paper palette, EB Garamond, Caveat only

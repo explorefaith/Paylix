@@ -18,8 +18,9 @@
 - Phase 4: complete. Atomic verify, concurrent claim test, webhook queue, retention job and limits.
 - Phase 5: complete. Landing page, policy, auth pages and dashboard, including pairing QR.
 - Phase 6: complete. Native Kotlin/Compose screens, Rust core, Android SMS receiver, visible foreground service, encrypted
-  offline queue, signed uploads and retry. The app also ships an optional 4-digit PIN lock with fingerprint/face unlock,
-  QR-code pairing scanned from the dashboard, and an adaptive layout for compact, regular and expanded width classes.
+  offline queue, signed uploads and retry. The app locks itself with the phone's own fingerprint or face (the phone's
+  screen lock is the fallback on Android 11+, and an optional 4-digit app PIN is offered too), pairs by scanning the
+  dashboard QR code, and adapts its layout to compact, regular and expanded width classes.
 - Phase 7: complete. Security review and fixes, docs, screenshots and verification.
 
 ## Verification performed
@@ -58,6 +59,10 @@
   - PIN setup asks for the same 4-digit code twice, the app opens locked after a restart, five wrong codes start the
     30-second lockout with a live countdown, and the correct PIN unlocks once the lockout ends. Failed attempts persist
     between attempts.
+  - With a fingerprint enrolled on the emulator, first launch offers the phone's own biometric instead of a PIN. Enabling
+    it shows the system prompt titled "Unlock Paylix", a simulated fingerprint unlocks, and after a restart the gate
+    prompts by itself. Cancelling the prompt leaves "Use PIN instead"; with an app PIN added, the keypad unlocks and
+    offers "Use fingerprint or face".
   - The adaptive layout was checked at 320dp (compact, stacked actions) and 411dp (regular, inline actions).
   - Runtime permissions: the onboarding request for SMS and notifications and the scanner request for the camera both
     show the system dialog, return the result to the app and leave it running. The QR scanner screen shows the camera
@@ -75,8 +80,9 @@
 - Docker is not installed on this machine, so `docker compose up` was not run here.
 - The mobile app was not run on a physical phone. The Android SDK was used to build the APK, and
   real SMS reception was not tested.
-- The runtime checks used an x86_64 API 35 emulator. It has no enrolled fingerprint and its camera cannot see a QR code,
-  so the biometric prompt and an actual QR decode were not exercised.
+- The runtime checks used an x86_64 API 35 emulator. A fingerprint was enrolled there and used for the lock gate; face
+  unlock and a real device sensor were not tested. The emulated camera cannot see a QR code, so an actual QR decode was
+  not exercised.
 - No real bKash or Nagad SMS sample was available. All parser data is fake.
 
 ## Remaining launch risks

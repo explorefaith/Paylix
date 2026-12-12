@@ -113,10 +113,11 @@ private fun PaylixAppRoot() {
     var permBusy by remember { mutableStateOf(false) }
     var permError by remember { mutableStateOf<String?>(null) }
     var unlocked by remember { mutableStateOf(false) }
-    var pinSetupDone by remember { mutableStateOf(false) }
+    var setupAnswered by remember { mutableStateOf(false) }
     var hasPin by remember { mutableStateOf(false) }
-    var showPinSetup by remember { mutableStateOf(false) }
-    var openLockSettings by remember { mutableStateOf(false) }
+    var biometricEnabled by remember { mutableStateOf(false) }
+    var preferPin by remember { mutableStateOf(false) }
+    val biometricReady = remember { biometricAvailable(context) }
 
     fun readPermissions(): PermissionState {
         val sms = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
@@ -175,7 +176,8 @@ private fun PaylixAppRoot() {
         } finally {
             loaded = true
             hasPin = withContext(Dispatchers.IO) { bd.paylix.app.PinStore.hasPin(context) }
-            pinSetupDone = hasPin || bd.paylix.app.PinStore.setupAnswered(context)
+            biometricEnabled = withContext(Dispatchers.IO) { bd.paylix.app.PinStore.biometricEnabled(context) }
+            setupAnswered = withContext(Dispatchers.IO) { bd.paylix.app.PinStore.setupAnswered(context) }
             refreshPermissions()
         }
     }
@@ -189,23 +191,40 @@ private fun PaylixAppRoot() {
         color = palette.canvas,
     ) {
         when {
-            loaded && config != null && !pinSetupDone && !hasPin -> {
-                PinSetupScreen(
-                    heading = "Lock Paylix with a PIN",
-                    allowSkip = true,
-                    onFinished = { saved ->
-                        if (saved) {
-                            hasPin = true
-                            unlocked = true
-                        } else {
-                            scope.launch(Dispatchers.IO) { bd.paylix.app.PinStore.markSetupAnswered(context) }
-                        }
-                        pinSetupDone = true
-                    },
-                )
+            loaded && config != null && !setupAnswered -> {
+                if (biometricReady && !preferPin) {
+                    BiometricSetupScreen(
+                        onUsePin = { preferPin = true },
+                        onFinished = { enabled ->
+                            if (enabled) {
+                                biometricEnabled = true
+                                unlocked = true
+                            }
+                            setupAnswered = true
+                        },
+                    )
+                } else {
+                    PinSetupScreen(
+                        heading = "Lock Paylix with a PIN",
+                        allowSkip = true,
+                        onFinished = { saved ->
+                            if (saved) {
+                                hasPin = true
+                                unlocked = true
+                            } else {
+                                scope.launch(Dispatchers.IO) { bd.paylix.app.PinStore.markSetupAnswered(context) }
+                            }
+                            setupAnswered = true
+                        },
+                    )
+                }
             }
-            loaded && config != null && hasPin && !unlocked -> {
-                LockScreen(onUnlocked = { unlocked = true })
+            loaded && config != null && !unlocked && (hasPin || biometricEnabled) -> {
+                LockScreen(
+                    hasPin = hasPin,
+                    biometricEnabled = biometricEnabled,
+                    onUnlocked = { unlocked = true },
+                )
             }
             !loaded -> {
                 Splash()

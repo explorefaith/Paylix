@@ -920,13 +920,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
             onCancel = { showPinFlow = false },
             onFinished = { saved ->
                 showPinFlow = false
-                if (saved) {
-                    hasPin = true
-                    if (bioAvailable && !biometricOn) {
-                        biometricOn = true
-                        PinStore.setBiometricEnabled(context, true)
-                    }
-                }
+                if (saved) hasPin = true
             },
         )
         return
@@ -948,7 +942,12 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             PaylixCard(Modifier.fillMaxWidth()) {
                 Text(
-                    if (hasPin) "The app opens locked and asks for your PIN. Payment SMS still arrive in the background." else "Lock the app with a 4-digit PIN so other people cannot open it.",
+                    when {
+                        biometricOn && hasPin -> "The app opens locked and accepts your fingerprint or face, with the PIN as the fallback. Payment SMS still arrive in the background."
+                        biometricOn -> "The app opens locked and waits for your fingerprint or face. Payment SMS still arrive in the background."
+                        hasPin -> "The app opens locked and asks for your PIN. Payment SMS still arrive in the background."
+                        else -> "Lock the app with your fingerprint or face, or with a 4-digit PIN, so other people cannot open it."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.inkSoft,
                 )
@@ -964,14 +963,13 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
                             onClick = {
                                 PinStore.clearPin(context)
                                 hasPin = false
-                                biometricOn = false
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                         ) { Text("Remove PIN", color = palette.clay) }
                     }
                 }
-                if (hasPin && bioAvailable) {
+                if (bioAvailable) {
                     Spacer(Modifier.height(6.dp))
                     HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -979,13 +977,20 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Fingerprint / face unlock", style = MaterialTheme.typography.titleSmall, color = palette.ink)
-                            Text("Unlock with your phone biometrics instead of typing the PIN.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
+                            Text(
+                                if (hasPin) {
+                                    "Unlock with the phone's biometric instead of typing the PIN."
+                                } else {
+                                    "Use the fingerprint or face already set up on this phone. Its screen lock is the fallback."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkSoft,
+                            )
                         }
                         Switch(
                             checked = biometricOn,
                             onCheckedChange = { checked ->
-                                biometricOn = checked
-                                PinStore.setBiometricEnabled(context, checked)
+                                biometricOn = PinStore.setBiometricEnabled(context, checked) && checked
                             },
                         )
                     }

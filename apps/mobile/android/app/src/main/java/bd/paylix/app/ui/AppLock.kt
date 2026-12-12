@@ -1,5 +1,6 @@
 package bd.paylix.app.ui
 
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
@@ -29,7 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** BIOMETRIC_SUCCESS (0) when the phone can authenticate with fingerprint/face. */
+/** BIOMETRIC_SUCCESS (0) when the phone has an enrolled fingerprint or face. */
 fun biometricStatus(context: android.content.Context): Int =
     BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
 
@@ -37,33 +38,60 @@ fun biometricAvailable(context: android.content.Context): Boolean =
     biometricStatus(context) == BiometricManager.BIOMETRIC_SUCCESS
 
 /**
- * Returns a lambda that shows the system fingerprint/face prompt.
- * Calls [onSuccess] on the main thread when authentication succeeds.
+ * What the app asks the phone for. Android 11+ also accepts the phone's own
+ * screen lock, so a failed scan is never a dead end; older releases get the
+ * biometric alone and fall back to the app PIN.
+ */
+internal fun gateAuthenticators(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    } else {
+        BiometricManager.Authenticators.BIOMETRIC_WEAK
+    }
+
+/** True when the phone's screen lock can stand in for a failed scan. */
+internal val gateUsesDeviceCredential: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+/**
+ * Returns a lambda that shows the phone's own biometric prompt. [onSuccess]
+ * runs when the phone accepts the user; [onDismissed] runs when the user
+ * cancels, asks for the PIN or the sensor is locked out.
  */
 @Composable
-fun rememberBiometricPrompt(onSuccess: () -> Unit): () -> Unit {
+fun rememberBiometricPrompt(
+    onSuccess: () -> Unit,
+    onDismissed: () -> Unit = {},
+): () -> Unit {
     val context = LocalContext.current
     val activity = context.findMainActivity()
     val latestSuccess by rememberUpdatedState(onSuccess)
+    val latestDismissed by rememberUpdatedState(onDismissed)
     val callback = remember {
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 latestSuccess()
             }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                latestDismissed()
+            }
         }
     }
     return remember(activity, callback) {
         {
-            val act = activity
-            if (act != null) {
-                val prompt = BiometricPrompt(act, ContextCompat.getMainExecutor(act), callback)
-                val info = BiometricPrompt.PromptInfo.Builder()
+            val host = activity
+            if (host == null) {
+                latestDismissed()
+            } else {
+                val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(host), callback)
+                val builder = BiometricPrompt.PromptInfo.Builder()
                     .setTitle("Unlock Paylix")
                     .setSubtitle("Use your fingerprint or face")
-                    .setNegativeButtonText("Use PIN")
-                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                    .build()
-                prompt.authenticate(info)
+                    .setAllowedAuthenticators(gateAuthenticators())
+                if (!gateUsesDeviceCredential) {
+                    builder.setNegativeButtonText("Use PIN")
+                }
+                prompt.authenticate(builder.build())
             }
         }
     }
@@ -140,9 +168,132 @@ private fun PinKeyButton(label: String, enabled: Boolean, onTap: () -> Unit) {
     }
 }
 
-/** Full-screen lock gate shown when the app is locked. */
+/**
+ * Full-screen lock gate. The phone's biometric is the lock; the app PIN is the
+ * fallback when the user set one. When neither factor can work (biometrics
+ * removed from the phone and no PIN saved) the gate cannot be enforced, so the
+ * app opens rather than trapping the user.
+ */
 @Composable
-fun LockScreen(onUnlocked: () -> Unit) {
+fun LockScreen(hasPin: Boolean, biometricEnabled: Boolean, onUnlocked: () -> Unit) {
+    val context = LocalContext.current
+    val biometricReady = remember { biometricEnabled && biometricAvailable(context) }
+
+    if (!hasPin && !biometricReady) {
+        LaunchedEffect(Unit) { onUnlocked() }
+        return
+    }
+
+    var usePin by remember { mutableStateOf(!biometricReady) }
+    if (usePin) {
+        PinGate(
+            hasPin = hasPin,
+            onUnlocked = onUnlocked,
+            onUseBiometric = if (biometricReady) ({ usePin = false }) else null,
+        )
+    } else {
+        BiometricGate(
+            hasPin = hasPin,
+            onUnlocked = onUnlocked,
+            onUsePin = { usePin = true },
+        )
+    }
+}
+
+/** The phone's fingerprint/face, asked for as soon as the gate appears. */
+@Composable
+private fun BiometricGate(hasPin: Boolean, onUnlocked: () -> Unit, onUsePin: () -> Unit) {
+    var message by remember { mutableStateOf<String?>(null) }
+    val launch = rememberBiometricPrompt(
+        onSuccess = { onUnlocked() },
+        onDismissed = { message = "Not recognised. Try again." },
+    )
+    LaunchedEffect(Unit) {
+        delay(250)
+        launch()
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(24.dp))
+        PaylixMark(56, palette.ink)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "Paylix is locked",
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Unlock with your fingerprint or face.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Icon(
+            Icons.Filled.Fingerprint,
+            contentDescription = null,
+            tint = palette.bronze,
+            modifier = Modifier.size(56.dp),
+        )
+        Box(
+            Modifier.fillMaxWidth().padding(top = 14.dp).defaultMinSize(minHeight = 44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (message != null) {
+                Text(
+                    message!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.clay,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = {
+                message = null
+                launch()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Unlock")
+        }
+        if (hasPin) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onUsePin) {
+                Text("Use PIN instead", color = palette.inkSoft)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            if (hasPin) {
+                "Your phone checks the fingerprint or face. The app PIN still works if it is not recognised."
+            } else if (gateUsesDeviceCredential) {
+                "Your phone checks the fingerprint or face. Its screen lock works as the fallback."
+            } else {
+                "Your phone checks the fingerprint or face."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The 4-digit fallback, with the biometric offered again when it is enabled. */
+@Composable
+private fun PinGate(hasPin: Boolean, onUnlocked: () -> Unit, onUseBiometric: (() -> Unit)?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
@@ -150,9 +301,6 @@ fun LockScreen(onUnlocked: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var lockUntil by remember { mutableStateOf(PinStore.lockedUntil(context)) }
-
-    val biometricOn = remember { PinStore.biometricEnabled(context) && biometricAvailable(context) }
-    val launchBiometric = rememberBiometricPrompt { onUnlocked() }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -205,10 +353,15 @@ fun LockScreen(onUnlocked: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         PaylixMark(56, palette.ink)
         Spacer(Modifier.height(20.dp))
-        Text("Paylix is locked", style = MaterialTheme.typography.headlineMedium, color = palette.ink, textAlign = TextAlign.Center)
+        Text(
+            "Paylix is locked",
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.ink,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Enter your 4-digit PIN to open the app.",
+            if (hasPin) "Enter your 4-digit PIN to open the app." else "Set up a PIN in Settings to lock the app.",
             style = MaterialTheme.typography.bodyMedium,
             color = palette.inkSoft,
             textAlign = TextAlign.Center,
@@ -236,7 +389,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         }
         Spacer(Modifier.height(18.dp))
         PinPad(
-            enabled = !locked && !busy,
+            enabled = !locked && !busy && hasPin,
             onDigit = { digit ->
                 if (pin.length < 4) {
                     pin += digit.toString()
@@ -245,10 +398,10 @@ fun LockScreen(onUnlocked: () -> Unit) {
             },
             onBackspace = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
         )
-        if (biometricOn) {
-            Spacer(Modifier.height(28.dp))
+        if (onUseBiometric != null) {
+            Spacer(Modifier.height(24.dp))
             OutlinedButton(
-                onClick = { launchBiometric() },
+                onClick = onUseBiometric,
                 enabled = !locked,
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -262,6 +415,119 @@ fun LockScreen(onUnlocked: () -> Unit) {
 }
 
 private val Long.secondsLeftText: String get() = if (this == 1L) "1 second" else "$this seconds"
+
+/**
+ * First-launch lock setup when the phone has a fingerprint or face enrolled:
+ * the phone's biometric becomes the app lock, with the phone's own screen lock
+ * as the fallback. A PIN stays available for anyone who prefers it.
+ */
+@Composable
+fun BiometricSetupScreen(
+    heading: String = "Unlock Paylix with your fingerprint or face",
+    allowSkip: Boolean = true,
+    onUsePin: (() -> Unit)? = null,
+    onFinished: (enabled: Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val launch = rememberBiometricPrompt(
+        onSuccess = {
+            scope.launch {
+                busy = true
+                withContext(Dispatchers.IO) {
+                    PinStore.setBiometricEnabled(context, true)
+                    PinStore.markSetupAnswered(context)
+                }
+                busy = false
+                onFinished(true)
+            }
+        },
+        onDismissed = { message = "Not enabled. Tap the button to try again." },
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(16.dp))
+        PaylixMark(52, palette.ink)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            heading,
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "The phone does the checking with the fingerprint or face you already use, so there is nothing new to remember.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Icon(
+            Icons.Filled.Fingerprint,
+            contentDescription = null,
+            tint = palette.bronze,
+            modifier = Modifier.size(56.dp),
+        )
+        Box(
+            Modifier.fillMaxWidth().padding(top = 12.dp).defaultMinSize(minHeight = 44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (message != null) {
+                Text(
+                    message!!,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.clay,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Button(
+            onClick = {
+                message = null
+                launch()
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (busy) "Enabling…" else "Enable fingerprint or face")
+        }
+        if (onUsePin != null) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onUsePin, enabled = !busy) {
+                Text("Use a 4-digit PIN instead", color = palette.inkSoft)
+            }
+        }
+        if (allowSkip) {
+            TextButton(onClick = { onFinished(false) }, enabled = !busy) {
+                Text("Skip for now", color = palette.inkSoft)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (gateUsesDeviceCredential) {
+                "Payment SMS still arrive in the background while the app is locked. If the phone does not recognise you, its screen lock takes over."
+            } else {
+                "Payment SMS still arrive in the background while the app is locked."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
 
 /**
  * Set / change PIN flow: enter a new 4-digit PIN, then re-enter it to

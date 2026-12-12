@@ -134,13 +134,38 @@ object PinStore {
 
     fun biometricEnabled(context: Context): Boolean = read(context)?.biometricEnabled ?: false
 
+    /**
+     * Turns the app gate on or off for the phone's biometric. Any existing PIN
+     * hash is kept; a record is created when the user picks biometrics without
+     * ever setting a PIN.
+     */
     fun setBiometricEnabled(context: Context, enabled: Boolean): Boolean {
-        val record = read(context) ?: return false
+        val record = read(context) ?: Record(
+            hash = "",
+            attempts = 0,
+            lockUntil = 0,
+            biometricEnabled = false,
+        )
         record.biometricEnabled = enabled
-        return write(context, record)
+        val saved = write(context, record)
+        if (saved && enabled) markSetupAnswered(context)
+        return saved
     }
 
-    fun clearPin(context: Context): Boolean = prefs(context).edit().clear().commit()
+    /** Removes the PIN but keeps the biometric setting and the setup answer. */
+    fun clearPin(context: Context): Boolean {
+        val record = read(context)
+            ?: return prefs(context).edit().remove("record").commit()
+        return write(
+            context,
+            Record(
+                hash = "",
+                attempts = 0,
+                lockUntil = 0,
+                biometricEnabled = record.biometricEnabled,
+            ),
+        )
+    }
 
     /** True once the user has either set a PIN or explicitly skipped setup. */
     fun setupAnswered(context: Context): Boolean =
