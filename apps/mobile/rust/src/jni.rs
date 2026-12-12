@@ -10,37 +10,67 @@ type JNIEnv = c_void;
 type JString = *const c_void;
 type JObject = *const c_void;
 
+// JNINativeInterface vtable indices (verified against NDK jni.h):
+//   0..=2 reserved, ExceptionOccurred=15, ExceptionClear=17,
+//   DeleteLocalRef=23, NewStringUTF=167, GetStringUTFChars=169,
+//   ReleaseStringUTFChars=170.
+type FnGet = unsafe extern "C" fn(*mut JNIEnv, *const c_void, *mut c_void) -> *const c_char;
+type FnNew = unsafe extern "C" fn(*mut JNIEnv, *const c_char) -> *mut c_void;
+type FnRelease = unsafe extern "C" fn(*mut JNIEnv, *const c_void, *const c_char, c_uchar) -> ();
+type FnVoid1 = unsafe extern "C" fn(*mut JNIEnv) -> ();
+type FnOccurred = unsafe extern "C" fn(*mut JNIEnv) -> *mut c_void;
+type FnDeleteLocal = unsafe extern "C" fn(*mut JNIEnv, *mut c_void) -> ();
+
+fn table_fn<T: Copy>(env: *mut JNIEnv, idx: isize) -> T {
+    unsafe {
+        let table = *(env as *const *const usize);
+        std::mem::transmute_copy::<usize, T>(&*table.offset(idx))
+    }
+}
+
+fn clear_pending_exception(env: *mut JNIEnv) {
+    unsafe {
+        let occurred: FnOccurred = table_fn(env, 15);
+        let exc = occurred(env);
+        if !exc.is_null() {
+            let delete_local: FnDeleteLocal = table_fn(env, 23);
+            delete_local(env, exc);
+            let clear: FnVoid1 = table_fn(env, 17);
+            clear(env);
+        }
+    }
+}
+
 fn from_jstring(env: *mut JNIEnv, value: *const c_void) -> String {
     if value.is_null() {
         return String::new();
     }
     unsafe {
-        let get_utf = *(env as *const usize).offset(166) as usize;
-        let get_utf_fn: unsafe extern "C" fn(*mut JNIEnv, *const c_void, *mut c_void) -> *const c_char =
-            std::mem::transmute(get_utf);
-        let ptr = get_utf_fn(env, value, std::ptr::null_mut());
+        let get_utf: FnGet = table_fn(env, 169);
+        let ptr = get_utf(env, value, std::ptr::null_mut());
         if ptr.is_null() {
+            clear_pending_exception(env);
             return String::new();
         }
-        let release_offset = *(env as *const usize).offset(180) as usize;
-        let release_fn: unsafe extern "C" fn(*mut JNIEnv, *const c_void, *const c_char, c_uchar) =
-            std::mem::transmute(release_offset);
+        let release: FnRelease = table_fn(env, 170);
         let text = CStr::from_ptr(ptr).to_string_lossy().into_owned();
-        release_fn(env, value, ptr, 0);
+        release(env, value, ptr, 0);
         text
     }
 }
 
 fn to_jstring(env: *mut JNIEnv, value: &str) -> *mut c_void {
     unsafe {
-        let new_offset = *(env as *const usize).offset(167) as usize;
-        let new_fn: unsafe extern "C" fn(*mut JNIEnv, *const c_char) -> *mut c_void =
-            std::mem::transmute(new_offset);
+        let new_str: FnNew = table_fn(env, 167);
         let c = match CString::new(value) {
             Ok(v) => v,
             Err(_) => return std::ptr::null_mut(),
         };
-        new_fn(env, c.as_ptr())
+        let out = new_str(env, c.as_ptr());
+        if out.is_null() {
+            clear_pending_exception(env);
+        }
+        out
     }
 }
 
