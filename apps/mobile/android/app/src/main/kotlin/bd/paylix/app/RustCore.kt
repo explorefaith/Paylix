@@ -2,20 +2,17 @@ package bd.paylix.app
 
 import org.json.JSONObject
 
-/**
- * Thin JNI bridge to the Rust core (libpaylix_core.so).
- * All heavy work — SMS parsing, HMAC signing, API upload — happens in Rust.
- * Kotlin only passes strings in and reads JSON back.
- */
+/** Thin JNI bridge to the Rust core (libpaylix_core.so). Heavy work is in Rust. */
 object RustCore {
     init {
-        System.loadLibrary("paylix_core")
+        try {
+            System.loadLibrary("paylix_core")
+        } catch (_: UnsatisfiedLinkError) {
+        }
     }
 
     external fun paylixPing(): String
-
     external fun paylixParse(body: String): String
-
     external fun paylixUpload(
         settingsJson: String,
         provider: String,
@@ -23,12 +20,14 @@ object RustCore {
         body: String,
         receivedAt: String,
     ): String
-
     external fun paylixHeartbeat(settingsJson: String): String
+    external fun paylixPair(serverUrl: String, code: String, deviceName: String): String
 
     fun available(): Boolean = try {
         paylixPing() == "ok"
-    } catch (error: UnsatisfiedLinkError) {
+    } catch (_: UnsatisfiedLinkError) {
+        false
+    } catch (_: Exception) {
         false
     }
 
@@ -38,22 +37,26 @@ object RustCore {
         .put("secret", settings.secret)
         .toString()
 
-    /** Rust returns ok or an error text; both mean we must decide retry vs drop outside. */
+    /** 2xx = delivered. 401/403/422 = final drop. Everything else = retry later. */
     fun uploadOutcome(settings: DeviceSettings, message: QueuedMessage): UploadOutcome {
         return try {
-            val json = JSONObject(paylixUpload(
-                settingsJson(settings),
-                message.provider,
-                message.senderId,
-                message.body,
-                message.receivedAt,
-            ))
+            val json = JSONObject(
+                paylixUpload(
+                    settingsJson(settings),
+                    message.provider,
+                    message.senderId,
+                    message.body,
+                    message.receivedAt,
+                )
+            )
+            val errorText = json.optString("error")
             when {
                 json.optBoolean("ok", false) -> UploadOutcome.DELIVERED
-                json.optString("error").contains("status", true) -> UploadOutcome.DROP
+                // Rust error text is like "server returned 422: ..." for HTTP errors.
+                Regex("returned (401|403|422)").containsMatchIn(errorText) -> UploadOutcome.DROP
                 else -> UploadOutcome.RETRY
             }
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             UploadOutcome.RETRY
         }
     }
@@ -62,7 +65,7 @@ object RustCore {
         return try {
             val json = JSONObject(paylixHeartbeat(settingsJson(settings)))
             json.optBoolean("ok", false)
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             false
         }
     }
@@ -71,12 +74,20 @@ object RustCore {
         return try {
             val json = JSONObject(paylixParse(body))
             ParsedPayment(
-                amount = json.optString("amount").takeIf { it.isNotEmpty() },
-                trxId = json.optString("trx_id").takeIf { it.isNotEmpty() },
-                reference = json.optString("reference").takeIf { it.isNotEmpty() },
+                amount = json.optString("amount").takeIf { it.isNotEmpty() && it != "null" },
+                trxId = json.optString("trx_id").takeIf { it.isNotEmpty() && it != "null" },
+                reference = json.optString("reference").takeIf { it.isNotEmpty() && it != "null" },
             )
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             ParsedPayment(null, null, null)
         }
     }
 }
+
+enum class UploadOutcome { DELIVERED, DROP, RETRY }
+
+data class ParsedPayment(
+    val amount: String?,
+    val trxId: String?,
+    val reference: String?,
+)

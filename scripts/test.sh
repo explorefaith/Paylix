@@ -31,11 +31,15 @@ npm run lint
 npm run build
 
 cd ../mobile
-if command -v flutter >/dev/null 2>&1; then
-  if command -v dart >/dev/null 2>&1; then
-    dart format --output=none --set-exit-if-changed lib
+if [ -x "$HOME/Android/jdk/21/bin/java" ]; then
+  export JAVA_HOME="$HOME/Android/jdk/21"
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+  export ANDROID_SDK_ROOT="$ANDROID_HOME"
+  if [ ! -f android/local.properties ] || ! grep -q "^sdk.dir=" android/local.properties; then
+    echo "sdk.dir=$ANDROID_HOME" > android/local.properties
   fi
-  flutter analyze
+  (cd android && ./gradlew :app:assembleDebug)
+  (cd rust && cargo test)
 else
-  echo "Skipped Flutter checks: flutter is not installed."
+  echo "Skipped Android build checks: Java 21 is not installed."
 fi

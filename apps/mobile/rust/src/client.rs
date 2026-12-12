@@ -112,6 +112,7 @@ pub fn pair(server_url: &str, code: &str, device_name: &str) -> Result<PairRespo
 }
 
 /// Upload one SMS message. Returns true when the server accepted it.
+/// The server accepted the message (2xx).
 pub fn upload_message(settings: &DeviceSettings, msg: &SmsToUpload) -> Result<bool, ClientError> {
     let path = "/v1/device/messages";
     let url = format!("{}{}", settings.server_url.trim_end_matches('/'), path);

@@ -153,7 +153,7 @@ class SmsForegroundService : Service() {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            Intent(this, bd.paylix.app.ui.MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val text = if (count > 0) "$count message${if (count == 1) "" else "s"} waiting to upload." else "Watching for allowed payment messages."

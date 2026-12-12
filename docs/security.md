@@ -122,7 +122,7 @@ Out of scope for this MVP:
 - The Android app drops OTP and PIN messages and non-allowlisted senders before queueing.
 - The local queue is encrypted with a key in Android Keystore and capped at 1,000 messages.
 - The device secret is encrypted with Android Keystore for the native service and also kept in
-  Flutter secure storage for the UI.
+  the native Android Keystore for the UI.
 - Cleartext network traffic is disabled except for the local emulator and loopback hosts.
 - The foreground service is visible in the notification shade. There is no hidden mode.
 - Android backup is disabled for app data.

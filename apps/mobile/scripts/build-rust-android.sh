@@ -2,7 +2,7 @@
 # Build the Rust core for all Android ABIs and copy the .so files into
 # android/app/src/main/jniLibs/<abi>/ so Gradle packages them in the APK.
 # Rust does the heavy work: SMS parsing, HMAC signing, API upload.
-# Flutter only draws the screen.
+# Kotlin/Compose draws the screen.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -4,7 +4,7 @@
 
 - Docker Engine with Compose for the full local stack.
 - For development without Docker: Go 1.23+, Node.js 20.9+ with npm, and PostgreSQL 16.
-- For the Android app: Flutter 3.24+, an Android SDK, and a physical phone or emulator with an SMS
+- For the Android app: Java 21, the Android SDK (platform 35, build-tools 35), Rust, and a physical phone or emulator with an SMS
   service. A physical phone is needed to test real SMS delivery.
 
 No C++, Python, Redis, or AI service is used.
@@ -160,22 +160,18 @@ does not need a second CORS origin.
 
 ## 6. Android app
 
-The Flutter project is in `apps/mobile`. The Android SMS receiver, encrypted local queue, signed
+The native Android project is in `apps/mobile`. The SMS receiver, encrypted local queue, signed
 uploads and foreground service are in
 `apps/mobile/android/app/src/main/kotlin/bd/paylix/app`.
 
 Prepare:
 
 ```bash
-cd apps/mobile
-flutter pub get
+cd apps/mobile/android
+./gradlew :app:assembleDebug
 ```
 
-Point the app at the API. A local emulator reaches the host at `10.0.2.2`:
-
-```bash
-flutter run --dart-define=PAYLIX_API_URL=http://10.0.2.2:8080
-```
+Point the app at the API. The default server is `https://verify-paylix.vercel.app/backend`. During pairing you can change the server URL on the pair screen. A local emulator reaches the host at `10.0.2.2` (`http://10.0.2.2:8080`).
 
 For a phone on the same network, use the host's LAN URL and set a matching
 `PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The Android network security config
@@ -184,7 +180,7 @@ allows cleartext only to `10.0.2.2`, `localhost` and `127.0.0.1`.
 Build an APK:
 
 ```bash
-flutter build apk --debug --dart-define=PAYLIX_API_URL=https://api.example.com
+./scripts/build-apk.sh universal
 ```
 
 The current Gradle release block uses the debug signing key. Configure a private release keystore
@@ -195,7 +191,7 @@ Flow:
 1. Install on the phone that receives the payment SMS.
 2. Read the permission explanation and allow SMS and notifications. On Android 13+, allow
    notifications or the persistent service notification cannot be seen in the shade.
-3. In the web dashboard, pair a phone and scan the 5-minute QR code.
+3. In the web dashboard, pair a phone and type the 5-minute code in the app.
 4. Choose the local allowed senders and test with a fake payment before using real orders.
 5. Android may stop background work to save power. Use the app's status screen and the persistent
    notification. Do not hide or disable the notification.
@@ -219,7 +215,7 @@ npm run build
 ```
 
 The script also runs the concurrency test when `PAYLIX_TEST_DATABASE_URL` is set, and checks
-Flutter formatting and static analysis when `flutter` and `dart` are installed. The PostgreSQL
+Android (Gradle) and Rust checks when Java 21 and Rust are installed. The PostgreSQL
 integration tests need a database:
 
 ```bash
@@ -230,13 +226,12 @@ PAYLIX_TEST_DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmo
 
 The test uses a new merchant each run and is safe to repeat.
 
-Flutter static analysis and APK builds must be run on a machine with Flutter and the Android SDK:
+Android builds must be run on a machine with Java 21, Rust and the Android SDK:
 
 ```bash
 cd apps/mobile
-dart format --set-exit-if-changed lib
-flutter analyze
-flutter build apk --debug
+(cd apps/mobile/rust && cargo test)
+(cd apps/mobile/android && ./gradlew :app:assembleDebug)
 ```
 
 ## 8. Production checklist

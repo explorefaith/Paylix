@@ -48,7 +48,7 @@
 17. **No invented proof.** There are no testimonials, customer counts, partner logos, licenses or
     availability claims. Early development and parser uncertainty are stated in the interface and
     policy.
-18. **The mobile app uses a native Android foreground service.** Flutter owns the screens and
+18. **The mobile app uses a native Android foreground service.** Kotlin/Compose owns the screens and
     configuration. Kotlin owns SMS reception, local filtering, the encrypted queue, signing and
     retries. A persistent notification makes the service visible.
 19. **Local queue and device secret use Android Keystore.** The queue is capped at 1,000 messages.

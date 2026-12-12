@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
 import {
   LANG_COOKIE,
   dictionaries,
   isRtl,
   makeTranslate,
-  type DictKey,
   type Locale,
   type Translate,
 } from "@/lib/i18n/core";
@@ -33,27 +32,29 @@ export function LanguageProvider({
   locale: Locale;
   children: React.ReactNode;
 }) {
-  const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const router = useRouter();
+  const appliedRef = useRef<Locale>(initialLocale);
 
   useEffect(() => {
-    setLocaleState(initialLocale);
-    applyDocumentLocale(initialLocale);
+    if (appliedRef.current !== initialLocale) {
+      appliedRef.current = initialLocale;
+      applyDocumentLocale(initialLocale);
+    }
   }, [initialLocale]);
 
   const setLocale = useCallback(
     (next: Locale) => {
       document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+      appliedRef.current = next;
       applyDocumentLocale(next);
-      setLocaleState(next);
       router.refresh();
     },
     [router],
   );
 
   const value = useMemo<LanguageValue>(
-    () => ({ locale, t: makeTranslate(dictionaries[locale] ?? dictionaries.en), setLocale }),
-    [locale, setLocale],
+    () => ({ locale: initialLocale, t: makeTranslate(dictionaries[initialLocale] ?? dictionaries.en), setLocale }),
+    [initialLocale, setLocale],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

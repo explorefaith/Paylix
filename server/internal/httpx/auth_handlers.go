@@ -94,7 +94,10 @@ func parseProfile(input registerInput) (store.MerchantProfile, string) {
 		}
 		p.DateOfBirth = &dob
 	}
-	for _, item := range []struct{ name, value string; max int }{
+	for _, item := range []struct {
+		name, value string
+		max         int
+	}{
 		{"full name", p.FullName, 120}, {"business name", p.BusinessName, 160},
 		{"address", p.Address, 300}, {"website", p.Website, 200},
 		{"tax id", p.TaxID, 60}, {"legal document name", p.LegalDocName, 200},

@@ -1,4 +1,4 @@
-//! C bridge used by Kotlin (JNI) and Dart (FFI).
+//! Plain C bridge for tests and desktop tools.
 //! Every function takes UTF-8 C strings and returns a JSON string that
 //! the caller must free with `paylix_free_string`.
 

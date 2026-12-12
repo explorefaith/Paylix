@@ -27,7 +27,7 @@ There are no testimonials, customer counts, partner claims or invented licenses 
 - HMAC-signed webhooks with SSRF protection, retries and backoff.
 - Next.js web app: landing page, policy, register, login and a dashboard with devices, pairing QR,
   allowed senders, API keys, transactions and webhook settings.
-- Flutter Android app with a native SMS receiver, foreground service, encrypted offline queue,
+- Native Kotlin/Compose Android app with a Rust core, native SMS receiver, foreground service, encrypted offline queue,
   signed uploads and visible notification.
 - Docker Compose for PostgreSQL, API and web.
 
@@ -41,7 +41,7 @@ inside the notebook, hand-drawn writing and a green verification stamp.
 | API | Go 1.23, standard library HTTP, pgx, golang-migrate |
 | Database | PostgreSQL 16 |
 | Web | Next.js 16 App Router, TypeScript, Tailwind CSS |
-| Mobile UI | Flutter |
+| Mobile UI | Kotlin + Jetpack Compose (native) |
 | Android SMS and service | Kotlin |
 | Local stack | Docker Compose |
 
@@ -98,21 +98,21 @@ curl -X POST http://localhost:8080/v1/verify \
 
 ```bash
 cd apps/mobile
-flutter pub get
-flutter run --dart-define=PAYLIX_API_URL=http://10.0.2.2:8080
+./scripts/build-apk.sh        # Rust core, then Gradle APK
+# or debug build: (cd apps/mobile/android && ./gradlew :app:assembleDebug)
 ```
 
 The app must run on a phone that receives the payment SMS. It asks for SMS and notification
 permissions with a clear explanation, shows a persistent foreground notification, drops
 non-allowlisted and OTP/PIN messages on the phone, and keeps an encrypted queue for retry.
 
-A real APK build was not run in the environment used to create this repository because Flutter and
-the Android SDK were unavailable. See [docs/setup.md](docs/setup.md) for build and test commands.
+APK builds need Java 21, the Android SDK (platform 35) and Rust. A real APK build was verified, but it
+was not run on a physical phone. See [docs/setup.md](docs/setup.md) for build and test commands.
 
 ## Repository layout
 
 ```text
-apps/mobile/        Flutter app, Kotlin SMS receiver and foreground service
+apps/mobile/        Native Kotlin/Compose app, Rust core, SMS receiver and foreground service
 apps/web/           Next.js site and dashboard
 server/             Go API, parser, migrations, tests and fake testdata
 docs/               API, setup, security and decisions

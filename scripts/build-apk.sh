@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Full Paylix mobile build: Rust core first (85% of the work),
-# then Flutter UI (15%) packages it into APKs.
+# Full Paylix mobile build: Rust core first, then the native
+# Kotlin/Compose app packages it into APKs with Gradle.
 #
 # Usage: scripts/build-apk.sh [split|universal]
 #   split     -> separate APK per ABI (smaller downloads, recommended)
@@ -10,25 +10,43 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MOBILE="$ROOT/apps/mobile"
 
-FLUTTER="${FLUTTER:-$HOME/.cache/paylix-flutter/flutter/bin/flutter}"
 export JAVA_HOME="${JAVA_HOME:-$HOME/Android/jdk/21}"
 export PATH="$HOME/.cargo/bin:$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 
-echo "== 1/3 Rust core (parser, signing, upload)"
-bash "$MOBILE/scripts/build-rust-android.sh"
-
-echo "== 2/3 Flutter dependencies"
-(cd "$MOBILE" && "$FLUTTER" pub get)
-
-echo "== 3/3 Flutter APK build"
-cd "$MOBILE"
-if [ "${1:-}" = "split" ]; then
-  "$FLUTTER" build apk --release --split-per-abi --target-platform=android-arm,android-arm64,android-x64
-else
-  "$FLUTTER" build apk --release
+if [ ! -x "$JAVA_HOME/bin/java" ]; then
+  echo "error: Java 21 not found at $JAVA_HOME. Set JAVA_HOME." >&2
+  exit 1
+fi
+if [ ! -d "$ANDROID_HOME/platforms/android-35" ]; then
+  echo "error: Android platform 35 not found under $ANDROID_HOME/platforms" >&2
+  exit 1
 fi
 
-echo "Done. APKs in: $MOBILE/build/app/outputs/flutter-apk/"
-ls -lh "$MOBILE"/build/app/outputs/flutter-apk/app-*-release.apk 2>/dev/null || true
+# local.properties is gitignored; make sure the SDK path is there for Gradle.
+if [ ! -f "$MOBILE/android/local.properties" ] || ! grep -q "^sdk.dir=" "$MOBILE/android/local.properties"; then
+  echo "sdk.dir=$ANDROID_HOME" > "$MOBILE/android/local.properties"
+fi
+
+echo "== 1/2 Rust core (parser, signing, upload)"
+bash "$MOBILE/scripts/build-rust-android.sh"
+
+echo "== 2/2 Gradle APK build"
+cd "$MOBILE/android"
+if [ "${1:-}" = "split" ]; then
+  ./gradlew :app:assembleRelease \
+    -Pandroid.injected.build.abi=arm64-v8a \
+    -Pandroid.injected.build.abi=armeabi-v7a \
+    -Pandroid.injected.build.abi=x86_64 || true
+  # Split APKs need one ABI at a time; do it simply per ABI:
+  for abi in arm64-v8a armeabi-v7a x86_64; do
+    ./gradlew :app:assembleRelease -Pandroid.injected.build.abi=$abi
+    cp "app/build/outputs/apk/release/app-release.apk" "app/build/outputs/apk/release/app-$abi-release.apk" 2>/dev/null || true
+  done
+else
+  ./gradlew :app:assembleRelease
+fi
+
+echo "Done. APKs in: $MOBILE/android/app/build/outputs/apk/release/"
+ls -lh "$MOBILE"/android/app/build/outputs/apk/release/*.apk 2>/dev/null || true

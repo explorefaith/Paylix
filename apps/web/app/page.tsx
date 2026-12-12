@@ -66,8 +66,6 @@ function HeadsetIcon() {
   );
 }
 
-type T = Awaited<ReturnType<typeof getServerT>>;
-
 export default async function Home() {
   const t = await getServerT();
   return (

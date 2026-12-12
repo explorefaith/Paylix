@@ -8,13 +8,11 @@ out/
 server/paylix-api
 server/cmd/seed/seed
 server/coverage.out
-apps/mobile/.dart_tool/
-apps/mobile/.flutter-plugins
-apps/mobile/.flutter-plugins-dependencies
-apps/mobile/build/
 apps/mobile/android/.gradle/
 apps/mobile/android/local.properties
 apps/mobile/android/app/debug/
+apps/mobile/android/app/build/
+apps/mobile/android/key.properties
 apps/mobile/android/app/release/
 test-results/
 playwright-report/

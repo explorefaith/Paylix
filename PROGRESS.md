@@ -7,7 +7,7 @@
 3. Add signed device uploads, sender allowlists, the SMS parser and parser tests.
 4. Add the verify API with atomic claims, webhooks, retention jobs and tests.
 5. Build the Next.js site: landing, policy, auth and dashboard.
-6. Build the Flutter app with Kotlin SMS receiver and foreground service.
+6. Build the native Kotlin/Compose app (Rust core) with SMS receiver and foreground service.
 7. Review security, fix findings, write docs and run the full verification.
 
 ## Status
@@ -17,7 +17,7 @@
 - Phase 3: complete. Signed device API, sender allowlists, parser, fake testdata and tests.
 - Phase 4: complete. Atomic verify, concurrent claim test, webhook queue, retention job and limits.
 - Phase 5: complete. Landing page, policy, auth pages and dashboard, including pairing QR.
-- Phase 6: complete. Flutter screens, Android SMS receiver, visible foreground service, encrypted
+- Phase 6: complete. Native Kotlin/Compose screens, Rust core, Android SMS receiver, visible foreground service, encrypted
   offline queue, signed uploads and retry.
 - Phase 7: complete. Security review and fixes, docs, screenshots and verification.
 
@@ -50,7 +50,7 @@
 ## Environment limitations
 
 - Docker is not installed on this machine, so `docker compose up` was not run here.
-- Flutter and the Android SDK are not installed. The mobile app was not built, analyzed or run, and
+- The mobile app was not run on a physical phone. The Android SDK was used to build the APK, and
   real SMS reception was not tested.
 - No real bKash or Nagad SMS sample was available. All parser data is fake.
 
