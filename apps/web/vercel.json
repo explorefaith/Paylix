@@ -6,7 +6,7 @@
   "redirects": [
     {
       "source": "/download/paylix.apk",
-      "destination": "https://github.com/explorefaith/Paylix/releases/download/v0.1.0/app-release.apk",
+            "destination": "https://github.com/explorefaith/Paylix/releases/latest/download/app-release.apk",
       "permanent": false
     }
   ]
