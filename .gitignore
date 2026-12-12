@@ -33,3 +33,20 @@ apps/web/public/download/*.apk
 # Rust core build output (rebuilt by scripts/build-rust-android.sh)
 apps/mobile/rust/target/
 apps/mobile/android/app/src/main/jniLibs/
+
+# Local machine files that are not part of this project: shell startup and
+# tool dotfiles, editor folders and agent configuration written into the
+# repository root by tooling.
+/.bash_profile
+/.bashrc
+/.profile
+/.zshrc
+/.zprofile
+/.gitconfig
+/.gitmodules
+/.ripgreprc
+/.directory
+/.idea
+/.vscode
+/.mcp.json
+/.claude/
