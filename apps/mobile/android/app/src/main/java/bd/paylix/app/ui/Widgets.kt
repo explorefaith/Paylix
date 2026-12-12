@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -120,8 +123,8 @@ fun PaylixCard(
         .clip(shape)
         .background(color)
         .border(1.dp, palette.line, shape)
-        .then(if (onTap != null) Modifier.clickable { onTap() } else Modifier)
-    Column(m.padding(16.dp), content = content)
+        .then(if (onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTap() } else Modifier)
+    Column(m.padding(LocalAdaptive.current.cardPad), content = content)
 }
 
 @Composable
@@ -140,7 +143,7 @@ fun SettingTile(
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onTap != null) Modifier.clickable { onTap() } else Modifier)
+            .then(if (onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTap() } else Modifier)
             .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -226,7 +229,7 @@ fun MessageTile(message: PaymentMessage, onTap: (() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onTap != null) Modifier.clickable { onTap() } else Modifier)
+            .then(if (onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTap() } else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -237,12 +240,15 @@ fun MessageTile(message: PaymentMessage, onTap: (() -> Unit)? = null) {
                 if (message.amount != null) message.amountLabel else "Unreadable payment",
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplayFont, fontWeight = FontWeight.Medium, fontSize = 18.sp),
                 color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 "${message.providerName} · ${formatTime(message.receivedAt)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSoft,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(8.dp))

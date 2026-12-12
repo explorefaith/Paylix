@@ -2,8 +2,6 @@ package bd.paylix.app.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,11 +19,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -179,13 +179,42 @@ fun PairingScreen(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var serverUrl by remember { mutableStateOf(ApiConfig.DEFAULT_URL) }
-    var showServer by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
 
-    fun serverAllowed(value: String): Boolean {
-        val uri = android.net.Uri.parse(value) ?: return false
-        if (uri.scheme == "https" && !uri.host.isNullOrEmpty()) return true
-        return uri.scheme == "http" && (uri.host == "10.0.2.2" || uri.host == "localhost" || uri.host == "127.0.0.1")
+    fun openScanner() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            showScanner = true
+            return
+        }
+        val activity = context.findMainActivity()
+        if (activity == null) {
+            error = "Camera permission is needed to scan the pairing QR code."
+            return
+        }
+        activity.requestPermissionsCompat(listOf(Manifest.permission.CAMERA)) { result ->
+            if (result[Manifest.permission.CAMERA] == true) {
+                error = null
+                showScanner = true
+            } else {
+                error = "Camera permission is needed to scan the pairing QR code."
+            }
+        }
+    }
+
+    val serverUrl = ApiConfig.DEFAULT_URL
+
+    if (showScanner) {
+        QrScannerScreen(
+            onBack = { showScanner = false },
+            onCode = { scanned ->
+                showScanner = false
+                code = scanned
+                error = null
+                notice = "Code scanned. Add a phone name, then tap Pair."
+            },
+        )
+        return
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -196,11 +225,21 @@ fun PairingScreen(
             Text("Connect this phone\nto your store.", style = MaterialTheme.typography.displayMedium, color = palette.ink)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Type the one-time code from your Paylix dashboard. It expires after five minutes.",
+                "Scan the QR code from your Paylix dashboard, or type the one-time code. It expires after five minutes.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.inkSoft,
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = { openScanner() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = null, tint = palette.ink, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Scan QR code", color = palette.ink)
+            }
+            Spacer(Modifier.height(20.dp))
             Text("Pairing code", style = MaterialTheme.typography.labelLarge, color = palette.ink)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
@@ -223,22 +262,6 @@ fun PairingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
             )
-            Spacer(Modifier.height(10.dp))
-            TextButton(onClick = { showServer = !showServer }) {
-                Text(if (showServer) "Hide server URL" else "Server URL", color = palette.bronze)
-            }
-            if (showServer) {
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it },
-                    placeholder = { Text("https://…") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("Default is your Paylix site address. It must use HTTPS.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
-            }
             if (notice != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(notice!!, color = palette.pine, style = MaterialTheme.typography.bodyMedium)
@@ -248,15 +271,14 @@ fun PairingScreen(
                 Text(error!!, color = palette.clay, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Box(Modifier.padding(horizontal = 22.dp, vertical = 16.dp)) {
+        Box(Modifier.padding(horizontal = 22.dp, vertical = 16.dp).imePadding().navigationBarsPadding()) {
             Button(
                 onClick = {
                     val trimmedCode = code.trim()
                     val trimmedName = name.trim()
                     when {
-                        !Regex("^\\d{8}$").matches(trimmedCode) -> error = "Enter the 8-digit pairing code."
+                        !Regex("^\\d{8}$").matches(trimmedCode) -> error = "Enter the 8-digit pairing code, or scan the QR code."
                         trimmedName.isEmpty() || trimmedName.length > 60 -> error = "Use a phone name between 1 and 60 characters."
-                        !serverAllowed(serverUrl.trim()) -> error = "The Paylix server must use HTTPS."
                         else -> {
                             busy = true
                             error = null
@@ -375,23 +397,57 @@ fun HomeScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = sub)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onOpenService,
-                        shape = RoundedCornerShape(12.dp),
-                    ) { Text("Service", color = fg) }
+                val adaptive = LocalAdaptive.current
+                if (adaptive.stackButtons) {
                     Button(
                         onClick = { state.toggleForwarding() },
                         enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.bronze, contentColor = palette.surface),
-                    ) { Text(if (state.running) "Pause" else "Resume") }
-                    Button(
-                        onClick = { state.retryNow() },
-                        enabled = state.running && !state.busy,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.tint, contentColor = palette.ink),
-                    ) { Text("Retry now") }
+                    ) { Text(if (state.running) "Pause forwarding" else "Resume forwarding") }
+                    Spacer(Modifier.height(adaptive.tightGap))
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptive.tightGap)) {
+                        OutlinedButton(
+                            onClick = onOpenService,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        ) { Text("Service", color = fg, maxLines = 1) }
+                        Button(
+                            onClick = { state.retryNow() },
+                            enabled = state.running && !state.busy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.tint, contentColor = palette.ink),
+                        ) { Text("Retry now", maxLines = 1) }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(adaptive.tightGap)) {
+                        OutlinedButton(
+                            onClick = onOpenService,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        ) { Text("Service", color = fg, maxLines = 1) }
+                        Button(
+                            onClick = { state.toggleForwarding() },
+                            enabled = !state.busy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.bronze, contentColor = palette.surface),
+                        ) { Text(if (state.running) "Pause" else "Resume", maxLines = 1) }
+                        Button(
+                            onClick = { state.retryNow() },
+                            enabled = state.running && !state.busy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.tint, contentColor = palette.ink),
+                        ) { Text("Retry now", maxLines = 1) }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -444,9 +500,9 @@ fun HomeScreen(
 @Composable
 private fun StatCard(modifier: Modifier, label: String, value: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(14.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(LocalAdaptive.current.cardPad * 0.75f),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = fg)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.headlineSmall, color = palette.ink)
     }
@@ -465,7 +521,7 @@ fun MessagesScreen(state: DeviceState, onOpenMessage: (PaymentMessage) -> Unit) 
         listOf(msg.amountLabel, msg.amount ?: "", msg.trxId ?: "", msg.senderId, msg.reference ?: "", msg.providerName)
             .any { it.lowercase().contains(q) }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(12.dp))
         Text("Messages", style = MaterialTheme.typography.headlineMedium, color = palette.ink)
         Spacer(Modifier.height(14.dp))
@@ -502,13 +558,14 @@ fun MessagesScreen(state: DeviceState, onOpenMessage: (PaymentMessage) -> Unit) 
                 if (state.messages.isEmpty()) "Allowed payment SMS will appear here." else "Try another search or filter.",
             )
         } else {
-            PaylixCard(Modifier.fillMaxWidth()) {
-                Column {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Auto }) {
+                PaylixCard(Modifier.fillMaxWidth()) {
                     visible.forEachIndexed { index, msg ->
                         if (index > 0) HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 68.dp))
                         MessageTile(msg) { onOpenMessage(msg) }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -531,8 +588,10 @@ fun MessageDetailScreen(message: PaymentMessage, state: DeviceState, onBack: () 
                 Spacer(Modifier.height(16.dp))
                 Text(
                     if (message.amount != null) message.amountLabel else "Unreadable payment",
-                    style = MaterialTheme.typography.displayMedium,
+                    style = if (message.amountLabel.length > 12) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayMedium,
                     color = palette.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(12.dp))
                 DetailRow("Status", message.stateLabel)
@@ -554,8 +613,8 @@ fun MessageDetailScreen(message: PaymentMessage, state: DeviceState, onBack: () 
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft, modifier = Modifier.width(110.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = palette.ink, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft, modifier = Modifier.width(84.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = palette.ink, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -724,8 +783,8 @@ fun SmsConfigScreen(config: DeviceConfig, onBack: () -> Unit, onSaved: (DeviceCo
                                     },
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(sender.senderId, style = MaterialTheme.typography.titleMedium, color = palette.ink)
+                                Column(Modifier.weight(1f)) {
+                                    Text(sender.senderId, style = MaterialTheme.typography.titleMedium, color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(sender.providerName, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
                                 }
                             }
@@ -742,7 +801,7 @@ fun SmsConfigScreen(config: DeviceConfig, onBack: () -> Unit, onSaved: (DeviceCo
                 Text("Refresh sender list", color = palette.ink)
             }
         }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).imePadding().navigationBarsPadding()) {
             Button(
                 onClick = {
                     busy = true
@@ -842,14 +901,36 @@ fun AccountScreen(state: DeviceState, onDisconnected: () -> Unit, onBack: () -> 
 private fun InfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = palette.ink)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = palette.ink, modifier = Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var clearing by remember { mutableStateOf(false) }
+    var hasPin by remember { mutableStateOf(PinStore.hasPin(context)) }
+    var biometricOn by remember { mutableStateOf(PinStore.biometricEnabled(context)) }
+    var showPinFlow by remember { mutableStateOf(false) }
+    val bioAvailable = remember { biometricAvailable(context) }
+    if (showPinFlow) {
+        PinSetupScreen(
+            heading = if (hasPin) "Change app PIN" else "Set app PIN",
+            onCancel = { showPinFlow = false },
+            onFinished = { saved ->
+                showPinFlow = false
+                if (saved) {
+                    hasPin = true
+                    if (bioAvailable && !biometricOn) {
+                        biometricOn = true
+                        PinStore.setBiometricEnabled(context, true)
+                    }
+                }
+            },
+        )
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar("Security & privacy", onBack)
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -861,6 +942,54 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.inkSoft,
                 )
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("App lock", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
+            Spacer(Modifier.height(8.dp))
+            PaylixCard(Modifier.fillMaxWidth()) {
+                Text(
+                    if (hasPin) "The app opens locked and asks for your PIN. Payment SMS still arrive in the background." else "Lock the app with a 4-digit PIN so other people cannot open it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.inkSoft,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showPinFlow = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text(if (hasPin) "Change PIN" else "Set PIN", color = palette.ink) }
+                    if (hasPin) {
+                        OutlinedButton(
+                            onClick = {
+                                PinStore.clearPin(context)
+                                hasPin = false
+                                biometricOn = false
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text("Remove PIN", color = palette.clay) }
+                    }
+                }
+                if (hasPin && bioAvailable) {
+                    Spacer(Modifier.height(6.dp))
+                    HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = palette.bronze, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Fingerprint / face unlock", style = MaterialTheme.typography.titleSmall, color = palette.ink)
+                            Text("Unlock with your phone biometrics instead of typing the PIN.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
+                        }
+                        Switch(
+                            checked = biometricOn,
+                            onCheckedChange = { checked ->
+                                biometricOn = checked
+                                PinStore.setBiometricEnabled(context, checked)
+                            },
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
             Text("What leaves the phone", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
@@ -899,7 +1028,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
                         }
                     },
                     enabled = !clearing && state.messages.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                     shape = RoundedCornerShape(12.dp),
                 ) { Text(if (clearing) "Clearing…" else "Clear payment history", color = palette.ink) }
             }
@@ -1004,7 +1133,7 @@ fun SettingsScreen(
     )
     val query = search.trim().lowercase()
     val visible = if (query.isEmpty()) entries else entries.filter { "${it.title} ${it.subtitle}".lowercase().contains(query) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(12.dp))
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = palette.ink)
         Spacer(Modifier.height(14.dp))
@@ -1033,6 +1162,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSoft,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     StatusPill(
@@ -1074,7 +1204,7 @@ fun MoreScreen(
 ) {
     var showFilter by remember { mutableStateOf(false) }
     val host = try { java.net.URI(state.config.serverUrl).host ?: state.config.serverUrl } catch (_: Exception) { state.config.serverUrl }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(12.dp))
         Text("More", style = MaterialTheme.typography.headlineMedium, color = palette.ink)
         Spacer(Modifier.height(4.dp))
@@ -1095,7 +1225,7 @@ fun MoreScreen(
             Spacer(Modifier.height(16.dp))
             Text(state.config.deviceName, style = MaterialTheme.typography.titleLarge, color = palette.ink)
             Spacer(Modifier.height(3.dp))
-            Text("Paired to $host", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft, maxLines = 1)
+            Text("Paired to $host", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("View device details", style = MaterialTheme.typography.labelLarge, color = palette.bronze)
@@ -1140,7 +1270,7 @@ fun MoreScreen(
     }
     if (showFilter) {
         ModalBottomSheet(onDismissRequest = { showFilter = false }) {
-            Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(horizontal = 22.dp, vertical = 8.dp)) {
                 Text("What stays on the phone", style = MaterialTheme.typography.headlineSmall, color = palette.ink)
                 Spacer(Modifier.height(14.dp))
                 FilterLine(Icons.Filled.Block, "OTP and PIN messages", "Dropped before upload. They are never sent.")

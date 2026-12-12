@@ -27,6 +27,48 @@ const legalDocTypes = [
 
 const TOTAL_STEPS = 13;
 
+function ArrowRightIcon() {
+  return (
+    <svg className="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3.5 12h16m-6.5-6.5L19.5 12l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ArrowLeftIcon() {
+  return (
+    <svg className="arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20.5 12h-16m6.5-6.5L4.5 12l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M2.5 12c2.4-4 5.6-6 9.5-6s7.1 2 9.5 6c-2.4 4-5.6 6-9.5 6s-7.1-2-9.5-6z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4 4l16 16M9.9 6.2A9.6 9.6 0 0112 6c3.9 0 7.1 2 9.5 6a13.6 13.6 0 01-2.7 3.3M6.1 8.1A12.9 12.9 0 002.5 12c2.4 4 5.6 6 9.5 6 1.2 0 2.3-.2 3.3-.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CheckMiniIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.45" />
+      <path d="M6.2 10.4l2.5 2.5L14 7.4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /**
  * Register: one field per step, 13 steps.
  * Login: plain single screen (unchanged).
@@ -54,6 +96,8 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const [stepError, setStepError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState<"fwd" | "back">("fwd");
+  const [showPassword, setShowPassword] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
   const router = useRouter();
   const registering = mode === "register";
@@ -100,12 +144,21 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     }
     setStepError("");
     setError("");
+    setDir("fwd");
+    setStep((value) => Math.min(value + 1, TOTAL_STEPS - 1));
+  }
+
+  function skipStep() {
+    setStepError("");
+    setError("");
+    setDir("fwd");
     setStep((value) => Math.min(value + 1, TOTAL_STEPS - 1));
   }
 
   function prevStep() {
     setStepError("");
     setError("");
+    setDir("back");
     setStep((value) => Math.max(value - 1, 0));
   }
 
@@ -150,8 +203,8 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
   if (!registering) {
     return (
-      <form className="auth-form" onSubmit={submit}>
-        <div className="field-group">
+      <form className="auth-form auth-login" onSubmit={submit}>
+        <div className="field-group field-line">
           <label htmlFor="email">{t("auth.email")}</label>
           <input
             className="input"
@@ -164,27 +217,39 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="password">{t("auth.password")}</label>
-          <input
-            className="input"
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={256}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <div className="field-with-toggle">
+            <input
+              className="input"
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              maxLength={256}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button
+              className="password-toggle"
+              type="button"
+              aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((value) => !value)}
+            >
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
+          </div>
         </div>
         {error ? (
           <p className="form-error" role="alert">
             {error}
           </p>
         ) : null}
-        <button className="button" type="submit" disabled={busy}>
+        <button className="button button-auth" type="submit" disabled={busy}>
           {busy ? t("auth.working") : t("auth.signin")}
+          {!busy ? <ArrowRightIcon /> : null}
         </button>
         <p className="auth-switch">
           {t("auth.newHere")}
@@ -211,7 +276,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   ];
 
   const isLast = step === TOTAL_STEPS - 1;
-  const progress = Math.round(((step + 1) / TOTAL_STEPS) * 100);
+  const isOptionalStep = [1, 2, 3, 6, 7, 8, 9, 10, 11, 12].includes(step);
 
   const reviewRows: Array<[string, string]> = ([
     [t("auth.fullName"), fullName.trim()],
@@ -234,36 +299,43 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
   return (
     <form className="auth-form auth-steps" onSubmit={submit} noValidate={step !== 4 && step !== 5}>
-      <div className="step-progress" aria-hidden="true">
-        <div className="step-progress-bar" style={{ width: `${progress}%` }} />
+      <div className="step-meta">
+        <p className="step-count">
+          {t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}
+        </p>
+        <div className="step-rail" aria-hidden="true">
+          {stepTitles.map((title, index) => {
+            const stateClass = index === step ? " is-current" : index < step ? " is-done" : "";
+            return <span key={title} className={`step-seg${stateClass}`} />;
+          })}
+        </div>
       </div>
-      <ol className="step-dots" aria-label={t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}>
+      <ol className="step-dots sr-only" aria-label={t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}>
         {stepTitles.map((title, index) => (
           <li key={title}>
             <button
               type="button"
-              className={`step-dot${index === step ? " is-current" : ""}${index < step ? " is-done" : ""}`}
               aria-current={index === step ? "step" : undefined}
               aria-label={`${index + 1}. ${title}`}
               onClick={() => {
                 if (index < step) {
+                  setDir("back");
                   setStep(index);
                   setStepError("");
                 }
               }}
             >
-              {index < step ? "✓" : index + 1}
+              {title}
             </button>
           </li>
         ))}
       </ol>
-      <p className="step-count">
-        {t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}
-        <span className="step-count-name"> — {stepTitles[step]}</span>
-      </p>
+
+      <div className={`stage stage--${dir}`} key={step} aria-live="polite">
+      <h2 className="stage-title">{stepTitles[step]}</h2>
 
       {step === 0 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="fullName">{t("auth.fullName")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -280,7 +352,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 1 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="username">{t("auth.username")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -298,7 +370,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 2 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="dob">{t("auth.dob")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -314,7 +386,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 3 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="gender">{t("auth.gender")}</label>
           <select
             ref={(el) => { inputRef.current = el; }}
@@ -335,7 +407,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 4 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="email">{t("auth.email")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -352,27 +424,38 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 5 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="password">{t("auth.password")}</label>
-          <input
-            ref={(el) => { inputRef.current = el; }}
-            className="input"
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={12}
-            maxLength={256}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <div className="field-with-toggle">
+            <input
+              ref={(el) => { inputRef.current = el; }}
+              className="input"
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              minLength={12}
+              maxLength={256}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button
+              className="password-toggle"
+              type="button"
+              aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((value) => !value)}
+            >
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
+          </div>
           <p className="form-hint">{t("auth.hint")}</p>
         </div>
       ) : null}
 
       {step === 6 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="businessName">{t("auth.businessName")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -389,7 +472,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 7 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="businessType">{t("auth.businessType")}</label>
           <select
             ref={(el) => { inputRef.current = el; }}
@@ -410,7 +493,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 8 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="whatsapp">{t("auth.whatsapp")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -429,7 +512,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       ) : null}
 
       {step === 9 ? (
-        <div className="field-group">
+        <div className="field-group field-line">
           <label htmlFor="phone">{t("auth.phone")}</label>
           <input
             ref={(el) => { inputRef.current = el; }}
@@ -448,7 +531,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
       {step === 10 ? (
         <>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="country">{t("auth.country")}</label>
             <input
               ref={(el) => { inputRef.current = el; }}
@@ -462,7 +545,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
               onChange={(event) => setCountry(event.target.value)}
             />
           </div>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="city">{t("auth.city")}</label>
             <input
               className="input"
@@ -475,7 +558,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
               onChange={(event) => setCity(event.target.value)}
             />
           </div>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="address">{t("auth.address")}</label>
             <input
               className="input"
@@ -493,7 +576,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
       {step === 11 ? (
         <>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="website">{t("auth.website")}</label>
             <input
               ref={(el) => { inputRef.current = el; }}
@@ -508,7 +591,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
               onChange={(event) => setWebsite(event.target.value)}
             />
           </div>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="taxId">{t("auth.taxId")}</label>
             <input
               className="input"
@@ -528,7 +611,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
           <p className="form-section-title">
             {t("auth.legalSection")} <span className="form-optional">{t("auth.optionalSuffix")}</span>
           </p>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="legalDocType">{t("auth.legalDocType")}</label>
             <select
               ref={(el) => { inputRef.current = el; }}
@@ -546,7 +629,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
               ))}
             </select>
           </div>
-          <div className="field-group">
+          <div className="field-group field-line">
             <label htmlFor="legalDoc">{t("auth.legalDoc")}</label>
             <input
               className="input"
@@ -570,6 +653,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
           </dl>
         </>
       ) : null}
+      </div>
 
       {stepError ? (
         <p className="form-error" role="alert">
@@ -585,16 +669,24 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       <div className="step-actions">
         {step > 0 ? (
           <button className="button button-secondary" type="button" onClick={prevStep} disabled={busy}>
+            <ArrowLeftIcon />
             {t("auth.stepBack")}
           </button>
         ) : null}
+        {isOptionalStep ? (
+          <button className="button button-ghost" type="button" onClick={skipStep} disabled={busy}>
+            {t("auth.stepSkip")}
+          </button>
+        ) : null}
         {isLast ? (
-          <button className="button" type="submit" disabled={busy}>
+          <button className="button button-auth" type="submit" disabled={busy}>
             {busy ? t("auth.working") : t("auth.create")}
+            {!busy ? <CheckMiniIcon /> : null}
           </button>
         ) : (
-          <button className="button" type="submit" disabled={busy}>
+          <button className="button button-auth" type="submit" disabled={busy}>
             {t("auth.stepNext")}
+            <ArrowRightIcon />
           </button>
         )}
       </div>

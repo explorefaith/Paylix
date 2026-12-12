@@ -78,7 +78,7 @@
 
 .hero-copy {
   max-width: 520px;
-  margin-inline-start: clamp(24px, 4vw, 64px);
+  margin-inline-start: clamp(32px, 7vw, 128px);
 }
 
 .hero h1 {
@@ -1297,7 +1297,7 @@ details[open] .faq-plus {
 
   .hero-copy {
     max-width: 600px;
-    margin-inline-start: clamp(16px, 3vw, 40px);
+    margin-inline-start: clamp(16px, 5vw, 72px);
   }
 
   .hero {

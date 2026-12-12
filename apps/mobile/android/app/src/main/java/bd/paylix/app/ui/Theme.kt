@@ -124,8 +124,21 @@ fun PaylixTheme(content: @Composable () -> Unit) {
         labelMedium = TextStyle(fontFamily = text, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
         labelSmall = TextStyle(fontFamily = text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold),
     )
-    CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    val adaptive = calculateAdaptive()
+    val scaledTypography = if (adaptive.typeScale == 1f) typography else Typography(
+        displayLarge = typography.displayLarge.copy(fontSize = typography.displayLarge.fontSize * adaptive.typeScale, lineHeight = typography.displayLarge.lineHeight * adaptive.typeScale),
+        displayMedium = typography.displayMedium.copy(fontSize = typography.displayMedium.fontSize * adaptive.typeScale, lineHeight = typography.displayMedium.lineHeight * adaptive.typeScale),
+        headlineLarge = typography.headlineLarge.copy(fontSize = typography.headlineLarge.fontSize * adaptive.typeScale, lineHeight = typography.headlineLarge.lineHeight * adaptive.typeScale),
+        headlineMedium = typography.headlineMedium.copy(fontSize = typography.headlineMedium.fontSize * adaptive.typeScale, lineHeight = typography.headlineMedium.lineHeight * adaptive.typeScale),
+        headlineSmall = typography.headlineSmall.copy(fontSize = typography.headlineSmall.fontSize * adaptive.typeScale, lineHeight = typography.headlineSmall.lineHeight * adaptive.typeScale),
+        titleLarge = typography.titleLarge.copy(fontSize = typography.titleLarge.fontSize * adaptive.typeScale, lineHeight = typography.titleLarge.lineHeight * adaptive.typeScale),
+        titleMedium = typography.titleMedium.copy(fontSize = typography.titleMedium.fontSize * adaptive.typeScale, lineHeight = typography.titleMedium.lineHeight * adaptive.typeScale),
+    )
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        LocalAdaptive provides adaptive,
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = scaledTypography, content = content)
     }
 }
 
