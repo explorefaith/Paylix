@@ -11,17 +11,45 @@ import (
 )
 
 func (s *Store) CreateMerchant(ctx context.Context, email, passwordHash string) (Merchant, error) {
+	return s.CreateMerchantWithProfile(ctx, email, passwordHash, MerchantProfile{})
+}
+
+func (s *Store) CreateMerchantWithProfile(ctx context.Context, email, passwordHash string, p MerchantProfile) (Merchant, error) {
 	id := uuid.NewString()
 	var merchant Merchant
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO merchants (id, email, password_hash) VALUES ($1, $2, $3)
-		 RETURNING id::text, email, created_at`,
-		id, email, passwordHash).Scan(&merchant.ID, &merchant.Email, &merchant.CreatedAt)
+		`INSERT INTO merchants (
+			id, email, password_hash, full_name, username, dob, gender,
+			business_type, business_name, whatsapp_number, phone_number,
+			country, city, address, website, tax_id,
+			legal_document_name, legal_document_type, profile_completed)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+		 RETURNING id::text, email, full_name, username, dob, gender,
+			business_type, business_name, whatsapp_number, phone_number,
+			country, city, address, website, tax_id,
+			legal_document_name, legal_document_type, profile_completed, created_at`,
+		id, email, passwordHash,
+		nullString(p.FullName), nullString(p.Username), p.DateOfBirth, nullString(p.Gender),
+		nullString(p.BusinessType), nullString(p.BusinessName), nullString(p.WhatsAppNumber), nullString(p.PhoneNumber),
+		nullString(p.Country), nullString(p.City), nullString(p.Address), nullString(p.Website), nullString(p.TaxID),
+		nullString(p.LegalDocName), nullString(p.LegalDocType), p.FullName != "").Scan(
+		&merchant.ID, &merchant.Email, &merchant.FullName, &merchant.Username,
+		&merchant.DateOfBirth, &merchant.Gender, &merchant.BusinessType, &merchant.BusinessName,
+		&merchant.WhatsAppNumber, &merchant.PhoneNumber, &merchant.Country, &merchant.City,
+		&merchant.Address, &merchant.Website, &merchant.TaxID, &merchant.LegalDocName,
+		&merchant.LegalDocType, &merchant.ProfileComplete, &merchant.CreatedAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return Merchant{}, ErrConflict
 	}
 	return merchant, err
+}
+
+func nullString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func (s *Store) MerchantByEmail(ctx context.Context, email string) (Merchant, string, error) {

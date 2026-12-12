@@ -47,9 +47,44 @@ func (s *Store) Pool() *pgxpool.Pool {
 }
 
 type Merchant struct {
-	ID        string    `json:"id"`
-	Email     string    `json:"email"`
-	CreatedAt time.Time `json:"created_at"`
+	ID              string     `json:"id"`
+	Email           string     `json:"email"`
+	FullName        string     `json:"full_name,omitempty"`
+	Username        string     `json:"username,omitempty"`
+	DateOfBirth     *time.Time `json:"dob,omitempty"`
+	Gender          string     `json:"gender,omitempty"`
+	BusinessType    string     `json:"business_type,omitempty"`
+	BusinessName    string     `json:"business_name,omitempty"`
+	WhatsAppNumber  string     `json:"whatsapp_number,omitempty"`
+	PhoneNumber     string     `json:"phone_number,omitempty"`
+	Country         string     `json:"country,omitempty"`
+	City            string     `json:"city,omitempty"`
+	Address         string     `json:"address,omitempty"`
+	Website         string     `json:"website,omitempty"`
+	TaxID           string     `json:"tax_id,omitempty"`
+	LegalDocName    string     `json:"legal_document_name,omitempty"`
+	LegalDocType    string     `json:"legal_document_type,omitempty"`
+	ProfileComplete bool       `json:"profile_completed"`
+	CreatedAt       time.Time  `json:"created_at"`
+}
+
+// MerchantProfile holds the extra signup fields. Optional fields may be empty.
+type MerchantProfile struct {
+	FullName       string
+	Username       string
+	DateOfBirth    *time.Time
+	Gender         string
+	BusinessType   string
+	BusinessName   string
+	WhatsAppNumber string
+	PhoneNumber    string
+	Country        string
+	City           string
+	Address        string
+	Website        string
+	TaxID          string
+	LegalDocName   string
+	LegalDocType   string
 }
 
 type AuthSession struct {
