@@ -74,6 +74,10 @@
   - The PIN keypad jumped down when an error or lockout line appeared; the message now sits in a fixed slot.
   - A failed PIN check could leave the keypad permanently disabled; the busy flag is now cleared in `finally`.
 - `androidx.appcompat` is declared explicitly because the launch themes inherit from `Theme.AppCompat`.
+- Release 0.2.0 is published on GitHub with the signed APK attached as `paylix.apk`, and the site's
+  `/download/paylix.apk` redirects to the latest release asset (checked locally: `307` to the release URL). The worker
+  host rejects files above 25 MB, so the APK is served from the release rather than from `apps/web/public/download/`.
+  The live site still needs a redeploy from Freebuff Sites to pick up the redirect.
 
 ## Environment limitations
 
