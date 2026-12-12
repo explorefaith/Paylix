@@ -1479,16 +1479,30 @@ h3,
     left: auto;
   }
 
+  .lang-menu {
+    flex: none;
+  }
+
+  .site-nav {
+    gap: 6px;
+  }
+
+  .site-nav .nav-start {
+    display: none;
+  }
+
   .lang-select {
-    max-width: 84px;
+    max-width: none;
+    width: auto;
+    flex: none;
     min-height: 36px;
-    padding: 6px 22px 6px 26px;
-    font-size: 0.78rem;
+    padding: 6px 20px 6px 24px;
+    font-size: 0.72rem;
     background-position: calc(100% - 12px) 15px, calc(100% - 7px) 15px;
   }
 
   :root[dir="rtl"] .lang-select {
-    padding: 6px 26px 6px 22px;
+    padding: 6px 24px 6px 20px;
     background-position: 12px 15px, 7px 15px;
   }
 }
@@ -1509,12 +1523,14 @@ h3,
   }
 
   .site-nav .button-small {
-    padding-inline: 12px;
+    padding-inline: 8px;
     font-size: 0.8rem;
   }
 
   .lang-select {
-    max-width: 74px;
+    max-width: none;
+    width: auto;
+    flex: none;
   }
 }
 

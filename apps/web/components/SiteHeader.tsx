@@ -49,7 +49,7 @@ export function SiteHeader() {
             {t("nav.signin")}
           </Link>
           <Link
-            className="button button-small"
+            className="button button-small nav-start"
             href="/register"
             aria-current={pathname === "/register" ? "page" : undefined}
           >
