@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  Caveat,
   Fraunces,
   Instrument_Sans,
   Noto_Naskh_Arabic,
@@ -25,6 +26,13 @@ const instrument = Instrument_Sans({
   display: "swap",
   variable: "--font-sans",
   weight: ["400", "500", "600"],
+});
+
+const caveat = Caveat({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-hand",
+  weight: ["500", "600", "700"],
 });
 
 const bengali = Noto_Sans_Bengali({
@@ -61,7 +69,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getServerLocale();
-  const fonts = `${fraunces.variable} ${instrument.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
+  const fonts = `${fraunces.variable} ${instrument.variable} ${caveat.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
 
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fonts}>

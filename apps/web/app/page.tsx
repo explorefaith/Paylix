@@ -193,8 +193,8 @@ export default async function Home() {
         </section>
 
         <section className="steps" id="how-it-works">
-          <div className="shell">
-            <div className="section-head">
+          <div className="shell steps-sheet">
+            <div className="section-head steps-head">
               <span className="eyebrow">{t("steps.eyebrow")}</span>
               <h2>{t("steps.title")}</h2>
               <p>{t("steps.lede")}</p>
@@ -204,11 +204,23 @@ export default async function Home() {
                 <span className="step-number">1</span>
                 <h3>{t("steps.1.title")}</h3>
                 <p>{t("steps.1.body")}</p>
+                <span className="step-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 48 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 21C14 6 28 3 42 12" strokeDasharray="1 5" />
+                    <path d="M34 5l9 6-12 3" />
+                  </svg>
+                </span>
               </li>
               <li className="step">
                 <span className="step-number">2</span>
                 <h3>{t("steps.2.title")}</h3>
                 <p>{t("steps.2.body")}</p>
+                <span className="step-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 48 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8C15 22 29 25 42 17" strokeDasharray="1 5" />
+                    <path d="M33 12l10 4-7 8" />
+                  </svg>
+                </span>
               </li>
               <li className="step">
                 <span className="step-number">3</span>

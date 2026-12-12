@@ -901,59 +901,252 @@
   padding-block: 104px;
   border-block: 1px solid var(--ruled);
   background:
-    radial-gradient(60% 120% at 50% 0%, rgba(214, 186, 146, 0.22), transparent 70%);
+    radial-gradient(60% 120% at 50% 0%, rgba(214, 186, 146, 0.28), transparent 70%),
+    var(--soft);
+  overflow: hidden;
+}
+
+/* Handwritten notebook page: tape, punch holes, red margin, ruled lines */
+.steps-sheet {
+  position: relative;
+  transform: rotate(-0.6deg);
+  background-color: #fdfaf0;
+  background-image:
+    radial-gradient(circle at 26px 84px, #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
+    radial-gradient(circle at 26px 50%, #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
+    radial-gradient(circle at 26px calc(100% - 84px), #e7dcc2 0 6px, rgba(38, 35, 30, 0.22) 7px, transparent 8px),
+    linear-gradient(90deg, transparent 0 46px, rgba(166, 74, 47, 0.4) 46px, rgba(166, 74, 47, 0.4) 48px, transparent 48px),
+    repeating-linear-gradient(to bottom, transparent 0 33px, rgba(64, 96, 150, 0.16) 33px 34px);
+  border: 1px solid rgba(38, 35, 30, 0.12);
+  border-radius: 6px 22px 8px 26px / 24px 8px 26px 8px;
+  box-shadow: 0 34px 70px -34px rgba(64, 48, 28, 0.55), 0 4px 14px rgba(64, 48, 28, 0.08);
+  padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 64px) clamp(40px, 6vw, 64px) clamp(56px, 7vw, 84px);
+}
+
+/* Sticky tape on top */
+.steps-sheet::before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  width: 172px;
+  height: 34px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: rgba(232, 214, 145, 0.55);
+  border-inline: 1px dashed rgba(38, 35, 30, 0.18);
+  box-shadow: 0 2px 6px rgba(64, 48, 28, 0.12);
+  z-index: 2;
+}
+
+.steps-head {
+  justify-items: start;
+  text-align: start;
+  margin-inline: 0;
+  max-width: 620px;
+  transform: rotate(-0.7deg);
+}
+
+.steps .eyebrow {
+  font-family: var(--font-hand), cursive;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  background: transparent;
+  border: 1.5px dashed var(--margin);
+  color: var(--margin);
+  border-radius: 4px 14px 6px 16px / 14px 6px 16px 6px;
+  transform: rotate(-2deg);
+}
+
+.steps .eyebrow::before {
+  background: var(--margin);
+}
+
+.steps-head h2 {
+  font-family: var(--font-hand), cursive;
+  font-weight: 700;
+  font-size: clamp(2.5rem, 5vw, 3.6rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: #263f7d;
+  text-wrap: balance;
+}
+
+.steps-head p {
+  font-family: var(--font-hand), cursive;
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.45;
+  color: #3c465e;
+  max-width: 44ch;
 }
 
 .step-grid {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
-  margin-top: 56px;
-}
-
-.step-grid::before {
-  content: "";
-  position: absolute;
-  top: 27px;
-  left: 12%;
-  right: 12%;
-  border-top: 1px dashed var(--field);
+  gap: clamp(28px, 4vw, 48px);
+  margin-top: 52px;
+  list-style: none;
 }
 
 .step {
   position: relative;
   display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
+  justify-items: start;
+  gap: 8px;
+  text-align: start;
 }
 
+.step:nth-child(1) {
+  transform: rotate(-1.3deg);
+}
+
+.step:nth-child(2) {
+  transform: rotate(0.9deg) translateY(12px);
+}
+
+.step:nth-child(3) {
+  transform: rotate(-0.7deg);
+}
+
+/* Hand-circled number */
 .step-number {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+  width: 62px;
+  height: 62px;
+  border-radius: 46% 54% 52% 48% / 54% 46% 58% 42%;
   display: grid;
   place-items: center;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 1.2rem;
-  border: 6px solid var(--paper);
+  border: 2.5px solid var(--margin);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--margin);
+  font-family: var(--font-hand), cursive;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-6deg);
+}
+
+.step:nth-child(2) .step-number {
+  border-radius: 54% 46% 44% 56% / 46% 56% 44% 54%;
+  transform: rotate(5deg);
+}
+
+.step:nth-child(3) .step-number {
+  border-color: #2c6b4d;
+  color: #2c6b4d;
+  transform: rotate(-3deg);
 }
 
 .step h3 {
-  font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 1.02rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  margin-top: 6px;
+  font-family: var(--font-hand), cursive;
+  font-size: clamp(1.7rem, 2.6vw, 2.05rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: #263f7d;
+  margin-top: 4px;
+  background: linear-gradient(to top, rgba(240, 209, 90, 0.55) 0 38%, transparent 38%);
 }
 
 .step p {
-  color: var(--muted);
-  font-size: 0.86rem;
+  font-family: var(--font-hand), cursive;
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #3c465e;
   max-width: 30ch;
+}
+
+/* Doodle dashed arrows between notes */
+.step-arrow {
+  position: absolute;
+  top: 18px;
+  inset-inline-end: -42px;
+  width: 52px;
+  color: var(--margin);
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+.step-arrow svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Bangla, Hindi, Urdu: Caveat has no glyphs, keep the native hand-readable face */
+:root[lang="bn"] .steps-head h2,
+:root[lang="bn"] .step h3,
+:root[lang="bn"] .steps-head p,
+:root[lang="bn"] .step p {
+  font-family: var(--font-bn), var(--font-sans), sans-serif;
+  letter-spacing: 0;
+}
+
+:root[lang="hi"] .steps-head h2,
+:root[lang="hi"] .step h3,
+:root[lang="hi"] .steps-head p,
+:root[lang="hi"] .step p {
+  font-family: var(--font-hi), var(--font-sans), sans-serif;
+  letter-spacing: 0;
+}
+
+:root[lang="ur"] .steps-head h2,
+:root[lang="ur"] .step h3,
+:root[lang="ur"] .steps-head p,
+:root[lang="ur"] .step p {
+  font-family: var(--font-ur), var(--font-sans), sans-serif;
+  letter-spacing: 0;
+  line-height: 1.7;
+}
+
+:root[lang="ur"] .step p {
+  line-height: 1.9;
+}
+
+@media (max-width: 720px) {
+  .steps-sheet {
+    transform: rotate(-0.4deg);
+    padding-inline-start: clamp(44px, 12vw, 56px);
+    background-image:
+      radial-gradient(circle at 20px 72px, #e7dcc2 0 5px, rgba(38, 35, 30, 0.22) 6px, transparent 7px),
+      radial-gradient(circle at 20px calc(100% - 72px), #e7dcc2 0 5px, rgba(38, 35, 30, 0.22) 6px, transparent 7px),
+      linear-gradient(90deg, transparent 0 34px, rgba(166, 74, 47, 0.4) 34px, rgba(166, 74, 47, 0.4) 36px, transparent 36px),
+      repeating-linear-gradient(to bottom, transparent 0 33px, rgba(64, 96, 150, 0.16) 33px 34px);
+  }
+
+  .steps-sheet::before {
+    width: 128px;
+    height: 28px;
+    top: -13px;
+  }
+
+  .step-grid {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    margin-top: 40px;
+  }
+
+  .step:nth-child(1) {
+    transform: rotate(-0.8deg);
+  }
+
+  .step:nth-child(2) {
+    transform: rotate(0.6deg);
+  }
+
+  .step:nth-child(3) {
+    transform: rotate(-0.5deg);
+  }
+
+  .step-arrow {
+    display: none;
+  }
+
+  .step p {
+    max-width: 42ch;
+  }
 }
 
 .faq {
@@ -1168,38 +1361,6 @@ details[open] .faq-plus {
 }
 
 @media (max-width: 720px) {
-  .step-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .step-grid {
-    gap: 24px;
-  }
-
-  .step-grid::before {
-    display: none;
-  }
-
-  .step {
-    justify-items: start;
-    text-align: left;
-    grid-template-columns: auto 1fr;
-    column-gap: 16px;
-  }
-
-  .step-number {
-    grid-row: span 2;
-  }
-
-  .step h3 {
-    margin-top: 0;
-    align-self: end;
-  }
-
-  .step p {
-    max-width: 42ch;
-  }
-
   .phones {
     grid-template-columns: 1fr;
   }
