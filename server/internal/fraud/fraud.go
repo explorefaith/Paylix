@@ -20,13 +20,17 @@ import (
 )
 
 // Signal kinds. These are the values stored in fraud_events.kind.
+//
+// "invalid_reference" is not one of them any more: comparing the order reference
+// with the one in the SMS compared two unrelated identifiers, so it is no longer
+// raised. Rows written before that change still carry the value, which is why
+// store.FraudInvalidReference is kept for reading them.
 const (
 	KindUntrustedSender      = "untrusted_sender"
 	KindDuplicateTransaction = "duplicate_transaction"
 	KindCrossMerchantReuse   = "cross_merchant_reuse"
 	KindInvalidFormat        = "invalid_format"
 	KindAmountMismatch       = "amount_mismatch"
-	KindInvalidReference     = "invalid_reference"
 	KindRepeatedSuspicious   = "repeated_suspicious"
 	KindDeviceIntegrity      = "device_integrity"
 	KindUnusualPattern       = "unusual_pattern"
@@ -90,14 +94,18 @@ type Input struct {
 	CrossMerchantReuse   bool
 
 	// Order matching facts. OrderAvailable means there is an order intent to
-	// compare against, so the amount and reference checks run. It does not mean
-	// the values agreed: an available order whose amount differs is exactly the
-	// case the amount mismatch signal exists for.
+	// compare against, so the amount check runs. It does not mean the values
+	// agreed: an available order whose amount differs is exactly the case the
+	// amount mismatch signal exists for.
+	//
+	// The reference inside the SMS is deliberately not an input. The order
+	// reference is the merchant's own order id — verify sets it from the request —
+	// while a provider's receipt carries its own reference, so the two only ever
+	// matched by coincidence. Comparing them held genuine, correct payments for
+	// review and could restrict the payer for doing nothing wrong.
 	OrderAvailable      bool
 	OrderExpectedAmount int64
 	AmountPaisa         int64
-	OrderReference      string
-	Reference           string
 
 	// Identifier state.
 	IdentifierRestricted bool
@@ -177,12 +185,6 @@ func Evaluate(input Input) Assessment {
 				Kind: KindAmountMismatch, Severity: LevelHigh, Score: 35, Confidence: confidenceDerived,
 				Reason: fmt.Sprintf("The payment is %s but the order expected %s.",
 					formatPaisa(input.AmountPaisa), formatPaisa(input.OrderExpectedAmount)),
-			})
-		}
-		if !referenceMatches(input.OrderReference, input.Reference) {
-			signals = append(signals, Signal{
-				Kind: KindInvalidReference, Severity: LevelHigh, Score: 30, Confidence: confidenceDerived,
-				Reason: "The reference in the message does not match the reference on the order.",
 			})
 		}
 	}
@@ -336,22 +338,6 @@ func confidenceRank(confidence string) int {
 	default:
 		return 0
 	}
-}
-
-// referenceMatches compares the order reference with the reference read from the
-// message.
-//
-// A missing value on either side is not a mismatch: there is simply nothing to
-// compare, and inventing a mismatch would block a legitimate customer whose
-// message carried no reference. Only two present, different values are a
-// signal.
-func referenceMatches(orderReference, messageReference string) bool {
-	order := normalize(orderReference)
-	message := normalize(messageReference)
-	if order == "" || message == "" {
-		return true
-	}
-	return strings.Contains(message, order) || strings.Contains(order, message)
 }
 
 func normalize(value string) string {

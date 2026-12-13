@@ -425,8 +425,11 @@ or malformed JSON.
 ### GET /v1/fraud/events?kind=untrusted_sender&state=open&limit=50
 
 `kind` is one of `untrusted_sender`, `duplicate_transaction`, `cross_merchant_reuse`,
-`invalid_format`, `amount_mismatch`, `invalid_reference`, `repeated_suspicious`, `device_integrity`,
+`invalid_format`, `amount_mismatch`, `repeated_suspicious`, `device_integrity`,
 `unusual_pattern`, `restricted_identifier`. `state` is `open`, `resolved` or `dismissed`.
+
+Events raised before the reference check was removed still carry `kind: "invalid_reference"`, so a
+filter on it returns that history; nothing raises it any more.
 
 ```json
 { "fraud_events": [ { "id": "uuid", "kind": "untrusted_sender", "severity": "critical", "risk_score": 60, "confidence": "observed", "transaction_id": null, "evidence_id": "uuid", "order_id": null, "provider": "bkash", "identifier_masked": "0177*****04", "detail": { "reason": "..." }, "state": "open", "created_at": "...", "resolved_at": null, "resolution_note": null, "resolution_actor": null } ] }
@@ -859,6 +862,10 @@ Requires `Authorization: Bearer plx_...`.
 
 The claim is atomic. When two orders claim one TrxID at the same time, exactly one gets
 `verified` and the other gets `already_used`.
+
+An order's `reference` is stored as metadata and is **not** compared with the reference inside the
+SMS. The two are unrelated identifiers — the order id is yours, the receipt reference is the
+provider's — so a differing reference changes nothing about the result.
 
 `state` is one of the nine payment states, `risk_level` is `none`, `low`, `medium`, `elevated`,
 `high` or `critical`, and `confidence` is `observed`, `derived`, `inferred` or `unconfirmed`.

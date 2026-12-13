@@ -80,7 +80,7 @@ Transitions are server-side only:
   sender (`SENDER_REJECTED`), or marks unreadable text `VALIDATION_PENDING`, or quarantines
   (`FRAUD_SUSPECTED`), or sends to `UNDER_REVIEW`.
 - **Verify** (`POST /v1/verify`) may reach `VERIFIED` only by claiming the transaction atomically.
-  A restricted payer, a reference mismatch or any non-allow risk decision goes to `UNDER_REVIEW`. A
+  A restricted payer or any non-allow risk decision goes to `UNDER_REVIEW`. A
   settled transaction cannot be moved: `UpdateTransactionState` refuses anything already `VERIFIED`
   or `REJECTED`, and `risk_score` only ever increases.
 - **Manual review** is the **only** path from `UNDER_REVIEW` to `VERIFIED`
@@ -108,7 +108,7 @@ so:
 
 ## Risk signals
 
-`internal/fraud` evaluates eleven signals and returns a score, a level, a confidence and a decision:
+`internal/fraud` evaluates ten signals and returns a score, a level, a confidence and a decision:
 
 | Signal kind | Severity | Score | Confidence | Raised when |
 |---|---|---|---|---|
@@ -119,7 +119,6 @@ so:
 | `cross_merchant_reuse` | critical | 60 | observed | the fingerprint exists under another merchant |
 | `restricted_identifier` | critical | 55 | observed | the payer is restricted |
 | `amount_mismatch` | high | 35 | derived | the order amount and the message amount both exist and differ |
-| `invalid_reference` | high | 30 | derived | the order reference and the message reference do not match |
 | `repeated_suspicious` | high | 30 | observed | three or more recent fraud events for this payer |
 | `unusual_pattern` | medium | 12 | inferred | one or two recent fraud events |
 | `device_integrity` | elevated | 20 | inferred | the device signature was not verified |
@@ -132,6 +131,13 @@ so:
 - **Decision** is `allow`, `review` or `quarantine`: `critical` always quarantines; `high`
   quarantines when the confidence is observed or derived, otherwise it reviews; `elevated`, `medium`
   and `low` review; `none` allows.
+
+There is deliberately no reference signal. Verification used to store the merchant's own order id as
+the order reference and compare it with the reference written inside the SMS. Those are two unrelated
+identifiers — a checkout's `CHECKOUT-…` order id never appears in a provider's receipt — so the
+comparison fired on genuine payments, holding them for review and, because the signal was `high`,
+restricting the payer. What decides a payment now is the TrxID, the amount, the sender's trust, the
+parser's reading and the signals above.
 
 A quarantine sends the payment and its order to `UNDER_REVIEW` and, for a `critical` or `high`
 event, **restricts the payer identifier** so it cannot be approved automatically again. Restriction
@@ -224,10 +230,10 @@ comes from a real query; no number is hardcoded.
 - Go unit tests: provider corpus and error cases, fraudulent dedupe, validation.
 - PostgreSQL integration tests: the full monitoring flow — a trusted bKash and Nagad payment, an
   untrusted lookalike, provider-from-address, idempotent retries, changed duplicates, one
-  transaction one order, amount and reference mismatch, merchant isolation, a restricted payer and
-  the review gate, cross-merchant reuse, unreadable messages, encryption at rest, and config-version
-  evidence.
-- `scripts/e2e.mjs` drives 34 scenarios against a running API on a real database, covering the
+  transaction one order, an amount mismatch and a differing reference that no longer blocks,
+  merchant isolation, a restricted payer and the review gate, cross-merchant reuse, unreadable
+  messages, encryption at rest, and config-version evidence.
+- `scripts/e2e.mjs` drives 37 scenarios against a running API on a real database, covering the
   website refusal (403 + audit), pairing, signed device requests, device-owned trust, pausing and
   resuming a sender, all three providers, verify and its new results, concurrent claims, the
   lookalike and provider-mismatch refusals, duplicates, OTP, nonce replay, restricted payers and

@@ -382,9 +382,13 @@ func TestAmountMismatchIsRejected(t *testing.T) {
 	}
 }
 
-// Scenario 7: an order whose reference does not match the message goes to review
-// rather than being approved.
-func TestReferenceMismatchGoesToReview(t *testing.T) {
+// Scenario 7: the reference inside the SMS no longer decides anything.
+//
+// It used to: verify stored the merchant's order id as the order reference and
+// compared it with the reference the provider wrote, which for a real checkout
+// never agrees, so correct payments were held for review and the payer could be
+// restricted. Now the same message verifies against any order id.
+func TestDifferentReferenceStillVerifies(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
 	trxID := h.trxID("REF")
@@ -395,11 +399,21 @@ func TestReferenceMismatchGoesToReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Result != verify.ResultUnderReview {
-		t.Fatalf("expected review, got %#v", response)
+	if response.Result != verify.ResultVerified {
+		t.Fatalf("a different reference should not decide the payment, got %#v", response)
 	}
-	if h.fraudEventsOfKind(fraud.KindInvalidReference) == 0 {
-		t.Fatal("no invalid reference event was raised")
+	if response.State != store.StateVerified {
+		t.Fatalf("state = %s, want %s", response.State, store.StateVerified)
+	}
+	if events := h.count(`SELECT count(*) FROM fraud_events WHERE merchant_id = $1`, h.merchant.ID); events != 0 {
+		t.Fatalf("a reference difference raised %d fraud event(s)", events)
+	}
+	restricted, err := h.store.ListRestrictedIdentifiers(h.ctx, h.merchant.ID, false, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restricted) != 0 {
+		t.Fatalf("a reference difference restricted the payer: %#v", restricted)
 	}
 }
 

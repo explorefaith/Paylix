@@ -59,7 +59,6 @@ func TestCleanPaymentIsAllowed(t *testing.T) {
 		SenderTrusted: true, AddressProviderMatch: true,
 		ParseStatus: "parsed", Structured: true,
 		OrderAvailable: true, OrderExpectedAmount: 406000, AmountPaisa: 406000,
-		OrderReference: "order-8", Reference: "order-8",
 		DeviceSignatureVerified: true, DeviceKnown: true,
 	})
 	if assessment.Decision != DecisionAllow {
@@ -93,22 +92,26 @@ func TestCrossMerchantReuseIsCritical(t *testing.T) {
 	}
 }
 
-func TestAmountMismatchAndBadReferenceGoToReview(t *testing.T) {
+func TestAmountMismatchGoesToReview(t *testing.T) {
 	assessment := Evaluate(Input{
 		SenderTrusted: true, AddressProviderMatch: true,
 		ParseStatus: "parsed", Structured: true,
 		OrderAvailable: true, OrderExpectedAmount: 50000, AmountPaisa: 100000,
-		OrderReference: "order-8", Reference: "something-else",
 		DeviceSignatureVerified: true, DeviceKnown: true,
 	})
-	if !assessment.Has(KindAmountMismatch) || !assessment.Has(KindInvalidReference) {
-		t.Fatalf("expected amount and reference signals: %#v", assessment.Signals)
+	if !assessment.Has(KindAmountMismatch) {
+		t.Fatalf("expected the amount signal: %#v", assessment.Signals)
 	}
+	// The level follows the signal's own severity — the amount signal is high —
+	// rather than the summed score, which is why dropping the reference signal did
+	// not lower it. In verify this assessment never decides the outcome on its own:
+	// the explicit amount-mismatch case rejects the payment before the decision is
+	// consulted.
 	if assessment.Level != LevelHigh {
 		t.Fatalf("level = %s, want high", assessment.Level)
 	}
 	if assessment.Decision != DecisionQuarantine {
-		t.Fatalf("decision = %s, want quarantine for a high observed mismatch", assessment.Decision)
+		t.Fatalf("decision = %s, want quarantine", assessment.Decision)
 	}
 }
 
@@ -173,28 +176,6 @@ func TestUnverifiedDeviceSignatureIsElevated(t *testing.T) {
 	}
 	if assessment.Decision != DecisionReview {
 		t.Fatalf("decision = %s, want review", assessment.Decision)
-	}
-}
-
-func TestReferenceMatching(t *testing.T) {
-	cases := []struct {
-		order, message string
-		want           bool
-	}{
-		{"order-8", "order-8", true},
-		{"ORDER-8", " order-8 ", true},
-		{"order-8", "payment for order-8", true},
-		{"order-8", "order-9", false},
-		// Nothing to compare is not a mismatch: a message without a reference must
-		// not block an innocent customer.
-		{"order-8", "", true},
-		{"", "anything", true},
-		{"", "", true},
-	}
-	for _, item := range cases {
-		if got := referenceMatches(item.order, item.message); got != item.want {
-			t.Fatalf("referenceMatches(%q, %q) = %v, want %v", item.order, item.message, got, item.want)
-		}
 	}
 }
 

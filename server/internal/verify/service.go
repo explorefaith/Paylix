@@ -184,16 +184,14 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 		ParseStatus:          "parsed",
 		Structured:           true,
 		DuplicateFingerprint: claimedByOther,
-		// The order intent is available to compare against in every case below,
-		// so the amount and reference checks always run. A mismatch is exactly
-		// what they exist to find.
-		OrderAvailable:      true,
-		OrderExpectedAmount: normalized.Amount,
-		AmountPaisa:         transaction.AmountPaisa,
-		// The order reference is what the store asked with; the message reference
-		// is what the SMS carried. Only a genuine mismatch is a signal.
-		OrderReference:          order.Reference,
-		Reference:               strings.TrimSpace(transaction.Reference),
+		// The order intent is available to compare against in every case below, so
+		// the amount check always runs. A mismatch is exactly what it exists to
+		// find. The reference is not compared: the order carries the merchant's own
+		// order id while the SMS carries the provider's, so the two only matched by
+		// coincidence and correct payments were held for review because of it.
+		OrderAvailable:          true,
+		OrderExpectedAmount:     normalized.Amount,
+		AmountPaisa:             transaction.AmountPaisa,
 		IdentifierRestricted:    restricted,
 		RecentFraudEvents:       s.recentFraudCount(ctx, merchantID, transaction.SenderNumber),
 		DeviceSignatureVerified: true,

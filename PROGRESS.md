@@ -27,6 +27,8 @@
   repair needs the Render and Supabase accounts, so it is still outstanding. See the workspace section.
 - Phase 10: complete. Trusted senders reach the site, a sender's existing messages are imported from the phone when it
   is trusted, and the real provider marks are installed. See the 0.3.3 section.
+- Phase 11: complete. Payment verification no longer compares the order reference with the one in the SMS, so a correct
+  payment is no longer held for review. See the section below it.
 
 ## Monitoring, verification and fraud prevention (0.3.0)
 
@@ -278,6 +280,42 @@ exactly the app's lookback edge by a few milliseconds.
 - The picker sheet could not scroll. Adding the per-address provider choices made its content taller
   than a phone and pushed **Set to Trusted List** off the screen with no way to reach it.
 - The inbox row kept saying *needs your provider choice* after the merchant had chosen one.
+
+## Payment verification without a reference match
+
+Verification compared the order's reference with the reference inside the SMS, and a difference was a
+`high` signal worth 30 points: it sent the payment to `UNDER_REVIEW` and, because a high signal
+quarantines, **restricted the payer**. Reading what the two values actually were shows the check
+could not work: `verify` stores the merchant's own `order_id` as the order reference
+(`UpsertOrder`, `service.go`), while the message reference is whatever the provider wrote in the
+receipt. A checkout's `CHECKOUT-…` order id never appears in a bKash SMS, so genuine, correct
+payments were being held — which is exactly what the seller reported while testing the checkout page.
+
+The comparison is gone. The amount check is untouched and is still enforced twice, in the decision
+switch and inside `ClaimVerification`'s transaction, so a Tk 1 payment still cannot settle a
+Tk 10,000 order.
+
+- `internal/fraud`: removed the `invalid_reference` signal and `referenceMatches`, and removed the
+  `OrderReference`/`Reference` inputs so the comparison cannot come back by accident. `normalize` stays
+  — `Fingerprint` uses it.
+- `internal/verify`: stops passing the two references. The order still stores its `reference` as
+  metadata; nothing reads it for a decision.
+- `store.FraudInvalidReference` stays because events written before this change still carry the value
+  and the dashboard lists them.
+- The reference signal was also the only automatic trigger that restricted a payer from a single
+  payment. `repeated_suspicious` (three or more recent events for the payer) still quarantines and
+  restricts, and the e2e suite now proves that path instead of the one that was removed.
+
+### Verification performed
+
+- `gofmt -l`, `go vet ./...` and `go test ./...` pass against PostgreSQL 16.4. The rewritten
+  `TestDifferentReferenceStillVerifies` asserts `verified` with no fraud event and no restriction;
+  `TestAmountMismatchGoesToReview` and `TestAmountMismatchIsRejected` still hold the amount line.
+- `scripts/e2e.mjs` passes **37/37**: a differing reference now verifies, three flagged payments
+  restrict the payer, the review gate still refuses an approval without an independent reference, and
+  the restriction is lifted after the approval.
+- The checkout demo no longer sends the first twelve characters of the live API key to the browser
+  through `/api/config`; it was never used by the page and contradicted the file's own header.
 
 ## Verification performed
 

@@ -12,7 +12,8 @@
 //   the sender list's message counts, which the website's page renders
 //   provider-specific parsing for bKash, Nagad and Rocket
 //   verify, idempotent replay, concurrent claims and one-transaction-one-order
-//   amount mismatch, reference mismatch, not found and merchant isolation
+//   amount mismatch, a differing reference that no longer blocks, not found and
+//   merchant isolation
 //   untrusted lookalike senders, provider-from-address, duplicates and OTP
 //   restricted payers, merchant review and restriction lifting
 //   cross-merchant fingerprint reuse
@@ -177,7 +178,14 @@ function payer() {
   return `019${String(10_000_000 + payerCounter).padStart(8, "0")}`;
 }
 
-const RESTRICTED_PAYER = "01911111111";
+// A payer that no other scenario touches, used where the result must not be
+// affected by a restriction an earlier run left behind. Masking keeps the first
+// four digits and the last two, which is how the fraud reads report a payer.
+const REFERENCE_PAYER = "01755000123";
+const REPEATED_PAYER = "01755000456";
+function maskedPayer(number) {
+  return `${number.slice(0, 4)}*****${number.slice(-2)}`;
+}
 
 function bkashBody(trxID, amount, reference, from = payer()) {
   return `You have received Tk ${amount} from ${from}. TrxID ${trxID}. Reference: ${reference}. ` +
@@ -682,41 +690,75 @@ await scenario("pausing a sender stops trusting it, and resuming restores trust"
   return "disabled → 422, active → parsed";
 });
 
-await scenario("a mismatch of the order reference goes to review and restricts the payer", async () => {
-  const trx = trxID("RSTR");
+// The reference inside the SMS used to be compared with the merchant's own order
+// id. For a real checkout those never agree, so correct payments were held for
+// review and the payer could be restricted for it. The comparison is gone: the
+// same message now verifies whatever order id asks for it.
+await scenario("a different reference no longer holds the payment", async () => {
+  const trx = trxID("REF");
   await uploadOk(state.device, {
     provider: "bkash",
     sender: "bKash",
-    body: bkashBody(trx, "1,250.00", "order-ref", RESTRICTED_PAYER),
+    body: bkashBody(trx, "1,250.00", "order-ref", REFERENCE_PAYER),
   });
   const response = await ok("/v1/verify", {
     method: "POST",
     bearer: state.apiKey,
     body: { provider: "bkash", trx_id: trx, amount: 125000, order_id: "order-completely-different" },
   });
-  assert.equal(response.result, "under_review", `result ${response.result}`);
-  const events = await ok("/v1/fraud/events?kind=invalid_reference");
-  assert.ok(events.fraud_events.length > 0, "no invalid reference event");
+  assert.equal(response.result, "verified", `result ${response.result}`);
+  assert.equal(response.state, "VERIFIED", `state ${response.state}`);
 
+  const events = await ok("/v1/fraud/events");
+  assert.ok(
+    !events.fraud_events.some((event) => event.order_id === "order-completely-different"),
+    "a reference difference raised a fraud event for this order",
+  );
   const restricted = await ok("/v1/fraud/restricted");
-  const entry = restricted.restricted_identifiers.find((item) => item.value_masked === "0191*****11");
-  assert.ok(entry, `the payer was not restricted: ${JSON.stringify(restricted.restricted_identifiers)}`);
-  return `${response.result} and payer restricted`;
+  assert.ok(
+    !restricted.restricted_identifiers.some((item) => item.value_masked === maskedPayer(REFERENCE_PAYER)),
+    "a reference difference restricted the payer",
+  );
+  return `${response.result}, no event, no restriction`;
 });
 
-await scenario("a restricted payer is never approved automatically and is the only review path", async () => {
+// Three payments that do not match their order raise three events for the payer,
+// which is what still marks a payer as repeatedly suspicious. The reference
+// mismatch used to be the other trigger; it compared two unrelated identifiers,
+// so it is gone and this is the path that remains.
+await scenario("repeatedly flagged payments restrict the payer, and the review gate holds", async () => {
+  for (let index = 0; index < 3; index += 1) {
+    const order = `order-repeated-${index}`;
+    const trx = trxID("REP");
+    await uploadOk(state.device, {
+      provider: "bkash",
+      sender: "bKash",
+      body: bkashBody(trx, "1,250.00", order, REPEATED_PAYER),
+    });
+    const flagged = await ok("/v1/verify", {
+      method: "POST",
+      bearer: state.apiKey,
+      body: { provider: "bkash", trx_id: trx, amount: 99900, order_id: order },
+    });
+    assert.equal(flagged.result, "amount_mismatch", `flagged result ${flagged.result}`);
+  }
+
   const trx = trxID("APPR");
   await uploadOk(state.device, {
     provider: "bkash",
     sender: "bKash",
-    body: bkashBody(trx, "1,250.00", "order-review", RESTRICTED_PAYER),
+    body: bkashBody(trx, "1,250.00", "order-review", REPEATED_PAYER),
   });
   const response = await ok("/v1/verify", {
     method: "POST",
     bearer: state.apiKey,
     body: { provider: "bkash", trx_id: trx, amount: 125000, order_id: "order-review" },
   });
-  assert.equal(response.result, "under_review", `a restricted payer result ${response.result}`);
+  assert.equal(response.result, "under_review", `a repeatedly flagged payer result ${response.result}`);
+
+  const restricted = await ok("/v1/fraud/restricted");
+  const entry = restricted.restricted_identifiers.find((item) => item.value_masked === maskedPayer(REPEATED_PAYER));
+  assert.ok(entry, `the payer was not restricted: ${JSON.stringify(restricted.restricted_identifiers)}`);
 
   // An approval on the merchant's word alone is refused.
   await expectStatus("/v1/orders/order-review/review", 400, {
@@ -734,8 +776,8 @@ await scenario("a restricted payer is never approved automatically and is the on
 
   // The restriction is lifted so the customer is not blocked for ever.
   const lifted = await ok("/v1/fraud/restricted?include_lifted=true");
-  const entry = lifted.restricted_identifiers.find((item) => item.value_masked === "0191*****11");
-  assert.ok(entry?.lifted_at, "the restriction was not lifted after the approval");
+  const liftedEntry = lifted.restricted_identifiers.find((item) => item.value_masked === maskedPayer(REPEATED_PAYER));
+  assert.ok(liftedEntry?.lifted_at, "the restriction was not lifted after the approval");
 
   const audit = await ok("/v1/audit-logs?subject_type=payment_order");
   assert.ok(
