@@ -658,21 +658,88 @@ textarea::placeholder {
   margin-top: 8px;
 }
 
+/* Application shell ------------------------------------------------------- */
+
+/* A full-height rail pinned to the left edge, with the content starting
+   immediately beside it. Nothing is centred: wide screens spend their width on
+   the data, the way an application window does. */
 .dashboard-page {
   min-height: 100vh;
   background: var(--paper);
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  align-items: start;
 }
 
-.dashboard-top {
-  border-bottom: 1px solid var(--ruled);
+.app-rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 10px;
+  border-right: 1px solid var(--ruled);
+  background: var(--surface);
+  overflow-y: auto;
 }
 
-.dashboard-top-inner {
-  min-height: 72px;
+.app-rail-brand {
+  padding: 2px 12px 12px;
+}
+
+.app-rail .dashboard-nav {
+  flex: 1;
+  position: static;
+}
+
+.app-rail-foot {
+  margin-top: auto;
+  padding: 10px 12px 2px;
+  border-top: 1px solid var(--ruled);
+  font-size: var(--step--1);
+}
+
+.app-rail-foot a {
+  color: var(--muted);
+}
+
+.app-rail-foot a:hover {
+  color: var(--ink);
+}
+
+.app-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  min-height: 60px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--ruled);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+/* The rail carries the brand on a wide screen; the top bar carries it on a
+   phone, where the rail is gone. */
+.app-topbar-brand {
+  display: none;
+  margin-right: auto;
+}
+
+.app-main {
+  width: 100%;
+  padding: 28px 32px 80px;
 }
 
 .dashboard-account {
@@ -681,14 +748,6 @@ textarea::placeholder {
   gap: 16px;
   color: var(--muted);
   font-size: var(--step-0);
-}
-
-.dashboard-layout {
-  display: grid;
-  grid-template-columns: 192px minmax(0, 1fr);
-  gap: 48px;
-  padding-block: 48px 96px;
-  align-items: start;
 }
 
 .dashboard-nav {
@@ -752,10 +811,6 @@ textarea::placeholder {
   color: var(--ink);
   font-weight: 600;
   box-shadow: inset 2px 0 0 var(--pen);
-}
-
-.dashboard-main {
-  min-width: 0;
 }
 
 .dashboard-heading {
@@ -991,14 +1046,26 @@ textarea::placeholder {
     grid-template-columns: 1fr 1fr;
   }
 
-  .dashboard-layout {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding-top: 24px;
+  .dashboard-page {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .dashboard-nav {
+  /* The rail is gone on a phone, so the top bar carries the brand and the
+     bottom nav carries the destinations that are not in it. */
+  .app-rail {
     display: none;
+  }
+
+  .app-topbar {
+    padding: 0 16px;
+  }
+
+  .app-topbar-brand {
+    display: block;
+  }
+
+  .app-main {
+    padding: 20px 16px 96px;
   }
 
   .dashboard-tabs-mobile {
@@ -2094,6 +2161,9 @@ textarea::placeholder {
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
+  /* An SVG path fills black unless told otherwise. The line is an open path, so
+     without this the whole figure under it is painted closed. */
+  fill: none;
 }
 
 .chart-area {
@@ -2578,11 +2648,59 @@ textarea::placeholder {
 }
 
 /* Documentation headings sit inside a panel, so they need their own rhythm. */
-.dashboard-main .stack h3 {
+.app-main .stack h3 {
   font-size: var(--step-1);
   margin: 20px 0 6px;
 }
 
-.dashboard-main .stack h3:first-child {
+.app-main .stack h3:first-child {
   margin-top: 0;
+}
+
+/* Overview layout ---------------------------------------------------------- */
+
+/* The numbers run across the width, then the detail sits in a 12-column grid so
+   two panels share a row instead of stacking into one long column. */
+.stat-grid-wide {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.overview-grid > * {
+  min-width: 0;
+}
+
+.overview-grid > .span-4 {
+  grid-column: span 4;
+}
+
+.overview-grid > .span-6 {
+  grid-column: span 6;
+}
+
+.overview-grid > .span-8 {
+  grid-column: span 8;
+}
+
+@media (max-width: 1240px) {
+  .stat-grid-wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .overview-grid > .span-4,
+  .overview-grid > .span-6,
+  .overview-grid > .span-8 {
+    grid-column: span 12;
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-grid-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

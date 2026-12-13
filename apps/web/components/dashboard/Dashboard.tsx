@@ -260,28 +260,14 @@ export function Dashboard() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="dashboard-top">
-        <div className="shell dashboard-top-inner">
-          <Brand small />
-          <div className="dashboard-account">
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setPaletteOpen(true)}
-              aria-label={t("nav.search")}
-            >
-              {t("nav.search")} <span className="palette-kbd">⌘K</span>
-            </button>
-            {role ? <span className="role-chip">{roleLabel(t, role)}</span> : null}
-            <span title={`${t("nav.signedInAs")} ${merchant.email}`}>{merchant.email}</span>
-            <button className="text-button" type="button" onClick={signOut}>
-              {t("nav.signOut")}
-            </button>
-          </div>
-        </div>
-      </header>
 
-      <main className="shell dashboard-layout" id="main">
+      {/* An application shell: the rail is pinned to the left edge and runs the
+          full height, and the content starts immediately beside it. Nothing is
+          centred, so wide screens use their width for the data. */}
+      <aside className="app-rail">
+        <div className="app-rail-brand">
+          <Brand small />
+        </div>
         <nav className="dashboard-nav" aria-label="Dashboard">
           {/* A filter over the same list, so a long sidebar stays navigable
               without inventing a second set of destinations. */}
@@ -318,18 +304,43 @@ export function Dashboard() {
               </div>
             );
           })}
-          {navQuery.trim() && sections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) && !GROUPS.some((group) => t(group).toLowerCase().includes(navQuery.trim().toLowerCase())) ? (
+          {navQuery.trim() &&
+          sections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) &&
+          !GROUPS.some((group) => t(group).toLowerCase().includes(navQuery.trim().toLowerCase())) ? (
             <p className="nav-empty">{t("nav.noMatches")}</p>
           ) : null}
-          <Link className="text-button" href="/" style={{ paddingLeft: 16 }}>
-            Public site
-          </Link>
         </nav>
+        <div className="app-rail-foot">
+          <Link href="/">Public site</Link>
+        </div>
+      </aside>
+
+      <div className="app-body">
+        <header className="app-topbar">
+          <div className="app-topbar-brand">
+            <Brand small />
+          </div>
+          <div className="dashboard-account">
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t("nav.search")}
+            >
+              {t("nav.search")} <span className="palette-kbd">⌘K</span>
+            </button>
+            {role ? <span className="role-chip">{roleLabel(t, role)}</span> : null}
+            <span title={`${t("nav.signedInAs")} ${merchant.email}`}>{merchant.email}</span>
+            <button className="text-button" type="button" onClick={signOut}>
+              {t("nav.signOut")}
+            </button>
+          </div>
+        </header>
 
         {/* The shell follows the page direction, but the panel copy is English
             only, so the content region stays left to right: an untranslated
             sentence in an RTL block puts its full stop on the wrong side. */}
-        <div className="dashboard-main" dir="ltr">
+        <main className="app-main" id="main" dir="ltr">
           <PageHeader title={active.title} description={active.intro} />
           <div className="dashboard-section">
             {section === "overview" ? <HomePanel /> : null}
@@ -345,8 +356,8 @@ export function Dashboard() {
             {section === "team" ? <TeamPanel role={role} /> : null}
             {section === "settings" ? <SettingsPanel role={role} /> : null}
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       <nav className="dashboard-bottom-nav" aria-label="Dashboard sections">
         {sections.slice(0, 5).map((item) => (

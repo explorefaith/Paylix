@@ -4,13 +4,11 @@ import { useState } from "react";
 import { formatBDT, formatSince, providerName, stateLabel, stateTone } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import type {
-  APIKeySummary,
   BreakdownRow,
   DashboardMetrics,
   DashboardSummary,
   Device,
   PaymentTransaction,
-  WebhookSettings,
 } from "@/lib/types";
 import {
   Badge,
@@ -58,11 +56,6 @@ export function HomePanel() {
     "Could not load the summary.",
   );
   const devices = useApi<{ devices: Device[] }>("/v1/devices", "Could not load your devices.");
-  const keys = useApi<{ api_keys: APIKeySummary[] }>("/v1/api-keys", "Could not load your API keys.");
-  const webhook = useApi<{ webhook: WebhookSettings | null }>(
-    "/v1/webhook",
-    "Could not load the webhook.",
-  );
   const recent = useApi<{ transactions: PaymentTransaction[] }>(
     "/v1/transactions?limit=8",
     "Could not load recent payments.",
@@ -81,34 +74,6 @@ export function HomePanel() {
     value: row.verified,
     note: `${row.count} total`,
   }));
-
-  const checklist = [
-    {
-      label: "Pair the phone that receives payments",
-      done: (totals?.devices ?? 0) > 0,
-      href: "#devices",
-      action: "Pair a phone",
-    },
-    {
-      label: "Choose trusted senders on the phone",
-      done: (totals?.trusted_senders_active ?? 0) > 0,
-      href: "#devices",
-      action: "See senders",
-    },
-    {
-      label: "Create an API key for your checkout",
-      done: (keys.data?.api_keys.length ?? 0) > 0,
-      href: "#keys",
-      action: "Create a key",
-    },
-    {
-      label: "Save a webhook to hear about matches",
-      done: Boolean(webhook.data?.webhook),
-      href: "#webhook",
-      action: "Set up the webhook",
-    },
-  ];
-  const remaining = checklist.filter((item) => !item.done).length;
 
   return (
     <div className="stack">
@@ -137,7 +102,9 @@ export function HomePanel() {
         <Loading label="Loading payment activity" />
       ) : (
         <>
-          <div className="stat-grid">
+          {/* One row of numbers across the width, the way a statement is read:
+              the totals first, then the shape of the period beneath them. */}
+          <div className="stat-grid stat-grid-wide">
             <StatTile
               label="Verified payments"
               value={data.verified_payments}
@@ -156,140 +123,137 @@ export function HomePanel() {
             <StatTile label="Transactions" value={data.total_transactions} note="In this period" />
           </div>
 
-          <Panel
-            title="Verified volume"
-            description="What was confirmed each day in this period."
-          >
-            <TrendChart
-              label={`Verified payment volume over ${range}`}
-              formatValue={(value) => formatBDT(value)}
-              points={series.map((point) => ({
-                label: dayLabel(point.day),
-                value: point.verified_amount_paisa,
-              }))}
-            />
-          </Panel>
+          <div className="overview-grid">
+            <Panel
+              title="Verified volume"
+              description="What was confirmed each day in this period."
+              className="span-8"
+            >
+              <TrendChart
+                label={`Verified payment volume over ${range}`}
+                formatValue={(value) => formatBDT(value)}
+                points={series.map((point) => ({
+                  label: dayLabel(point.day),
+                  value: point.verified_amount_paisa,
+                }))}
+              />
+            </Panel>
 
-          <div className="split-2">
-            <Panel title="Payment states" description="Where the payments in this period ended up.">
+            <Panel
+              title="Payment states"
+              description="Where the payments in this period ended up."
+              className="span-4"
+            >
               <StackedBar segments={stateSegments} />
             </Panel>
-            <Panel title="By provider" description="Verified payments per provider.">
+
+            <Panel title="By provider" description="Verified payments per provider." className="span-6">
               <BarList items={providerRows} emptyLabel="No payment arrived in this period." />
             </Panel>
-          </div>
 
-          <Panel
-            title="Needs attention"
-            description="Anything waiting for a person rather than a rule."
-          >
-            {data.under_review === 0 && (totals?.open_fraud_events ?? 0) === 0 ? (
-              <EmptyState title="Nothing is waiting.">
-                Every payment in this period was decided automatically.
-              </EmptyState>
-            ) : (
-              <div className="stack-tight">
-                {data.under_review > 0 ? (
-                  <Notice tone="warn">
-                    <a href="#transactions">{data.under_review} payment(s) need a decision.</a> Open the
-                    ledger, or review the order in the risk section.
-                  </Notice>
-                ) : null}
-                {(totals?.open_fraud_events ?? 0) > 0 ? (
-                  <Notice tone="warn">
-                    <a href="#fraud">{totals?.open_fraud_events} open fraud event(s).</a> Each one records
-                    why a payment was held back.
-                  </Notice>
-                ) : null}
-              </div>
-            )}
-          </Panel>
-
-          {remaining > 0 ? (
             <Panel
-              title="Set up Paylix"
-              description={`${checklist.length - remaining} of ${checklist.length} done. Each step makes verification more useful.`}
+              title="Needs attention"
+              description="Anything waiting for a person rather than a rule."
+              className="span-6"
             >
-              <ul className="setup-list">
-                {checklist.map((item) => (
-                  <li key={item.label} data-done={item.done}>
-                    <span className="setup-mark" aria-hidden="true">
-                      {item.done ? "✓" : "•"}
-                    </span>
-                    <span>{item.label}</span>
-                    {item.done ? (
-                      <span className="muted-line">Done</span>
-                    ) : (
-                      <a href={item.href}>{item.action}</a>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {data.under_review === 0 && (totals?.open_fraud_events ?? 0) === 0 ? (
+                <EmptyState title="Nothing is waiting.">
+                  Every payment in this period was decided automatically.
+                </EmptyState>
+              ) : (
+                <div className="stack-tight">
+                  {data.under_review > 0 ? (
+                    <Notice tone="warn">
+                      <a href="#transactions">{data.under_review} payment(s) need a decision.</a> Open the
+                      ledger, or review the order in the risk section.
+                    </Notice>
+                  ) : null}
+                  {(totals?.open_fraud_events ?? 0) > 0 ? (
+                    <Notice tone="warn">
+                      <a href="#fraud">{totals?.open_fraud_events} open fraud event(s).</a> Each one records
+                      why a payment was held back.
+                    </Notice>
+                  ) : null}
+                </div>
+              )}
             </Panel>
-          ) : null}
 
-          <Panel
-            title="Recent payments"
-            description="The newest messages the phone forwarded."
-            actions={
-              <a className="text-button" href="#transactions">
-                Open the ledger
-              </a>
-            }
-          >
-            <ErrorLine message={recent.error} />
-            {!recent.data ? (
-              <Loading label="Loading recent payments" />
-            ) : recent.data.transactions.length === 0 ? (
-              <EmptyState title="No payment has arrived yet.">
-                Once the paired phone forwards a payment message from a trusted sender, it appears here.
-              </EmptyState>
-            ) : (
-              <ul className="record-list">
-                {recent.data.transactions.map((item) => (
-                  <li className="record" key={item.id}>
-                    <div className="record-top">
-                      <span className="record-title">
-                        {formatBDT(item.amount_paisa)} · {providerName(item.provider)}
-                      </span>
-                      <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
-                    </div>
-                    <p className="record-meta">
-                      <span className="mono">{item.trx_id}</span> · {formatSince(item.created_at)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+            <Panel
+              title="Recent payments"
+              description="The newest messages the phone forwarded."
+              className="span-8"
+              actions={
+                <a className="text-button" href="#transactions">
+                  Open the ledger
+                </a>
+              }
+            >
+              <ErrorLine message={recent.error} />
+              {!recent.data ? (
+                <Loading label="Loading recent payments" />
+              ) : recent.data.transactions.length === 0 ? (
+                <EmptyState title="No payment has arrived yet.">
+                  Once the paired phone forwards a payment message from a trusted sender, it appears here.
+                </EmptyState>
+              ) : (
+                <ul className="record-list">
+                  {recent.data.transactions.map((item) => (
+                    <li className="record" key={item.id}>
+                      <div className="record-top">
+                        <span className="record-title">
+                          {formatBDT(item.amount_paisa)} · {providerName(item.provider)}
+                        </span>
+                        <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
+                      </div>
+                      <p className="record-meta">
+                        <span className="mono">{item.trx_id}</span> · {formatSince(item.created_at)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
 
-          <Panel title="Monitoring" description="Whether the phone that reads payments is connected.">
-            {devices.error ? <ErrorLine message={devices.error} /> : null}
-            {!devices.data ? (
-              <Loading label="Loading devices" />
-            ) : devices.data.devices.length === 0 ? (
-              <EmptyState title="No phone is paired yet.">
-                <a href="#devices">Pair the phone</a> that receives your payment messages before Paylix
-                can verify anything.
-              </EmptyState>
-            ) : (
-              <ul className="record-list">
-                {devices.data.devices.map((device) => (
-                  <li className="record" key={device.id}>
-                    <div className="record-top">
-                      <span className="record-title">{device.name}</span>
-                      <Badge tone={device.monitoring_enabled ? "verified" : "pending"}>
-                        {device.monitoring_enabled ? "Monitoring" : "Paused"}
-                      </Badge>
-                    </div>
-                    <p className="record-meta">
-                      Last sync {formatSince(device.last_seen_at)} · config v{device.config_version}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+            <Panel
+              title="Monitoring"
+              description="Whether the phone that reads payments is connected."
+              className="span-4"
+            >
+              {devices.error ? <ErrorLine message={devices.error} /> : null}
+              {!devices.data ? (
+                <Loading label="Loading devices" />
+              ) : devices.data.devices.length === 0 ? (
+                <EmptyState title="No phone is paired yet.">
+                  <a href="#pair-phone">Pair the phone</a> that receives your payment messages before Paylix
+                  can verify anything.
+                </EmptyState>
+              ) : (
+                <ul className="record-list">
+                  {devices.data.devices.map((device) => (
+                    <li className="record" key={device.id}>
+                      <div className="record-top">
+                        <span className="record-title">{device.name}</span>
+                        <Badge
+                          tone={device.revoked_at ? "rejected" : device.paused_at ? "review" : device.monitoring_enabled ? "verified" : "pending"}
+                        >
+                          {device.revoked_at
+                            ? "Revoked"
+                            : device.paused_at
+                              ? "Paused"
+                              : device.monitoring_enabled
+                                ? "Monitoring"
+                                : "Monitoring off"}
+                        </Badge>
+                      </div>
+                      <p className="record-meta">
+                        Last sync {formatSince(device.last_seen_at)} · config v{device.config_version}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
         </>
       )}
     </div>

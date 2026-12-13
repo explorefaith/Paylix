@@ -51,15 +51,18 @@ export function Panel({
   title,
   description,
   actions,
+  className,
   children,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Layout only, so a grid can place the panel without a wrapper element. */
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="panel">
+    <section className={className ? `panel ${className}` : "panel"}>
       <div className="panel-head">
         <div>
           <h2>{title}</h2>
