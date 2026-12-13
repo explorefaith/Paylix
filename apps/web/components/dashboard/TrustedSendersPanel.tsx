@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { formatBDT, formatDate, formatSince, providerName, stateLabel, stateTone, trustedSourceLabel } from "@/lib/format";
+import { formatBDT, formatDate, formatSince, stateLabel, stateTone, trustedSourceLabel } from "@/lib/format";
 import type { SmsEvidence, TrustedSender } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import {
@@ -16,6 +16,7 @@ import {
   Panel,
   Table,
 } from "@/components/ui/Primitives";
+import { ProviderLabel } from "@/components/ui/ProviderLogo";
 
 /**
  * The senders the phone watches, and every message each one has produced.
@@ -86,7 +87,7 @@ export function TrustedSendersPanel() {
                       <strong className="mono">{sender.sender_id}</strong>
                       <p className="data-meta">{trustedSourceLabel(sender.source)}</p>
                     </td>
-                    <td>{providerName(sender.provider)}</td>
+                    <td><ProviderLabel provider={sender.provider} /></td>
                     <td>
                       <Badge tone={sender.status === "active" ? "verified" : "neutral"}>
                         {sender.status === "active" ? "Active" : "Paused"}
@@ -127,7 +128,7 @@ function SenderDrawer({ sender, onClose }: { sender: TrustedSender | null; onClo
         <>
           <KeyValueList
             items={[
-              { label: "Provider", value: providerName(sender.provider) },
+              { label: "Provider", value: <ProviderLabel provider={sender.provider} /> },
               { label: "Trusted", value: formatDate(sender.created_at) },
               { label: "Source", value: trustedSourceLabel(sender.source) },
               { label: "Address confidence", value: sender.provider_confidence === "confirmed" ? "Confirmed" : "Unconfirmed" },

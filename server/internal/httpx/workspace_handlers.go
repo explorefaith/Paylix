@@ -162,8 +162,18 @@ func (s *Server) listTeam(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	// The owner is the merchant row and has no member row, so its sign-in time
+	// comes from its own sessions. Without this the team list showed a dash
+	// beside the owner while every member had a time.
+	ownerSeen, err := s.store.OwnerLastSeen(r.Context(), session.MerchantID)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"owner":   map[string]any{"id": merchant.ID, "email": merchant.Email, "role": store.RoleOwner},
+		"owner": map[string]any{
+			"id": merchant.ID, "email": merchant.Email, "role": store.RoleOwner, "last_login_at": ownerSeen,
+		},
 		"members": members,
 		"invites": invites,
 		"roles":   store.MemberRoles,

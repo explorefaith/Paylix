@@ -212,7 +212,7 @@ export function TeamPanel({ role }: { role: string }) {
               <td>
                 <Badge tone="verified">Active</Badge>
               </td>
-              <td>—</td>
+              <td>{formatDate(data.owner.last_login_at)}</td>
               <td>
                 <span className="data-meta">Cannot be removed</span>
               </td>

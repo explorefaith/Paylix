@@ -24,6 +24,7 @@ import {
   Toolbar,
 } from "@/components/ui/Primitives";
 import { BarList, StackedBar, TrendChart } from "./Charts";
+import { ProviderLabel } from "@/components/ui/ProviderLogo";
 
 const RANGES = [
   { id: "today", label: "Today" },
@@ -201,7 +202,7 @@ export function HomePanel() {
                     <li className="record" key={item.id}>
                       <div className="record-top">
                         <span className="record-title">
-                          {formatBDT(item.amount_paisa)} · {providerName(item.provider)}
+                          {formatBDT(item.amount_paisa)} · <ProviderLabel provider={item.provider} />
                         </span>
                         <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
                       </div>

@@ -22,6 +22,7 @@ import type {
   PaymentTransaction,
   SmsEvidence,
 } from "@/lib/types";
+import { ProviderLabel } from "@/components/ui/ProviderLogo";
 import {
   Badge,
   Button,
@@ -231,7 +232,7 @@ export function PaymentsPanel() {
                   }}
                 >
                   <td>{formatDate(item.created_at)}</td>
-                  <td>{providerName(item.provider)}</td>
+                  <td><ProviderLabel provider={item.provider} /></td>
                   <td className="mono">{item.trx_id}</td>
                   <td className="numeric">{formatBDT(item.amount_paisa)}</td>
                   <td className="mono">{item.sender_number}</td>
@@ -290,7 +291,7 @@ function TransactionDrawer({ id, onClose }: { id: string | null; onClose: () => 
 
           <KeyValueList
             items={[
-              { label: "Provider", value: providerName(transaction.provider) },
+              { label: "Provider", value: <ProviderLabel provider={transaction.provider} /> },
               {
                 label: "TrxID",
                 value: (

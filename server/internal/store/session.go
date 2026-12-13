@@ -149,3 +149,17 @@ func (s *Store) TouchSession(ctx context.Context, sessionID, ip, userAgent strin
 		sessionID, ip, userAgent)
 	return err
 }
+
+// OwnerLastSeen returns the owner's most recent sign-in.
+//
+// The owner is the merchant row itself and has no member row, so its sessions
+// are the ones with no member_id. "Last sign-in" is the newest activity across
+// those, falling back to when the session was created for one that has not been
+// used since. Revoked sessions still count: the sign-in did happen.
+func (s *Store) OwnerLastSeen(ctx context.Context, merchantID string) (*time.Time, error) {
+	var at *time.Time
+	err := s.pool.QueryRow(ctx,
+		`SELECT max(COALESCE(last_seen_at, created_at)) FROM sessions
+		 WHERE merchant_id = $1 AND member_id IS NULL`, merchantID).Scan(&at)
+	return at, err
+}

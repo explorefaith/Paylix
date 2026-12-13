@@ -280,7 +280,7 @@ export type TeamInvite = {
 };
 
 export type TeamSnapshot = {
-  owner: { id: string; email: string; role: string };
+  owner: { id: string; email: string; role: string; last_login_at: string | null };
   members: TeamMember[];
   invites: TeamInvite[];
   roles: string[];
