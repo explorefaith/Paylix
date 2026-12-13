@@ -40,12 +40,17 @@ func (s *Server) listTransactionsFiltered(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "provider is not known")
 		return
 	}
-	transactions, err := s.store.ListTransactionsFiltered(r.Context(), session.MerchantID, state, provider, pathLimit(r))
+	query, problem := parseListQuery(r)
+	if problem != "" {
+		writeError(w, http.StatusBadRequest, problem)
+		return
+	}
+	transactions, meta, err := s.store.ListTransactionsPage(r.Context(), session.MerchantID, state, provider, query)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"transactions": transactions})
+	writeJSON(w, http.StatusOK, map[string]any{"transactions": transactions, "pagination": meta})
 }
 
 // transactionDetail returns one transaction with the evidence, orders and fraud
@@ -103,12 +108,17 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "state is not a known order state")
 		return
 	}
-	orders, err := s.store.ListOrders(r.Context(), session.MerchantID, state, pathLimit(r))
+	query, problem := parseListQuery(r)
+	if problem != "" {
+		writeError(w, http.StatusBadRequest, problem)
+		return
+	}
+	orders, meta, err := s.store.ListOrdersPage(r.Context(), session.MerchantID, state, query)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"orders": orders})
+	writeJSON(w, http.StatusOK, map[string]any{"orders": orders, "pagination": meta})
 }
 
 // reviewOrder is the only path from a review state to a verified payment. An

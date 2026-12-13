@@ -468,6 +468,166 @@ Read-only provider catalog. There is no write method (a `POST` returns 405).
 `confirmed` is `false` for every provider: no real provider sample has been verified, and the
 published sender addresses are unverified placeholders.
 
+## Workspace, security and developer tools
+
+### Roles
+
+Every signed-in identity is the owner (the account row) or a member with one of three roles.
+
+| Role | Read | Review payments | Change settings |
+|---|---|---|---|
+| `owner` | yes | yes | yes |
+| `admin` | yes | yes | yes |
+| `operator` | yes | yes | no |
+| `viewer` | yes | no | no |
+
+"Change settings" covers the merchant profile, API keys, the webhook and the team. "Review payments" covers
+`POST /v1/orders/{id}/review`, `POST /v1/fraud/events/{id}/resolve` and
+`POST /v1/fraud/restricted/{id}/lift`. A write outside your role returns **403** with
+`your role cannot change settings` or `your role cannot review payments`. Reading always works for every role.
+
+### Sign-in with a role, and two-factor
+
+`POST /v1/auth/login` now also accepts a `code`:
+
+```json
+{ "email": "seller@example.com", "password": "...", "code": "123456" }
+```
+
+`code` is a six-digit authenticator code, or a recovery code. When two-factor is enabled and the code is
+missing, the response is 401 with a machine-readable hint:
+
+```json
+{ "error": "two-factor code required", "two_factor_required": true }
+```
+
+A successful sign-in (and `GET /v1/auth/me`) returns the role and the identity:
+
+```json
+{
+  "merchant": { "id": "uuid", "email": "seller@example.com", "...": "..." },
+  "csrf_token": "...",
+  "role": "operator",
+  "user": { "email": "member@example.com", "role": "operator", "member_id": "uuid", "owner": false }
+}
+```
+
+A code cannot be reused inside its own thirty-second window, and each recovery code works once.
+
+### List parameters
+
+`GET /v1/transactions` and `GET /v1/orders` accept the shared paging parameters. Every other list keeps the
+simpler `limit` behaviour.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 100, default 50 |
+| `cursor` | the `next_cursor` from the previous page; omit for the first page |
+| `q` | free text over the table's searchable columns (`trx_id`, `reference`, `sender_number`, `claimed_order_id` for transactions; `order_id`, `reference` for orders) |
+| `from`, `to` | `YYYY-MM-DD`, inclusive days |
+| `sort` | `newest` (default) or `oldest` |
+
+The response keeps its list key and adds a paging object:
+
+```json
+{
+  "transactions": [ "..." ],
+  "pagination": { "next_cursor": "opaque", "has_more": true, "total": 312 }
+}
+```
+
+A malformed cursor or sort is a 400. Cursors are keyset positions, so new rows arriving between pages cannot
+cause a row to be skipped or repeated.
+
+### GET /v1/dashboard/metrics?range=7d
+
+`range` is `today`, `7d` (default), `30d`, `90d`, or `custom` with `from` and `to`. The window is a set of
+inclusive UTC days and the buckets are by `occurred_at`, the moment the payment happened.
+
+```json
+{
+  "metrics": {
+    "from": "2026-12-07T00:00:00Z",
+    "to": "2026-12-13T00:00:00Z",
+    "total_transactions": 312, "verified_payments": 240, "verified_amount_paisa": 31250000,
+    "rejected_transactions": 40, "under_review": 6, "suspicious_transactions": 2,
+    "verification_success_rate": 0.851,
+    "series": [
+      { "day": "2026-12-07", "verified_count": 12, "verified_amount_paisa": 1500000,
+        "received_count": 3, "rejected_count": 1, "under_review_count": 0, "suspicious_count": 0 }
+    ],
+    "by_provider": [ { "key": "bkash", "count": 190, "amount_paisa": 24000000, "verified": 150 } ],
+    "by_state": [ { "key": "VERIFIED", "count": 240, "amount_paisa": 31250000, "verified": 240 } ]
+  }
+}
+```
+
+Days with no activity are present with zeroes. `verification_success_rate` is verified divided by the
+payments that reached a decision (verified, rejected or suspected); pending payments are excluded because
+they have not been decided.
+
+### CSV exports
+
+`GET /v1/transactions/export.csv` and `GET /v1/orders/export.csv` stream a download that follows the same
+`state`, `provider`, `q`, `from` and `to` filters as their list endpoints. Amounts appear both in paisa and
+as taka with two decimals. An export is capped at 10,000 rows and always starts from the first row.
+
+### Team
+
+`GET /v1/team` returns the owner, the members, the invitations and the assignable roles.
+
+```json
+{
+  "owner": { "id": "uuid", "email": "owner@example.com", "role": "owner" },
+  "members": [ { "id": "uuid", "email": "member@example.com", "role": "operator", "status": "active", "last_login_at": "...", "created_at": "..." } ],
+  "invites": [ { "id": "uuid", "email": "new@example.com", "role": "viewer", "expires_at": "...", "accepted_at": null, "revoked_at": null, "created_at": "..." } ],
+  "roles": ["admin", "operator", "viewer"]
+}
+```
+
+`POST /v1/team/invites` with `{ "email", "role" }` mints a one-time 8-digit code. There is no mailer, so the
+code is returned once in the response and the owner passes it on. The email must not already belong to an
+account or a member (409). Invitations last seven days.
+
+`POST /v1/team/invites/accept` is **public**: the code is the credential. It sets the member's password and
+signs them in.
+
+```json
+{ "code": "12345678", "password": "at-least-12-characters" }
+```
+
+Also: `DELETE /v1/team/invites/{id}` revokes an invitation, `DELETE /v1/team/members/{id}` removes a member
+(their sessions end with them), and `POST /v1/team/members/{id}/role` with `{ "role" }` changes a role.
+
+### Merchant profile, password and sessions
+
+- `GET /v1/merchant/profile` — the merchant with its profile fields and your role.
+- `PUT /v1/merchant/profile` — updates the profile fields signup collects, with the same validation.
+- `POST /v1/merchant/password` with `{ "current_password", "new_password" }` — verifies the current password,
+  sets the new one, and ends every **other** session (`{ "sessions_revoked": 1 }`).
+- `GET /v1/merchant/sessions` — live sessions with email, role, user agent, address, last seen and a
+  `current` flag.
+- `DELETE /v1/merchant/sessions/{id}` — ends one session (400 for the session you are using; sign out instead).
+- `POST /v1/merchant/sessions/revoke-others` — signs out every other session.
+
+### Two-factor
+
+- `GET /v1/merchant/2fa` — `{ "enabled", "confirmed", "recovery_codes_remaining", "confirmed_at" }`.
+- `POST /v1/merchant/2fa/setup` — returns a new `secret` and the `provisioning_uri` for an authenticator app.
+  It stays unconfirmed until a code proves the app works.
+- `POST /v1/merchant/2fa/confirm` with `{ "code" }` — confirms enrolment and returns ten `recovery_codes`
+  once; only their hashes are stored.
+- `POST /v1/merchant/2fa/disable` with `{ "code" }` — requires a live code or a recovery code, so a stolen
+  session cannot switch the second factor off.
+
+### Webhook delivery log
+
+- `GET /v1/webhook/deliveries?limit=50` — `{ "deliveries": [ { "id", "event", "status_code", "attempt", "delivered", "response_body", "error", "replayed_from", "next_attempt_at", "delivered_at", "created_at" } ] }`.
+- `POST /v1/webhook/deliveries/{id}/replay` — queues a fresh attempt for an existing delivery and returns 202
+  with the new row; the original stays as the record of what happened.
+- `POST /v1/webhook/test` — queues a synthetic `webhook.test` event with the same shape as a real one, so a
+  receiver can prove its signature check before a payment depends on it. Returns 202.
+
 ## Device endpoints
 
 ### POST /v1/pair

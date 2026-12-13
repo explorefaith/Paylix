@@ -1,30 +1,112 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, api } from "./api";
 
-export function useApi<T>(path: string, fallbackError: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
+// A tiny stale-while-revalidate cache, keyed by request path. Switching between
+// dashboard sections then shows the last answer immediately and refreshes it in
+// the background, instead of flashing a skeleton and refetching everything.
+const CACHE_STALE_MS = 15_000;
+const cache = new Map<string, { data: unknown; at: number }>();
+
+/** Clear the cache. Used after a sign-out so another account never sees it. */
+export function clearApiCache() {
+  cache.clear();
+}
+
+type Settled<T> = { path: string; data: T | null; error: string; errorStatus: number };
+
+export type ApiState<T> = {
+  data: T | null;
+  error: string;
+  errorStatus: number;
+  loading: boolean;
+  reload: () => void;
+  setError: (message: string) => void;
+};
+
+export function useApi<T>(path: string, fallbackError: string): ApiState<T> {
+  const [settled, setSettled] = useState<Settled<T>>({
+    path: "",
+    data: null,
+    error: "",
+    errorStatus: 0,
+  });
   const [revision, setRevision] = useState(0);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  // What this path already knows: the settled answer after a request, or the
+  // cached one from earlier. It is derived during render, so the effect never has
+  // to set state just to show what is already available.
+  const cached = path ? (cache.get(path)?.data as T | undefined) : undefined;
+  const state: Settled<T> =
+    settled.path === path
+      ? settled
+      : { path, data: cached ?? null, error: "", errorStatus: 0 };
+  const data = state.data;
+  const error = state.error;
+  const errorStatus = state.errorStatus;
+  const loading = Boolean(path) && data === null && error === "";
 
   useEffect(() => {
-    let active = true;
-    api<T>(path)
-      .then((result) => {
-        if (!active) return;
-        setData(result);
-        setError("");
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : fallbackError);
-      });
-    return () => {
-      active = false;
+    if (!path) return;
+    const fresh = cache.get(path);
+    if (fresh && Date.now() - fresh.at < CACHE_STALE_MS && revision === 0) {
+      // The cached answer is recent enough to show as-is.
+      return;
+    }
+
+    const controller = new AbortController();
+    controllerRef.current?.abort();
+    controllerRef.current = controller;
+    let attempt = 0;
+
+    const run = async (): Promise<void> => {
+      try {
+        const result = await api<T>(path, { signal: controller.signal });
+        cache.set(path, { data: result, at: Date.now() });
+        setSettled({ path, data: result, error: "", errorStatus: 0 });
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        // A cold start is worth retrying twice; the message says it is starting up.
+        if (cause instanceof ApiError && cause.retryable && attempt < 2) {
+          attempt += 1;
+          window.setTimeout(run, 900 * attempt);
+          return;
+        }
+        // Keep whatever we already have on screen when a refresh fails.
+        const previous = cache.get(path)?.data as T | undefined;
+        setSettled({
+          path,
+          data: previous ?? null,
+          error: cause instanceof Error ? cause.message : fallbackError,
+          errorStatus: cause instanceof ApiError ? cause.status : 0,
+        });
+      }
     };
+    void run();
+
+    return () => controller.abort();
   }, [fallbackError, path, revision]);
 
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const reload = useCallback(() => {
+    if (path) cache.delete(path);
+    setRevision((value) => value + 1);
+  }, [path]);
 
-  return { data, error, setError, reload };
+  const setError = useCallback(
+    (message: string) => {
+      // Clearing or setting the message must not throw away what is already on
+      // screen: a panel that calls setError("") before a mutation would blank
+      // itself to a skeleton and never refetch.
+      setSettled((previous) =>
+        previous.path === path
+          ? { ...previous, error: message, errorStatus: 0 }
+          : { path, data: null, error: message, errorStatus: 0 },
+      );
+    },
+    [path],
+  );
+
+  return { data, error, errorStatus, loading, reload, setError };
 }

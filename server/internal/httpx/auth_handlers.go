@@ -16,6 +16,9 @@ import (
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// Code is the six digit authenticator code, or a recovery code, and is only
+	// needed once two-factor is enabled for the account.
+	Code string `json:"code"`
 }
 
 type registerInput struct {
@@ -148,12 +151,12 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	csrf, err := s.startSession(w, r, merchant.ID)
+	csrf, err := s.startSession(w, r, merchant.ID, "", store.RoleOwner)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"merchant": merchant, "csrf_token": csrf})
+	writeJSON(w, http.StatusCreated, map[string]any{"merchant": merchant, "csrf_token": csrf, "role": store.RoleOwner})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +179,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "email or password is incorrect")
 		return
 	}
-	merchant, passwordHash, err := s.store.MerchantByEmail(r.Context(), email)
+	who, passwordHash, err := s.findPrincipal(r, email)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			crypto.VerifyPassword(input.Password, s.dummyHash)
@@ -190,15 +193,120 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "email or password is incorrect")
 		return
 	}
-	csrf, err := s.startSession(w, r, merchant.ID)
+	if !s.checkTwoFactor(w, r, who, input.Code) {
+		return
+	}
+	merchant, err := s.store.MerchantByID(r.Context(), who.merchantID)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"merchant": merchant, "csrf_token": csrf})
+	if who.memberID != "" {
+		if err := s.store.TouchMemberLogin(r.Context(), who.memberID); err != nil {
+			s.internalError(w, err)
+			return
+		}
+	}
+	csrf, err := s.startSession(w, r, who.merchantID, who.memberID, who.role)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"merchant":   merchant,
+		"csrf_token": csrf,
+		"role":       who.role,
+		"user":       who.userJSON(),
+	})
 }
 
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, merchantID string) (string, error) {
+// principal is whoever is signing in: the owner (the merchants row) or a member.
+type principal struct {
+	merchantID string
+	memberID   string
+	role       string
+	email      string
+}
+
+func (p principal) userJSON() map[string]any {
+	return map[string]any{"email": p.email, "role": p.role, "member_id": p.memberID, "owner": p.memberID == ""}
+}
+
+// findPrincipal resolves an email to the owner or to a member. The owner is tried
+// first, exactly as before members existed, so existing accounts are unaffected.
+func (s *Server) findPrincipal(r *http.Request, email string) (principal, string, error) {
+	merchant, passwordHash, err := s.store.MerchantByEmail(r.Context(), email)
+	if err == nil {
+		return principal{merchantID: merchant.ID, role: store.RoleOwner, email: merchant.Email}, passwordHash, nil
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return principal{}, "", err
+	}
+	member, memberHash, err := s.store.MemberByEmail(r.Context(), email)
+	if err != nil {
+		return principal{}, "", err
+	}
+	// A member who has not accepted an invitation yet cannot sign in, and a
+	// removed member does not exist as far as signing in is concerned.
+	if member.Status != "active" {
+		return principal{}, "", store.ErrNotFound
+	}
+	return principal{merchantID: member.MerchantID, memberID: member.ID, role: member.Role, email: member.Email}, memberHash, nil
+}
+
+// checkTwoFactor enforces a confirmed authenticator when one exists. It writes the
+// response and returns false when the caller should stop.
+func (s *Server) checkTwoFactor(w http.ResponseWriter, r *http.Request, who principal, code string) bool {
+	credential, err := s.store.TOTPFor(r.Context(), who.merchantID, who.memberID)
+	if errors.Is(err, store.ErrNotFound) {
+		return true
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return false
+	}
+	if credential.ConfirmedAt == nil {
+		// Enrolment was started and abandoned; it does not protect anything yet.
+		return true
+	}
+	if strings.TrimSpace(code) == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{
+			"error":               "two-factor code required",
+			"two_factor_required": true,
+		})
+		return false
+	}
+	secret, err := s.encryptor.Decrypt(credential.SecretEncrypted, []byte("totp-secret"))
+	if err != nil {
+		s.internalError(w, err)
+		return false
+	}
+	if step, ok := auth.VerifyTOTP(secret, code, time.Now()); ok {
+		accepted, err := s.store.AcceptTOTPStep(r.Context(), credential.ID, step)
+		if err != nil {
+			s.internalError(w, err)
+			return false
+		}
+		if !accepted {
+			writeError(w, http.StatusUnauthorized, "that two-factor code was already used")
+			return false
+		}
+		return true
+	}
+	// Not a live code, so it may be a recovery code.
+	used, err := s.store.ConsumeRecoveryCode(r.Context(), credential.ID, auth.HashRecoveryCode(code))
+	if err != nil {
+		s.internalError(w, err)
+		return false
+	}
+	if !used {
+		writeError(w, http.StatusUnauthorized, "two-factor code is incorrect")
+		return false
+	}
+	return true
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, merchantID, memberID, role string) (string, error) {
 	token, err := crypto.RandomToken(32)
 	if err != nil {
 		return "", err
@@ -207,8 +315,16 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, merchantID
 	if err != nil {
 		return "", err
 	}
-	expiresAt := time.Now().Add(s.cfg.SessionTTL)
-	if err := s.store.CreateSession(r.Context(), merchantID, crypto.SHA256(token), csrf, expiresAt); err != nil {
+	if err := s.store.CreateSessionRecord(r.Context(), store.SessionRecord{
+		MerchantID: merchantID,
+		MemberID:   memberID,
+		Role:       role,
+		TokenHash:  crypto.SHA256(token),
+		CSRF:       csrf,
+		ExpiresAt:  time.Now().Add(s.cfg.SessionTTL),
+		UserAgent:  r.UserAgent(),
+		IP:         s.clientIP(r),
+	}); err != nil {
 		return "", err
 	}
 	s.setSessionCookies(w, token, csrf)
@@ -235,8 +351,22 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "sign in required")
 		return
 	}
-	merchant := store.Merchant{ID: session.MerchantID, Email: session.Email, CreatedAt: session.MerchantCreatedAt}
-	writeJSON(w, http.StatusOK, map[string]any{"merchant": merchant, "csrf_token": session.CSRF})
+	merchant, err := s.store.MerchantByID(r.Context(), session.MerchantID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusUnauthorized, "sign in required")
+			return
+		}
+		s.internalError(w, err)
+		return
+	}
+	who := principal{merchantID: session.MerchantID, memberID: session.MemberID, role: session.Role, email: session.Email}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"merchant":   merchant,
+		"csrf_token": session.CSRF,
+		"role":       session.Role,
+		"user":       who.userJSON(),
+	})
 }
 
 func (s *Server) internalError(w http.ResponseWriter, err error) {

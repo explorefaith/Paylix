@@ -202,16 +202,24 @@ comes from a real query; no number is hardcoded.
   transaction one order, amount and reference mismatch, merchant isolation, a restricted payer and
   the review gate, cross-merchant reuse, unreadable messages, encryption at rest, and config-version
   evidence.
-- `scripts/e2e.mjs` drives 27 scenarios against a running API on a real database, covering the
+- `scripts/e2e.mjs` drives 34 scenarios against a running API on a real database, covering the
   website refusal (403 + audit), pairing, signed device requests, device-owned trust, pausing and
   resuming a sender, all three providers, verify and its new results, concurrent claims, the
   lookalike and provider-mismatch refusals, duplicates, OTP, nonce replay, restricted payers and
-  review, cross-merchant reuse, the dashboard/evidence/order/fraud reads and webhook handling.
+  review, cross-merchant reuse, the dashboard/evidence/order/fraud reads and webhook handling. It
+  also covers the workspace surface: cursor paging, search, sorting and date windows, the metrics
+  buckets, CSV export, team invitations with the role gate on writes, two-factor enrolment and
+  single-use codes, password change with session revocation, and the webhook delivery log and
+  replay.
 
 ## Limitations
 
 - **No real provider sample exists.** Every sender address, message format and `sender_addresses`
   entry is fake or an unverified placeholder, so all three parsers stay **unconfirmed**.
+- **Free-text search is a leading-wildcard `ILIKE`** over the merchant's own rows (`trx_id`,
+  `reference`, `sender_number`, `claimed_order_id`), so it cannot use a btree index and scans that
+  merchant's rows. Cursor paging is keyset-based and exact, and the last page is never duplicated;
+  at this size the scan is acceptable, and a trigram index is the next step if a table grows.
 - **`READ_SMS` is Play-restricted**, so Play distribution is likely to be refused.
 - **No device attestation.** A modified client can still upload text; the evidence chain records that
   limitation rather than hiding it. The device is trusted for SMS content and for a timestamp inside

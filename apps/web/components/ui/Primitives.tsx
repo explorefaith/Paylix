@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+  type SelectHTMLAttributes,
+} from "react";
 
 /**
  * The small set of shared pieces the dashboard is built from. They compose the
@@ -63,6 +72,31 @@ export function Panel({
   );
 }
 
+/** The page title at the top of a dashboard section. */
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="dashboard-heading">
+      <div>
+        <h1>{title}</h1>
+        {description ? <p>{description}</p> : null}
+      </div>
+      {actions ? <div className="actions-row">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function Toolbar({ children }: { children: ReactNode }) {
+  return <div className="toolbar">{children}</div>;
+}
+
 export function FilterBar({ children }: { children: ReactNode }) {
   return (
     <div className="filter-bar" role="group">
@@ -84,6 +118,95 @@ export function FilterChip({
     <button type="button" className="filter-chip" aria-pressed={active} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+/** Tabs behave like filter chips but announce themselves as a tab list. */
+export function Tabs({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="filter-bar" role="tablist" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
+export function Tab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" role="tab" aria-selected={active} className="filter-chip" onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  children,
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: "sm" | "md" }) {
+  const classes = [
+    "button",
+    size === "sm" ? "button-small" : "",
+    variant === "secondary" ? "button-secondary" : "",
+    variant === "quiet" ? "button-quiet" : "",
+    variant === "danger" ? "button-danger" : "",
+    className ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    // Default type is button: a form submit must be explicit.
+    <button type="button" className={classes} {...props}>
+      {children}
+    </button>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="field-group">
+      <span className="field-label">{label}</span>
+      {children}
+      {hint ? <span className="field-hint">{hint}</span> : null}
+    </label>
+  );
+}
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} />;
+}
+
+export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props}>{children}</select>;
+}
+
+/** A table wrapper. Panels compose thead/tbody, so columns stay explicit. */
+export function Table({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div className="table-wrap">
+      <table className="data-table" aria-label={label}>
+        {children}
+      </table>
+    </div>
   );
 }
 
@@ -120,18 +243,57 @@ export function KeyValueList({ items }: { items: { label: string; value: ReactNo
 export function RiskMeter({ level, score, label }: { level: string; score: number; label: string }) {
   const clamped = Math.max(0, Math.min(100, score));
   return (
-    <span className="risk-meter" style={{ color: `var(--risk-${level === "none" ? "none" : level})` }}>
+    <span className="risk-meter" data-level={level}>
       <span className="risk-bar">
         <span style={{ width: `${clamped}%` }} />
       </span>
-      <span style={{ color: "var(--muted)" }}>
+      <span className="risk-caption">
         {label} · {clamped}
       </span>
     </span>
   );
 }
 
-/** A modal dialog. It traps nothing and is closed with Escape or the backdrop. */
+/**
+ * Escape closes a modal, Tab is kept inside it, and the page behind cannot
+ * scroll. Focus returns to wherever it was when the modal closes.
+ */
+function useModal(open: boolean, onClose: () => void, ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !ref.current) return;
+      const focusable = ref.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    ref.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, [open, onClose, ref]);
+}
+
 export function Dialog({
   open,
   title,
@@ -146,17 +308,7 @@ export function Dialog({
   actions?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    ref.current?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
+  useModal(open, onClose, ref);
   if (!open) return null;
   return (
     <div
@@ -174,7 +326,54 @@ export function Dialog({
   );
 }
 
+/** A side sheet for record detail, so the list stays visible behind it. */
+export function Drawer({
+  open,
+  title,
+  onClose,
+  children,
+  actions,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useModal(open, onClose, ref);
+  if (!open) return null;
+  return (
+    <div
+      className="dialog-backdrop drawer-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
+        <div className="drawer-head">
+          <h2>{title}</h2>
+          <Button variant="quiet" size="sm" onClick={onClose} aria-label="Close">
+            Close
+          </Button>
+        </div>
+        <div className="drawer-body">{children}</div>
+        {actions ? <div className="dialog-actions">{actions}</div> : null}
+      </aside>
+    </div>
+  );
+}
+
+/** Shows a success or error message and clears itself after a few seconds. */
 export function Toast({ message, tone }: { message: string; tone: "info" | "success" | "error" }) {
+  // Visibility is keyed by the message, so a new message appears even after an
+  // earlier one has faded. The timer is the only place that sets it.
+  const [hidden, setHidden] = useState<string | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => setHidden(message), 4500);
+    return () => window.clearTimeout(id);
+  }, [message]);
+  if (!message || hidden === message) return null;
   return (
     <div className="toast" data-tone={tone} role="status" aria-live="polite">
       {message}
@@ -185,11 +384,15 @@ export function Toast({ message, tone }: { message: string; tone: "info" | "succ
 export function Loading({ label }: { label: string }) {
   return (
     <div className="stack-tight" aria-busy="true" aria-label={label}>
-      <div className="skeleton" style={{ width: "40%" }} />
-      <div className="skeleton" style={{ width: "72%" }} />
-      <div className="skeleton" style={{ width: "58%" }} />
+      <Skeleton width="40%" />
+      <Skeleton width="72%" />
+      <Skeleton width="58%" />
     </div>
   );
+}
+
+export function Skeleton({ width = "100%" }: { width?: string }) {
+  return <div className="skeleton" style={{ width }} />;
 }
 
 export function ErrorLine({ message }: { message: string }) {
@@ -198,5 +401,57 @@ export function ErrorLine({ message }: { message: string }) {
     <p className="form-error" role="alert">
       {message}
     </p>
+  );
+}
+
+/** Copies a value to the clipboard and confirms it, without a toast. */
+export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard access can be refused; the value is still on screen to select.
+    }
+  }
+  return (
+    <button type="button" className="text-button" onClick={copy} aria-label={`${label}: ${value}`}>
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+export function Pagination({
+  total,
+  shown,
+  hasMore,
+  onNext,
+  onPrevious,
+  canPrevious = true,
+}: {
+  total: number;
+  shown: number;
+  hasMore: boolean;
+  onNext: () => void;
+  onPrevious: () => void;
+  canPrevious?: boolean;
+}) {
+  if (total === 0) return null;
+  return (
+    <div className="pagination">
+      <span className="pagination-count">
+        Showing {shown} of {total}
+      </span>
+      <div className="actions-row">
+        <Button variant="secondary" size="sm" onClick={onPrevious} disabled={!canPrevious}>
+          Previous
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onNext} disabled={!hasMore}>
+          Next
+        </Button>
+      </div>
+    </div>
   );
 }

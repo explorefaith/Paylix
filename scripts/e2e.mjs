@@ -16,6 +16,17 @@
 //   cross-merchant fingerprint reuse
 //   the dashboard, evidence, fraud, order and audit read surfaces
 //   webhook URL validation, saving and secret rotation
+//   cursor paging, search, sorting, date windows and the metrics buckets
+//   CSV exports that follow the same filters as their list endpoint
+//   team invitations, member roles and the role gate on writes
+//   two-factor enrolment, the sign-in requirement and single-use codes
+//   password change, the session list and the failed login that follows
+//   the webhook delivery log, a synthetic test event and a replay
+//
+// The server rate-limits registration to five attempts per IP per hour, held in
+// memory. This suite registers four accounts, so a first run against a fresh API
+// has headroom but a repeat run within the hour is refused. Restart the API (or
+// wait for the window) before running it again; CI starts a fresh process.
 //
 // Every SMS body here is fake. No real bKash, Nagad or Rocket sample exists.
 
@@ -194,6 +205,43 @@ async function uploadOk(device, message) {
   return result.data;
 }
 
+// --- two-factor -------------------------------------------------------------
+
+// The authenticator side of TOTP: SHA-1, six digits, a thirty second step,
+// exactly what the server implements and what every authenticator app shows.
+// The scenarios generate their own codes instead of holding a shared secret.
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32Decode(encoded) {
+  const normalized = encoded.toUpperCase().replace(/=+$/, "").replace(/\s+/g, "");
+  let bits = 0;
+  let accumulator = 0;
+  const bytes = [];
+  for (const character of normalized) {
+    const index = BASE32_ALPHABET.indexOf(character);
+    if (index < 0) throw new Error(`invalid base32 character ${character}`);
+    accumulator = (accumulator << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((accumulator >> bits) & 0xff);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+// totpCode(secret, offsetMs) lets a scenario ask for the next step's code, which
+// is a different code the server still accepts inside its +/-1 step skew.
+function totpCode(secret, offsetMs = 0) {
+  const step = Math.floor((Date.now() + offsetMs) / 1000 / 30);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = crypto.createHmac("sha1", base32Decode(secret)).update(counter).digest();
+  const offset = mac[mac.length - 1] & 0x0f;
+  const value = mac.readUInt32BE(offset) & 0x7fffffff;
+  return String(value % 1_000_000).padStart(6, "0");
+}
+
 // --- state shared across scenarios -----------------------------------------
 
 const state = {
@@ -202,6 +250,9 @@ const state = {
   csrf: "",
   apiKey: "",
   device: null,
+  // A second account, created for the isolation scenario and then reused for the
+  // password scenario so the suite does not spend another registration.
+  secondMerchant: null,
 };
 
 // The exact body, received time and originating address of the first verified
@@ -627,9 +678,12 @@ await scenario("a restricted payer is never approved automatically and is the on
 
 await scenario("a second merchant sees nothing of the first merchant's data", async () =>
   isolated(async () => {
+    const email = `e2e-other-${Date.now()}@example.test`;
+    const password = "paylix-e2e-password-other";
+    state.secondMerchant = { email, password };
     const other = await ok("/v1/auth/register", {
       method: "POST",
-      body: { email: `e2e-other-${Date.now()}@example.test`, password: "paylix-e2e-password-other" },
+      body: { email, password },
     });
     const otherKey = await ok("/v1/api-keys", { method: "POST", csrf: other.csrf_token, body: { name: "Other store" } });
     const isolation = await ok("/v1/verify", {
@@ -752,6 +806,436 @@ await scenario("a private webhook URL is refused, then saving and rotating works
   const rotated = await ok("/v1/webhook/rotate", { method: "POST", csrf: state.csrf });
   assert.ok(rotated.secret && rotated.secret !== saved.secret, "the secret did not rotate");
   return saved.webhook.url;
+});
+
+// --- workspace, security and developer tools --------------------------------
+
+await scenario("the transaction list pages by cursor, searches, sorts and refuses bad input", async () => {
+  const first = await ok("/v1/transactions?limit=2");
+  assert.ok(first.transactions.length > 0, "no transactions on the first page");
+  assert.ok(first.transactions.length <= 2, "limit was not applied");
+  assert.ok(first.pagination, "no pagination object");
+  assert.ok(first.pagination.total > 0, `total ${first.pagination.total}`);
+  assert.ok(first.pagination.has_more, "a merchant with more than two rows reported no more pages");
+  assert.ok(first.pagination.next_cursor, "has_more without a cursor");
+
+  // Newest first, so created_at must never increase down a page.
+  const stamps = first.transactions.map((item) => Date.parse(item.created_at));
+  for (let i = 1; i < stamps.length; i += 1) {
+    assert.ok(stamps[i - 1] >= stamps[i], "the newest sort is not descending");
+  }
+
+  const second = await ok(
+    `/v1/transactions?limit=2&cursor=${encodeURIComponent(first.pagination.next_cursor)}`,
+  );
+  const firstIDs = new Set(first.transactions.map((item) => item.id));
+  for (const item of second.transactions) {
+    assert.ok(!firstIDs.has(item.id), `the row ${item.id} appeared on two pages`);
+  }
+
+  // The oldest sort must put the first page's newest row last overall.
+  const oldest = await ok("/v1/transactions?limit=1&sort=oldest");
+  assert.ok(
+    Date.parse(oldest.transactions[0].created_at) <= Date.parse(first.transactions[0].created_at),
+    "the oldest sort did not start with the earliest row",
+  );
+
+  // Free text finds the payment the earlier scenarios stored.
+  const found = await ok(`/v1/transactions?q=${encodeURIComponent(sharedPayment.trx)}`);
+  assert.equal(found.transactions.length, 1, `search returned ${found.transactions.length} rows`);
+  assert.equal(found.transactions[0].trx_id, sharedPayment.trx, "search returned another row");
+
+  // A date window that contains today keeps rows; one in the past drops them.
+  const today = new Date().toISOString().slice(0, 10);
+  const windowed = await ok(`/v1/transactions?from=${today}&to=${today}`);
+  assert.ok(windowed.transactions.length > 0, "today's window returned nothing");
+  const past = await ok("/v1/transactions?from=2001-01-01&to=2001-01-02");
+  assert.equal(past.transactions.length, 0, "a past window returned rows");
+
+  await expectStatus("/v1/transactions?cursor=not-a-cursor", 400);
+  await expectStatus("/v1/transactions?sort=sideways", 400);
+  await expectStatus("/v1/transactions?from=nonsense", 400);
+  await expectStatus("/v1/transactions?from=2026-01-02&to=2026-01-01", 400);
+  return `${first.pagination.total} rows, second page of ${second.transactions.length}`;
+});
+
+await scenario("the metrics endpoint buckets real payments by day, provider and state", async () => {
+  const today = await ok("/v1/dashboard/metrics?range=today");
+  assert.equal(today.metrics.series.length, 1, `today returned ${today.metrics.series.length} days`);
+  assert.ok(today.metrics.total_transactions > 0, "today has no transactions at all");
+
+  // A default window is seven inclusive days, and a quiet day is a real zero row.
+  const week = await ok("/v1/dashboard/metrics");
+  assert.equal(week.metrics.series.length, 7, `the default window returned ${week.metrics.series.length} days`);
+  const days = week.metrics.series.map((point) => point.day);
+  assert.equal(new Set(days).size, 7, "the series has a repeated day");
+  for (const point of week.metrics.series) {
+    for (const field of ["verified_count", "verified_amount_paisa", "received_count", "rejected_count",
+      "under_review_count", "suspicious_count"]) {
+      assert.equal(typeof point[field], "number", `${point.day}.${field} is not a number`);
+    }
+  }
+  assert.equal(typeof week.metrics.verification_success_rate, "number", "no success rate");
+  assert.ok(week.metrics.verification_success_rate >= 0 && week.metrics.verification_success_rate <= 1,
+    `the success rate is not a fraction: ${week.metrics.verification_success_rate}`);
+
+  // The breakdowns only ever name a real provider and a real state, and every
+  // key comes from a query rather than a template.
+  assert.ok(Array.isArray(week.metrics.by_provider), "no provider breakdown");
+  for (const row of week.metrics.by_provider) {
+    assert.ok(["bkash", "nagad", "rocket"].includes(row.key), `unknown provider ${row.key}`);
+    assert.ok(row.count > 0, `provider ${row.key} has no count`);
+  }
+  assert.ok(Array.isArray(week.metrics.by_state) && week.metrics.by_state.length > 0, "no state breakdown");
+  const total = week.metrics.by_state.reduce((sum, row) => sum + row.count, 0);
+  assert.equal(total, week.metrics.total_transactions, "the state breakdown disagrees with the total");
+
+  // A custom window is inclusive, and both ends are required.
+  const to = new Date();
+  const from = new Date(to.getTime() - 2 * 24 * 60 * 60 * 1000);
+  const custom = await ok(
+    `/v1/dashboard/metrics?range=custom&from=${from.toISOString().slice(0, 10)}&to=${to.toISOString().slice(0, 10)}`,
+  );
+  assert.equal(custom.metrics.series.length, 3, `the custom window returned ${custom.metrics.series.length} days`);
+
+  await expectStatus("/v1/dashboard/metrics?range=nonsense", 400);
+  await expectStatus("/v1/dashboard/metrics?range=custom", 400);
+  return `${week.metrics.total_transactions} payments over 7 days`;
+});
+
+await scenario("the CSV export streams a real file that follows the filters", async () => {
+  const csv = await request("/v1/transactions/export.csv");
+  assert.equal(csv.status, 200, `export → ${csv.status} ${csv.text.slice(0, 200)}`);
+  assert.match(csv.response.headers.get("content-type") ?? "", /text\/csv/);
+  assert.match(
+    csv.response.headers.get("content-disposition") ?? "",
+    /attachment; filename="paylix-transactions-\d{4}-\d{2}-\d{2}\.csv"/,
+  );
+  const lines = csv.text.trim().split("\n").map((line) => line.replace(/\r$/, ""));
+  assert.ok(lines.length >= 2, "the export has no data rows");
+  assert.equal(
+    lines[0],
+    "created_at,occurred_at,provider,trx_id,amount_paisa,amount_taka,sender_number,reference,state,risk_level,risk_score,claimed_order_id,reviewed_at",
+  );
+  const cells = lines[1].split(",");
+  assert.match(cells[3], /^[A-Za-z0-9]+$/, `trx_id cell is ${cells[3]}`);
+  assert.match(cells[4], /^\d+$/, `amount_paisa cell is ${cells[4]}`);
+  assert.match(cells[5], /^-?\d+\.\d{2}$/, `amount_taka cell is ${cells[5]}`);
+
+  // The same filters as the list endpoint apply.
+  const verified = await request("/v1/transactions/export.csv?state=VERIFIED");
+  assert.equal(verified.status, 200, `filtered export → ${verified.status}`);
+  const filtered = verified.text.trim().split("\n").slice(1).map((line) => line.replace(/\r$/, ""));
+  assert.ok(filtered.length > 0, "no verified rows were exported");
+  for (const line of filtered) {
+    assert.equal(line.split(",")[8], "VERIFIED", `a filtered export row is ${line.split(",")[8]}`);
+  }
+
+  const orders = await request("/v1/orders/export.csv");
+  assert.equal(orders.status, 200, `order export → ${orders.status}`);
+  assert.match(orders.text.split("\n")[0], /^order_id,state,expected_amount_paisa,amount_taka,/);
+
+  await expectStatus("/v1/transactions/export.csv?state=NOPE", 400);
+  return `${lines.length - 1} rows exported`;
+});
+
+await scenario("an invite creates a member, roles gate writes and removal ends the session", async () => {
+  const email = `e2e-member-${Date.now()}@example.test`;
+  const memberPassword = "paylix-member-password";
+  const invite = await ok("/v1/team/invites", {
+    method: "POST",
+    csrf: state.csrf,
+    body: { email, role: "viewer" },
+  });
+  assert.match(invite.code, /^\d{8}$/, `invite code ${invite.code}`);
+  assert.ok(invite.invite.expires_at, "the invitation has no expiry");
+
+  // An address that already has an account cannot be invited, and a role that
+  // cannot be assigned is refused.
+  await expectStatus("/v1/team/invites", 409, {
+    method: "POST",
+    csrf: state.csrf,
+    body: { email: state.email, role: "viewer" },
+  });
+  await expectStatus("/v1/team/invites", 400, {
+    method: "POST",
+    csrf: state.csrf,
+    body: { email: `e2e-owner-${Date.now()}@example.test`, role: "owner" },
+  });
+
+  let memberID = "";
+  const joined = await isolated(async () => {
+    await expectStatus("/v1/team/invites/accept", 401, {
+      method: "POST",
+      body: { code: "00000000", password: memberPassword },
+    });
+    await expectStatus("/v1/team/invites/accept", 400, {
+      method: "POST",
+      body: { code: invite.code, password: "short" },
+    });
+    const accepted = await ok("/v1/team/invites/accept", {
+      method: "POST",
+      body: { code: invite.code, password: memberPassword },
+    });
+    memberID = accepted.member.id;
+    assert.equal(accepted.role, "viewer", `role ${accepted.role}`);
+    assert.equal(accepted.user.owner, false, "a member was reported as the owner");
+    assert.equal(accepted.user.member_id, memberID, "the session names another member");
+
+    // Reading is allowed for every role, including the weakest.
+    const read = await ok("/v1/transactions?limit=1");
+    assert.ok(Array.isArray(read.transactions), "a viewer could not read transactions");
+
+    // A settings write and a review write are both refused by role.
+    const settings = await expectStatus("/v1/api-keys", 403, {
+      method: "POST",
+      csrf: accepted.csrf_token,
+      body: { name: "Not allowed" },
+    });
+    assert.equal(settings.data.error, "your role cannot change settings");
+    const review = await expectStatus("/v1/orders/order-any/review", 403, {
+      method: "POST",
+      csrf: accepted.csrf_token,
+      body: { decision: "reject", note: "Not allowed" },
+    });
+    assert.equal(review.data.error, "your role cannot review payments");
+    return `member ${accepted.role}`;
+  });
+
+  // The invitation is one-time: the same code cannot be accepted again.
+  await isolated(async () => {
+    await expectStatus("/v1/team/invites/accept", 401, {
+      method: "POST",
+      body: { code: invite.code, password: memberPassword },
+    });
+    // The member can now sign in on their own.
+    const login = await ok("/v1/auth/login", { method: "POST", body: { email, password: memberPassword } });
+    assert.equal(login.role, "viewer", `member login role ${login.role}`);
+  });
+
+  // The owner changes the role, sees them on the team, then removes them.
+  const changed = await ok(`/v1/team/members/${memberID}/role`, {
+    method: "POST",
+    csrf: state.csrf,
+    body: { role: "operator" },
+  });
+  assert.equal(changed.member.role, "operator", `role after change ${changed.member.role}`);
+  const team = await ok("/v1/team");
+  assert.ok(team.members.some((member) => member.id === memberID), "the member is missing from the team");
+  assert.equal(team.owner.role, "owner", "the owner is not labelled as owner");
+  assert.ok(team.roles.includes("operator"), "operator is not assignable");
+  assert.ok(!team.roles.includes("owner"), "owner must not be an assignable role");
+  await expectStatus(`/v1/team/members/${memberID}/role`, 400, {
+    method: "POST",
+    csrf: state.csrf,
+    body: { role: "owner" },
+  });
+  await expectStatus(`/v1/team/members/not-a-uuid/role`, 404, {
+    method: "POST",
+    csrf: state.csrf,
+    body: { role: "viewer" },
+  });
+
+  await expectStatus(`/v1/team/members/${memberID}`, 204, { method: "DELETE", csrf: state.csrf });
+  // A removed member no longer exists as far as signing in is concerned.
+  await isolated(async () => {
+    await expectStatus("/v1/auth/login", 401, { method: "POST", body: { email, password: memberPassword } });
+  });
+  await expectStatus(`/v1/team/members/${memberID}`, 404, { method: "DELETE", csrf: state.csrf });
+  return joined;
+});
+
+await scenario("two-factor is required at sign-in, single use, and recovery codes work once", async () =>
+  isolated(async () => {
+    const email = `e2e-2fa-${Date.now()}@example.test`;
+    const password = "paylix-e2e-password";
+    const account = await ok("/v1/auth/register", { method: "POST", body: { email, password } });
+    const csrf = account.csrf_token;
+
+    const before = await ok("/v1/merchant/2fa");
+    assert.equal(before.enabled, false, "two-factor started enabled");
+    assert.equal(before.recovery_codes_remaining, 0, "codes were issued before enrolment");
+
+    const setup = await ok("/v1/merchant/2fa/setup", { method: "POST", csrf });
+    assert.ok(setup.secret && setup.secret.length >= 16, `secret ${setup.secret}`);
+    assert.match(
+      setup.provisioning_uri,
+      /^otpauth:\/\/totp\/.*[?&]secret=[A-Z2-7]+&issuer=Paylix&algorithm=SHA1&digits=6&period=30$/,
+      `provisioning uri ${setup.provisioning_uri}`,
+    );
+    // Started but unconfirmed, so it protects nothing yet.
+    const unconfirmed = await ok("/v1/merchant/2fa");
+    assert.equal(unconfirmed.enabled, false, "an unconfirmed secret already protects the account");
+    await expectStatus("/v1/merchant/2fa/confirm", 400, {
+      method: "POST",
+      csrf,
+      body: { code: "000000" },
+    });
+
+    // The confirm code is not consumed by the confirmation itself, so a live
+    // code taken from the secret is what proves the app works.
+    const confirmed = await ok("/v1/merchant/2fa/confirm", {
+      method: "POST",
+      csrf,
+      body: { code: totpCode(setup.secret) },
+    });
+    assert.equal(confirmed.enabled, true, "the confirmation did not enable two-factor");
+    assert.equal(confirmed.recovery_codes.length, 10, `issued ${confirmed.recovery_codes.length} recovery codes`);
+    const recovery = confirmed.recovery_codes[0];
+    const disableWith = confirmed.recovery_codes[1];
+
+    const after = await ok("/v1/merchant/2fa");
+    assert.equal(after.enabled, true, "two-factor is not reported as enabled");
+    assert.equal(after.recovery_codes_remaining, 10, `remaining ${after.recovery_codes_remaining}`);
+
+    // A fresh session: the password alone is no longer enough.
+    await isolated(async () => {
+      const missing = await expectStatus("/v1/auth/login", 401, { method: "POST", body: { email, password } });
+      assert.equal(missing.data.two_factor_required, true, `no two-factor hint: ${missing.text}`);
+      await expectStatus("/v1/auth/login", 401, {
+        method: "POST",
+        body: { email, password, code: "000000" },
+      });
+
+      // The next step's code is accepted, and then that step is spent.
+      const next = totpCode(setup.secret, 30_000);
+      const signedIn = await ok("/v1/auth/login", { method: "POST", body: { email, password, code: next } });
+      assert.equal(signedIn.user.owner, true, "the owner signed in as a member");
+      const reused = await expectStatus("/v1/auth/login", 401, {
+        method: "POST",
+        body: { email, password, code: next },
+      });
+      assert.match(reused.data.error, /already used/, `reuse error: ${reused.text}`);
+
+      // A recovery code works, once.
+      const used = await ok("/v1/auth/login", { method: "POST", body: { email, password, code: recovery } });
+      assert.equal(used.role, "owner", `recovery login role ${used.role}`);
+      await expectStatus("/v1/auth/login", 401, {
+        method: "POST",
+        body: { email, password, code: recovery },
+      });
+    });
+
+    const spent = await ok("/v1/merchant/2fa");
+    assert.equal(spent.recovery_codes_remaining, 9, `remaining ${spent.recovery_codes_remaining}`);
+
+    // Turning it off needs a valid code, and then it is off. The sign-in above
+    // already spent the live step, so the other documented path is used here: a
+    // still-unused recovery code.
+    await expectStatus("/v1/merchant/2fa/disable", 401, { method: "POST", csrf, body: { code: "000000" } });
+    const disabled = await ok("/v1/merchant/2fa/disable", {
+      method: "POST",
+      csrf,
+      body: { code: disableWith },
+    });
+    assert.equal(disabled.enabled, false, "two-factor is still enabled");
+    const gone = await ok("/v1/merchant/2fa");
+    assert.equal(gone.enabled, false, "the credential survived disable");
+    assert.equal(gone.recovery_codes_remaining, 0, "recovery codes survived disable");
+
+    // With nothing enrolled, the password alone signs in again.
+    await isolated(async () => {
+      const login = await ok("/v1/auth/login", { method: "POST", body: { email, password } });
+      assert.equal(login.role, "owner", `role after disable ${login.role}`);
+    });
+    return "enrol, require, single use, disable";
+  }),
+);
+
+await scenario("changing the password needs the current one and ends the other sessions", async () =>
+  isolated(async () => {
+    assert.ok(state.secondMerchant, "the second merchant account was not created");
+    const { email, password } = state.secondMerchant;
+    const next = "paylix-e2e-password-next";
+    // Sign in to the account the isolation scenario created, which still has a
+    // live session of its own, so the revocation count has something to count.
+    const account = await ok("/v1/auth/login", { method: "POST", body: { email, password } });
+
+    await expectStatus("/v1/merchant/password", 401, {
+      method: "POST",
+      csrf: account.csrf_token,
+      body: { current_password: "not-the-current-password", new_password: next },
+    });
+    await expectStatus("/v1/merchant/password", 400, {
+      method: "POST",
+      csrf: account.csrf_token,
+      body: { current_password: password, new_password: "too-short" },
+    });
+    const changed = await ok("/v1/merchant/password", {
+      method: "POST",
+      csrf: account.csrf_token,
+      body: { current_password: password, new_password: next },
+    });
+    assert.ok(
+      changed.sessions_revoked >= 1,
+      `the live session from the isolation scenario survived: ${changed.sessions_revoked} revoked`,
+    );
+
+    // The live session list names the session in use, and it cannot be revoked
+    // through the API.
+    const sessions = await ok("/v1/merchant/sessions");
+    assert.ok(sessions.sessions.length >= 1, "no sessions listed");
+    const current = sessions.sessions.filter((session) => session.current);
+    assert.equal(current.length, 1, `${current.length} sessions claim to be the current one`);
+    assert.equal(current[0].role, "owner", `session role ${current[0].role}`);
+    await expectStatus(`/v1/merchant/sessions/${current[0].id}`, 400, { method: "DELETE", csrf: account.csrf_token });
+    await expectStatus(`/v1/merchant/sessions/${crypto.randomUUID()}`, 404, {
+      method: "DELETE",
+      csrf: account.csrf_token,
+    });
+
+    // The old password is gone and the new one works.
+    await isolated(async () => {
+      await expectStatus("/v1/auth/login", 401, { method: "POST", body: { email, password } });
+      const again = await ok("/v1/auth/login", { method: "POST", body: { email, password: next } });
+      assert.equal(again.role, "owner", `role after the change ${again.role}`);
+    });
+    return `${changed.sessions_revoked} other sessions ended`;
+  }),
+);
+
+await scenario("the webhook delivery log records a test event, and a replay points at it", async () => {
+  // The webhook is saved from the previous scenario but switched off, so a test
+  // event is refused until it is on.
+  await expectStatus("/v1/webhook/test", 400, { method: "POST", csrf: state.csrf });
+  const saved = await ok("/v1/webhook", {
+    method: "PUT",
+    csrf: state.csrf,
+    body: { url: "https://example.com/paylix-e2e", active: true },
+  });
+  assert.equal(saved.webhook.active, true, "the webhook did not switch on");
+
+  const queued = await ok("/v1/webhook/test", { method: "POST", csrf: state.csrf });
+  assert.equal(queued.queued, true, `test event ${JSON.stringify(queued)}`);
+  assert.equal(queued.event, "webhook.test", `test event name ${queued.event}`);
+
+  const log = await ok("/v1/webhook/deliveries?limit=20");
+  const test = log.deliveries.find((entry) => entry.event === "webhook.test");
+  assert.ok(test, "the test event is missing from the delivery log");
+  // A freshly queued delivery has attempt 0; the worker increments it when it
+  // actually calls the receiver, so the shape is asserted rather than a count.
+  assert.equal(typeof test.attempt, "number", `attempt ${test.attempt}`);
+  assert.equal(typeof test.delivered, "boolean", `delivered ${test.delivered}`);
+  assert.ok(test.next_attempt_at, "the queued delivery has no next attempt");
+  assert.ok(!test.replayed_from, "a fresh delivery claims to be a replay");
+
+  const replay = await ok(`/v1/webhook/deliveries/${test.id}/replay`, { method: "POST", csrf: state.csrf });
+  assert.notEqual(replay.delivery.id, test.id, "the replay reused the original row");
+  assert.equal(replay.delivery.replayed_from, test.id, "the replay does not point at the original");
+  assert.equal(replay.delivery.event, "webhook.test", "the replay changed the event");
+
+  // The original is still the record of what happened.
+  const after = await ok("/v1/webhook/deliveries?limit=20");
+  const original = after.deliveries.find((entry) => entry.id === test.id);
+  assert.ok(original, "the original delivery disappeared");
+  assert.ok(!original.replayed_from, "the original was rewritten as a replay");
+
+  await expectStatus(`/v1/webhook/deliveries/${crypto.randomUUID()}/replay`, 404, {
+    method: "POST",
+    csrf: state.csrf,
+  });
+  await expectStatus("/v1/webhook/deliveries/not-a-uuid/replay", 404, { method: "POST", csrf: state.csrf });
+  return `${after.deliveries.length} deliveries in the log`;
 });
 
 // --- summary ----------------------------------------------------------------

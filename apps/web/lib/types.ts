@@ -217,3 +217,110 @@ export type Pairing = {
   uri: string;
   expires_at: string;
 };
+
+export type MetricPoint = {
+  day: string;
+  verified_count: number;
+  verified_amount_paisa: number;
+  received_count: number;
+  rejected_count: number;
+  under_review_count: number;
+  suspicious_count: number;
+};
+
+export type BreakdownRow = {
+  key: string;
+  count: number;
+  amount_paisa: number;
+  verified: number;
+};
+
+export type DashboardMetrics = {
+  from: string;
+  to: string;
+  total_transactions: number;
+  verified_payments: number;
+  verified_amount_paisa: number;
+  rejected_transactions: number;
+  under_review: number;
+  suspicious_transactions: number;
+  verification_success_rate: number;
+  series: MetricPoint[];
+  by_provider: BreakdownRow[];
+  by_state: BreakdownRow[];
+};
+
+/** The paging object every paginated list returns. */
+export type ListPagination = {
+  next_cursor?: string;
+  has_more: boolean;
+  total: number;
+};
+
+/** One accepted (or still invited) member of the workspace. */
+export type TeamMember = {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  last_login_at: string | null;
+  created_at: string;
+};
+
+/** A one-time invitation, kept until it is accepted, revoked or expires. */
+export type TeamInvite = {
+  id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+};
+
+export type TeamSnapshot = {
+  owner: { id: string; email: string; role: string };
+  members: TeamMember[];
+  invites: TeamInvite[];
+  roles: string[];
+};
+
+/** A live sign-in the account can see and end. */
+export type SessionSummary = {
+  id: string;
+  email: string;
+  role: string;
+  user_agent?: string;
+  ip?: string;
+  current: boolean;
+  last_seen_at: string | null;
+  created_at: string;
+  expires_at: string;
+};
+
+/** The merchant row with the signup profile fields the settings screen edits. */
+export type MerchantProfile = Merchant & {
+  full_name?: string;
+  username?: string;
+  dob?: string;
+  gender?: string;
+  business_type?: string;
+  business_name?: string;
+  whatsapp_number?: string;
+  phone_number?: string;
+  country?: string;
+  city?: string;
+  address?: string;
+  website?: string;
+  tax_id?: string;
+  legal_document_name?: string;
+  legal_document_type?: string;
+  profile_completed?: boolean;
+};
+
+export type TwoFactorState = {
+  enabled: boolean;
+  confirmed: boolean;
+  recovery_codes_remaining: number;
+  confirmed_at?: string | null;
+};

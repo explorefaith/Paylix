@@ -18,6 +18,8 @@ const (
 type sessionState struct {
 	ID                string
 	MerchantID        string
+	MemberID          string
+	Role              string
 	Email             string
 	CSRF              string
 	MerchantCreatedAt time.Time

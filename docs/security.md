@@ -228,7 +228,13 @@ Out of scope for this MVP:
 - **Client IP address comes from the socket.** The API deliberately ignores `X-Forwarded-For`. Behind
   a reverse proxy, all requests appear to come from the proxy, so per-IP limits become shared. Set up
   a trusted-proxy strategy before launch.
-- **No email verification, password reset, MFA or account recovery.** A real launch needs these.
+- **No email verification, password reset or account recovery.** A real launch needs these. TOTP two-factor
+  is available per identity with single-use recovery codes, but it is optional and off by default, and there
+  is still no way to recover an account that loses both its password and its second factor without an
+  operator.
+- **Team roles are enforced by the API, not by the database.** The role gate lives in the HTTP middleware,
+  and every query is merchant-scoped, but a future endpoint that forgets the gate would not be caught by the
+  schema. The integration tests cover the settings and review gates.
 - **No device attestation or certificate pinning.** A rooted phone, a malicious build or a
   man-in-the-middle with a trusted certificate is not detected.
 - **The device is trusted for SMS content and time.** A modified app can upload arbitrary text and a

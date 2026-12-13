@@ -90,6 +90,8 @@ type MerchantProfile struct {
 type AuthSession struct {
 	ID                string
 	MerchantID        string
+	MemberID          string
+	Role              string
 	CSRFToken         string
 	Email             string
 	MerchantCreatedAt time.Time

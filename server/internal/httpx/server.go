@@ -86,30 +86,73 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /v1/auth/logout", s.web(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /v1/auth/me", s.session(http.HandlerFunc(s.me)))
 
-	mux.Handle("GET /v1/devices", s.web(http.HandlerFunc(s.listDevices)))
-	mux.Handle("POST /v1/devices/pairing", s.web(http.HandlerFunc(s.createPairing)))
-	mux.Handle("DELETE /v1/devices/{id}", s.web(http.HandlerFunc(s.revokeDevice)))
-	mux.Handle("GET /v1/allowed-senders", s.web(http.HandlerFunc(s.listSenders)))
-	mux.Handle("POST /v1/allowed-senders", s.web(http.HandlerFunc(s.addSender)))
-	mux.Handle("DELETE /v1/allowed-senders/{id}", s.web(http.HandlerFunc(s.deleteSender)))
-	mux.Handle("GET /v1/api-keys", s.web(http.HandlerFunc(s.listAPIKeys)))
-	mux.Handle("POST /v1/api-keys", s.web(http.HandlerFunc(s.createAPIKey)))
-	mux.Handle("DELETE /v1/api-keys/{id}", s.web(http.HandlerFunc(s.revokeAPIKey)))
+	// Settings: the merchant profile, devices, the sender list, API keys, the
+	// webhook and the team. Every role may read these; only the owner and an admin
+	// may change them.
+	mux.Handle("GET /v1/devices", s.webSettings(http.HandlerFunc(s.listDevices)))
+	mux.Handle("POST /v1/devices/pairing", s.webSettings(http.HandlerFunc(s.createPairing)))
+	mux.Handle("DELETE /v1/devices/{id}", s.webSettings(http.HandlerFunc(s.revokeDevice)))
+	mux.Handle("GET /v1/allowed-senders", s.webSettings(http.HandlerFunc(s.listSenders)))
+	mux.Handle("POST /v1/allowed-senders", s.webSettings(http.HandlerFunc(s.addSender)))
+	mux.Handle("DELETE /v1/allowed-senders/{id}", s.webSettings(http.HandlerFunc(s.deleteSender)))
+	mux.Handle("GET /v1/api-keys", s.webSettings(http.HandlerFunc(s.listAPIKeys)))
+	mux.Handle("POST /v1/api-keys", s.webSettings(http.HandlerFunc(s.createAPIKey)))
+	mux.Handle("DELETE /v1/api-keys/{id}", s.webSettings(http.HandlerFunc(s.revokeAPIKey)))
+	mux.Handle("GET /v1/webhook", s.webSettings(http.HandlerFunc(s.getWebhook)))
+	mux.Handle("PUT /v1/webhook", s.webSettings(http.HandlerFunc(s.saveWebhook)))
+	mux.Handle("POST /v1/webhook/rotate", s.webSettings(http.HandlerFunc(s.rotateWebhook)))
+
+	// Review: approving or rejecting a payment, resolving a fraud event and
+	// lifting a restriction. A viewer cannot do any of these.
+	mux.Handle("POST /v1/orders/{id}/review", s.webReview(http.HandlerFunc(s.reviewOrder)))
+	mux.Handle("POST /v1/fraud/events/{id}/resolve", s.webReview(http.HandlerFunc(s.resolveFraudEvent)))
+	mux.Handle("POST /v1/fraud/restricted/{id}/lift", s.webReview(http.HandlerFunc(s.liftRestriction)))
+
+	// Reporting and reads: any signed-in role.
 	mux.Handle("GET /v1/dashboard/summary", s.web(http.HandlerFunc(s.dashboardSummary)))
 	mux.Handle("GET /v1/transactions", s.web(http.HandlerFunc(s.listTransactionsFiltered)))
 	mux.Handle("GET /v1/transactions/{id}", s.web(http.HandlerFunc(s.transactionDetail)))
 	mux.Handle("GET /v1/orders", s.web(http.HandlerFunc(s.listOrders)))
-	mux.Handle("POST /v1/orders/{id}/review", s.web(http.HandlerFunc(s.reviewOrder)))
 	mux.Handle("GET /v1/evidence", s.web(http.HandlerFunc(s.listEvidence)))
 	mux.Handle("GET /v1/fraud/events", s.web(http.HandlerFunc(s.listFraudEvents)))
-	mux.Handle("POST /v1/fraud/events/{id}/resolve", s.web(http.HandlerFunc(s.resolveFraudEvent)))
 	mux.Handle("GET /v1/fraud/restricted", s.web(http.HandlerFunc(s.listRestrictedIdentifiers)))
-	mux.Handle("POST /v1/fraud/restricted/{id}/lift", s.web(http.HandlerFunc(s.liftRestriction)))
 	mux.Handle("GET /v1/audit-logs", s.web(http.HandlerFunc(s.listAuditLogs)))
 	mux.Handle("GET /v1/providers", s.web(http.HandlerFunc(s.listProvidersWeb)))
-	mux.Handle("GET /v1/webhook", s.web(http.HandlerFunc(s.getWebhook)))
-	mux.Handle("PUT /v1/webhook", s.web(http.HandlerFunc(s.saveWebhook)))
-	mux.Handle("POST /v1/webhook/rotate", s.web(http.HandlerFunc(s.rotateWebhook)))
+
+	// Payment metrics for the dashboard charts. Any signed-in role may read.
+	mux.Handle("GET /v1/dashboard/metrics", s.web(http.HandlerFunc(s.dashboardMetrics)))
+
+	// CSV exports follow the same filters as their list endpoints.
+	mux.Handle("GET /v1/transactions/export.csv", s.web(http.HandlerFunc(s.exportTransactions)))
+	mux.Handle("GET /v1/orders/export.csv", s.web(http.HandlerFunc(s.exportOrders)))
+
+	// Team: reading the roster is fine for any role; changing it needs an owner or
+	// an admin. Accepting an invitation is public, because the code is the
+	// credential.
+	mux.Handle("GET /v1/team", s.webSettings(http.HandlerFunc(s.listTeam)))
+	mux.Handle("POST /v1/team/invites", s.webSettings(http.HandlerFunc(s.createInvite)))
+	mux.Handle("DELETE /v1/team/invites/{id}", s.webSettings(http.HandlerFunc(s.revokeInvite)))
+	mux.Handle("DELETE /v1/team/members/{id}", s.webSettings(http.HandlerFunc(s.removeTeamMember)))
+	mux.Handle("POST /v1/team/members/{id}/role", s.webSettings(http.HandlerFunc(s.setTeamMemberRole)))
+	mux.HandleFunc("POST /v1/team/invites/accept", s.acceptInvite)
+
+	// The merchant profile is a setting; a password change, the session list and
+	// two-factor are self-service, so any signed-in identity may use them.
+	mux.Handle("GET /v1/merchant/profile", s.web(http.HandlerFunc(s.getMerchantProfile)))
+	mux.Handle("PUT /v1/merchant/profile", s.webSettings(http.HandlerFunc(s.updateMerchantProfile)))
+	mux.Handle("POST /v1/merchant/password", s.web(http.HandlerFunc(s.changePassword)))
+	mux.Handle("GET /v1/merchant/sessions", s.web(http.HandlerFunc(s.listSessions)))
+	mux.Handle("DELETE /v1/merchant/sessions/{id}", s.web(http.HandlerFunc(s.revokeSession)))
+	mux.Handle("POST /v1/merchant/sessions/revoke-others", s.web(http.HandlerFunc(s.revokeOtherSessions)))
+	mux.Handle("GET /v1/merchant/2fa", s.web(http.HandlerFunc(s.twoFactorStatus)))
+	mux.Handle("POST /v1/merchant/2fa/setup", s.web(http.HandlerFunc(s.twoFactorSetup)))
+	mux.Handle("POST /v1/merchant/2fa/confirm", s.web(http.HandlerFunc(s.twoFactorConfirm)))
+	mux.Handle("POST /v1/merchant/2fa/disable", s.web(http.HandlerFunc(s.twoFactorDisable)))
+
+	// The webhook delivery log, replay and a synthetic test event.
+	mux.Handle("GET /v1/webhook/deliveries", s.webSettings(http.HandlerFunc(s.listDeliveries)))
+	mux.Handle("POST /v1/webhook/deliveries/{id}/replay", s.webSettings(http.HandlerFunc(s.replayDelivery)))
+	mux.Handle("POST /v1/webhook/test", s.webSettings(http.HandlerFunc(s.testWebhook)))
 
 	mux.HandleFunc("POST /v1/pair", s.pair)
 	mux.Handle("POST /v1/device/messages", s.device(http.HandlerFunc(s.uploadMessage)))

@@ -23,6 +23,8 @@
   dashboard QR code, and adapts its layout to compact, regular and expanded width classes.
 - Phase 7: complete. Security review and fixes, docs, screenshots and verification.
 - Phase 8: complete. Monitoring, verification and fraud prevention (0.3.0); see the next section.
+- Phase 9: the workspace, roles, two-factor and payment dashboard are complete and verified locally. The hosted-API
+  repair needs the Render and Supabase accounts, so it is still outstanding. See the workspace section.
 
 ## Monitoring, verification and fraud prevention (0.3.0)
 
@@ -89,6 +91,64 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
   `https://verify-paylix.vercel.app/download/paylix.apk` returns `307` to the `latest` release asset, which is the
   0.3.0 `paylix.apk`. A separate `freebuff.site` deployment of an earlier build was answering 404; it is not the
   public site and its configuration and build output have been removed from the project.
+
+## Workspace, roles, two-factor and the payment dashboard
+
+The requested design: a Stripe-quality post-login workspace for a business owner. Paylix stays
+verification-only — it never holds or moves money — so there are no plans, invoices or payouts. Full API
+detail is in `docs/api.md`; the search/paging limitation is in `docs/monitoring.md`.
+
+- Phase 1: complete. `000006_workspace` (mirrored into Supabase) adds `merchant_members`, one-time
+  `member_invites`, `totp_credentials`, session metadata (`member_id`, `role`, `user_agent`, `ip`,
+  last-seen/revoked) and the webhook delivery-log columns. `000007_workspace_queries` adds API key
+  scopes/expiry columns and the search and paging indexes. Existing owners, devices, keys and sessions are
+  unchanged; a session with no member is the owner.
+- Phase 2: complete. Login resolves the owner or a member, sessions carry a role, and writes go through
+  `webSettings` (profile, keys, webhook, team) and `webReview` (review, fraud resolution, restriction lift).
+  Team invitations are 8-digit one-time codes (SHA-256, seven days); accepting sets the password and signs
+  the member in. Two-factor is TOTP (SHA-1, six digits, 30 seconds, one step of skew), refuses a replayed
+  step, and issues ten single-use recovery codes. Changing a password ends every other session.
+- Phase 3: complete. The dashboard shell has a grouped sidebar, a mobile bottom nav with a **More** entry,
+  a ⌘K/Ctrl-K command palette, hash deep links with real history entries, a role chip, and a session guard
+  in `proxy.ts`. `useApi` gained an abort, a stale-while-revalidate cache, two cold-start retries and a
+  401 redirect. The shared primitives now include Button, Input, Select, Tabs, Table, Drawer, Dialog with a
+  focus trap and scroll lock, a Toast that dismisses itself, Pagination, CopyButton and RiskMeter.
+- Phase 4: complete. **Home** (range selector, volume/count trends, per-provider and per-state breakdowns,
+  success rate, alerts), **Payments** (search, filters, sort, cursor paging, CSV export, a detail drawer
+  with the evidence timeline), **Risk review**, **API keys**, **Webhook** (delivery log, replay, test
+  event), **Devices**, **Team** (members, roles, invite by one-time code, remove) and **Settings**
+  (profile, password, two-factor, sessions). Every number comes from a real query.
+- Phase 5: **outstanding.** The hosted API on Render needs its environment checked against
+  `.env.production.example` and its migrations confirmed against Supabase, which needs account access.
+- Deliberately deferred: API key scopes and expiry exist as columns defaulting to `verify`, but the key API
+  does not set or enforce them yet; the Android app is untouched, because devices still bind to the
+  merchant; and there is no customer directory, so payer identifiers stay masked rather than browsable.
+
+### Verification performed (workspace)
+
+- `gofmt -l .`, `go vet ./...` and `go test ./...` are clean. The PostgreSQL-backed tests pass with
+  `PAYLIX_TEST_DATABASE_URL` set, including the new role, invite, session, TOTP, metrics, paging, CSV,
+  team, password, 2FA and delivery-log cases.
+- `scripts/e2e.mjs` passes **34/34 scenarios** against a live API on PostgreSQL 16.4: the original 27 plus
+  cursor paging/search/sort/date windows, the metrics buckets and their totals, the CSV exports, an invite
+  with viewer role denial and removal, two-factor enrolment with single-use codes, password change with
+  session revocation, and the webhook delivery log and replay. Its header notes that registration is
+  limited to five per IP per hour in memory, so a repeat run needs a fresh API process.
+- `npm run lint` and `npm run build` pass. A Playwright pass at 1280, 390 and 360 passes **50/50 checks**:
+  every section and settings tab, the 2FA setup/confirm/disable flow driven with real TOTP codes, the
+  palette and Back, the drawer's focus trap and scroll lock, the mobile More entry, and Urdu RTL with no
+  horizontal overflow. Screenshots were reviewed.
+
+### Bugs fixed in this pass
+
+- `useApi.setError("")` cleared the cached data as well as the message, so a panel that cleared an error
+  before a mutation blanked to a skeleton and never refetched; saving the webhook and starting 2FA both hit
+  it. It now keeps the loaded data.
+- A `.stack` grid item defaulted to `min-width: auto`, so the nowrap payment and team tables widened the
+  whole page on a phone instead of scrolling inside `.table-wrap`.
+- The payment drawer put several children straight into the `.timeline` row, which pushed them into the
+  12px marker column; each row now holds its single `.timeline-body` cell.
+- Removed the unused `OverviewPanel`, which `HomePanel` replaced.
 
 ## Verification performed
 

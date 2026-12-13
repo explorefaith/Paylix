@@ -101,7 +101,20 @@ func (s *Server) session(next http.Handler) http.Handler {
 			writeError(w, http.StatusInternalServerError, "internal server error")
 			return
 		}
-		state := sessionState{ID: authSession.ID, MerchantID: authSession.MerchantID, Email: authSession.Email, CSRF: authSession.CSRFToken, MerchantCreatedAt: authSession.MerchantCreatedAt}
+		state := sessionState{
+			ID:                authSession.ID,
+			MerchantID:        authSession.MerchantID,
+			MemberID:          authSession.MemberID,
+			Role:              authSession.Role,
+			Email:             authSession.Email,
+			CSRF:              authSession.CSRFToken,
+			MerchantCreatedAt: authSession.MerchantCreatedAt,
+		}
+		// Recorded at most every few minutes, so a busy dashboard does not write
+		// to the sessions table on every request.
+		if err := s.store.TouchSession(r.Context(), authSession.ID, s.clientIP(r), r.UserAgent()); err != nil {
+			log.Printf("touch session: %v", err)
+		}
 		next.ServeHTTP(w, r.WithContext(withSession(r.Context(), state)))
 	})
 }
@@ -118,6 +131,37 @@ func (s *Server) web(next http.Handler) http.Handler {
 			origin := r.Header.Get("Origin")
 			if origin != "" && !slices.Contains(s.cfg.CORSOrigins, origin) {
 				writeError(w, http.StatusForbidden, "origin is not allowed")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+// webSettings is web plus a role check on writes: the merchant profile, API
+// keys, the webhook and the team. Every role may read.
+func (s *Server) webSettings(next http.Handler) http.Handler {
+	return s.web(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			session, _ := sessionFrom(r.Context())
+			if !store.CanManageSettings(session.Role) {
+				writeError(w, http.StatusForbidden, "your role cannot change settings")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+// webReview is web plus a role check on writes: approving or rejecting a payment,
+// resolving a fraud event and lifting a restriction. A viewer cannot do any of
+// them, and neither can a role that is somehow unknown.
+func (s *Server) webReview(next http.Handler) http.Handler {
+	return s.web(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			session, _ := sessionFrom(r.Context())
+			if !store.CanReviewPayments(session.Role) {
+				writeError(w, http.StatusForbidden, "your role cannot review payments")
 				return
 			}
 		}
