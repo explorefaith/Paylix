@@ -76,6 +76,20 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
   dropped before parsing. It now accepts every provider the catalog and parsers know.
 - The About and More screens hardcoded "Version 0.1.0"; both now use `AppInfo.VERSION_LABEL` (`0.3.0`).
 
+### Release (0.3.0)
+
+- The signed release APK (versionCode 3, versionName 0.3.0, signed with the release key `CN=Paylix`) is published as
+  `Paylix 0.3.0`, with the asset named `paylix.apk` (46,397,261 bytes,
+  sha256 `d3b6bac00765c91ad29755aae6f87f8414d27d6ffe0dee6f4a3b0d26ccb957ae`).
+  `https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk` returns it as `paylix.apk`, so the
+  website's download link now resolves to 0.3.0.
+- The site already points at that URL (`apps/web/next.config.ts` and `vercel.json` redirect `/download/paylix.apk`), so no
+  web change was needed for the release.
+- **Outstanding:** the live site has not been republished since the redirect was added, so
+  `https://paylix-cy7kq8-preview.freebuff.site/download/paylix.apk` still answers 404 while the site root answers 200.
+  Publishing needs the Freebuff Sites client: this environment has no `freebuff` CLI and the site is not in the ZCode
+  Sites account (`zcode-site list` is empty). See `docs/site-hosting.md`.
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.
