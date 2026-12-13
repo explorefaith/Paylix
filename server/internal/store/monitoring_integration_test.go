@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -511,5 +512,115 @@ func TestProviderCatalogAndDashboardSummary(t *testing.T) {
 	}
 	if summary.DeviceMonitoringStatus != "monitoring" || summary.LastDeviceSyncAt == nil {
 		t.Fatalf("monitoring status after heartbeat = %q", summary.DeviceMonitoringStatus)
+	}
+}
+
+func TestDevicePauseAndResume(t *testing.T) {
+	st, merchant := newTestStore(t)
+	ctx := context.Background()
+	device := newTestDevice(t, st, merchant.ID)
+
+	if device.PausedAt != nil {
+		t.Fatalf("a new device started paused: %#v", device.PausedAt)
+	}
+
+	// Pausing is a reversible refusal: the row keeps its pairing, so the device
+	// still authenticates and the middleware is what refuses its requests.
+	paused, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if paused.PausedAt == nil {
+		t.Fatal("pausing did not record paused_at")
+	}
+	auth, err := st.DeviceAuthByID(ctx, device.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auth.PausedAt == nil {
+		t.Fatal("DeviceAuthByID does not report the paused state, so the middleware cannot refuse it")
+	}
+	if auth.RevokedAt != nil {
+		t.Fatal("pausing must not revoke the device")
+	}
+
+	// Pausing twice is not an error, and it does not move the timestamp.
+	again, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, true)
+	if err != nil {
+		t.Fatalf("a repeated pause must be accepted: %v", err)
+	}
+	if !again.PausedAt.Equal(*paused.PausedAt) {
+		t.Fatalf("a repeated pause moved the timestamp: %v then %v", paused.PausedAt, again.PausedAt)
+	}
+
+	resumed, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumed.PausedAt != nil {
+		t.Fatalf("resuming left the device paused: %#v", resumed.PausedAt)
+	}
+
+	// A revoked phone cannot be paused: revocation is final and the dashboard
+	// must be told to pair it again instead.
+	if err := st.RevokeDevice(ctx, merchant.ID, device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, true); !errors.Is(err, ErrConflict) {
+		t.Fatalf("pausing a revoked device returned %v, want ErrConflict", err)
+	}
+
+	// Another merchant cannot touch this device at all.
+	other, err := st.CreateMerchant(ctx, fmt.Sprintf("mon-other-%s@example.test", uuid.NewString()), "not-a-real-hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetDevicePaused(ctx, other.ID, device.ID, false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another merchant could reach the device: %v", err)
+	}
+}
+
+func TestListEvidenceBySender(t *testing.T) {
+	st, merchant := newTestStore(t)
+	ctx := context.Background()
+	device := newTestDevice(t, st, merchant.ID)
+
+	now := time.Now().UTC()
+	for _, input := range []EvidenceInput{
+		{ID: uuid.NewString(), MerchantID: merchant.ID, DeviceID: device.ID, Provider: "bkash",
+			SenderAddress: "bKash", TrxID: "TRXONE", AmountPaisa: 10000, OccurredAt: now, ReceivedAt: now,
+			ParseStatus: "parsed", State: StateVerified},
+		{ID: uuid.NewString(), MerchantID: merchant.ID, DeviceID: device.ID, Provider: "nagad",
+			SenderAddress: "Nagad", TrxID: "TRXTWO", AmountPaisa: 20000, OccurredAt: now, ReceivedAt: now,
+			ParseStatus: "parsed", State: StateVerified},
+	} {
+		if _, _, err := st.SaveEvidence(ctx, input); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	only, err := st.ListEvidence(ctx, merchant.ID, "", "", "bkash", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(only) != 1 || only[0].TrxID != "TRXONE" {
+		t.Fatalf("sender filter returned %#v", only)
+	}
+
+	// The match ignores case, because provider addresses are not case-stable.
+	upper, err := st.ListEvidence(ctx, merchant.ID, "", "", "BKASH", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(upper) != 1 {
+		t.Fatalf("a differently-cased sender matched %d rows", len(upper))
+	}
+
+	all, err := st.ListEvidence(ctx, merchant.ID, "", "", "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("no sender filter returned %d rows, want 2", len(all))
 	}
 }

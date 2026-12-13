@@ -20,7 +20,8 @@ func (s *Store) DashboardSummary(ctx context.Context, merchantID string) (Dashbo
 		   (SELECT count(*) FROM trusted_senders WHERE merchant_id = $1),
 		   (SELECT count(*) FROM trusted_senders WHERE merchant_id = $1 AND status = 'active'),
 		   (SELECT count(*) FROM devices WHERE merchant_id = $1 AND revoked_at IS NULL),
-		   (SELECT count(*) FROM devices WHERE merchant_id = $1 AND revoked_at IS NULL AND monitoring_enabled),
+		   (SELECT count(*) FROM devices WHERE merchant_id = $1 AND revoked_at IS NULL AND monitoring_enabled AND paused_at IS NULL),
+		   (SELECT count(*) FROM devices WHERE merchant_id = $1 AND revoked_at IS NULL AND paused_at IS NOT NULL),
 		   (SELECT count(*) FROM fraud_events WHERE merchant_id = $1 AND state = 'open'),
 		   (SELECT count(*) FROM restricted_identifiers WHERE merchant_id = $1 AND lifted_at IS NULL),
 		   (SELECT count(*) FROM sms_evidence WHERE merchant_id = $1),
@@ -33,7 +34,7 @@ func (s *Store) DashboardSummary(ctx context.Context, merchantID string) (Dashbo
 		merchantID).Scan(&summary.TotalTransactions, &summary.VerifiedPayments, &summary.PendingPayments,
 		&summary.RejectedTransactions, &summary.SuspiciousTransactions, &summary.UnderReview,
 		&summary.VerifiedAmountPaisa, &summary.TrustedSenders, &summary.TrustedSendersActive,
-		&summary.Devices, &summary.DevicesMonitoring, &summary.OpenFraudEvents,
+		&summary.Devices, &summary.DevicesMonitoring, &summary.DevicesPaused, &summary.OpenFraudEvents,
 		&summary.RestrictedIdentifiers, &summary.SmsEvidenceTotal, &summary.SenderRejectedEvidence,
 		&summary.UnparsedEvidence, &summary.VerifiedOrderCount, &summary.RejectedOrderCount,
 		&summary.PendingOrderCount, &summary.LastDeviceSyncAt)
@@ -48,6 +49,10 @@ func monitoringStatus(summary DashboardSummary) string {
 	switch {
 	case summary.Devices == 0:
 		return "no_device"
+	case summary.DevicesMonitoring == 0 && summary.DevicesPaused > 0:
+		// The merchant switched every phone off from the dashboard, which is a
+		// different situation from a phone whose own monitoring is off.
+		return "paused"
 	case summary.DevicesMonitoring == 0:
 		return "monitoring_off"
 	case summary.LastDeviceSyncAt == nil:

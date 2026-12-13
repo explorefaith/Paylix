@@ -693,22 +693,51 @@ textarea::placeholder {
 
 .dashboard-nav {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   position: sticky;
   top: 24px;
+  align-content: start;
+}
+
+/* A filter over the same destinations, so a long sidebar stays usable. */
+.nav-search {
+  margin-bottom: 10px;
+}
+
+.nav-search input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+}
+
+.nav-search input::placeholder {
+  color: var(--muted);
+}
+
+.nav-empty {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: var(--step--1);
 }
 
 .dashboard-nav button {
   text-align: left;
   border: 0;
-  border-left: 2px solid transparent;
+  border-radius: var(--radius-small);
   background: transparent;
-  padding: 8px 16px;
+  padding: 7px 12px;
   color: var(--muted);
   font-size: var(--step-0);
 }
 
 .dashboard-nav button:hover {
+  background: var(--soft);
   color: var(--ink);
 }
 
@@ -716,9 +745,13 @@ textarea::placeholder {
   color: var(--pen);
 }
 
+/* The active destination is a filled row, the way a sidebar is normally read,
+   rather than a hairline that is easy to miss at a glance. */
 .dashboard-nav button[aria-current="page"] {
-  border-left-color: var(--margin);
+  background: var(--soft);
   color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--pen);
 }
 
 .dashboard-main {
@@ -2475,4 +2508,81 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Device pages ------------------------------------------------------------- */
+
+/* The pairing block: a QR beside its code, so the two are read as one thing. */
+.pairing-detail {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.steps-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.steps-list li strong {
+  display: block;
+}
+
+/* A count above a table, so a filtered list says how much it is showing. */
+.panel-count {
+  margin-bottom: 10px;
+}
+
+.record-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Documentation ----------------------------------------------------------- */
+
+.code-block {
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+  background: var(--soft);
+  margin-bottom: 16px;
+}
+
+.code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ruled);
+  background: var(--surface);
+}
+
+.code-block-body {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink);
+  tab-size: 2;
+}
+
+.code-block-body code {
+  background: none;
+  padding: 0;
+}
+
+/* Documentation headings sit inside a panel, so they need their own rhythm. */
+.dashboard-main .stack h3 {
+  font-size: var(--step-1);
+  margin: 20px 0 6px;
+}
+
+.dashboard-main .stack h3:first-child {
+  margin-top: 0;
 }

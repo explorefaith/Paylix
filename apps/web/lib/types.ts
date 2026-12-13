@@ -31,6 +31,7 @@ export type Device = {
   monitoring_enabled: boolean;
   last_seen_at: string | null;
   last_heartbeat_at: string | null;
+  paused_at: string | null;
   revoked_at: string | null;
   created_at: string;
   trusted_sender_count: number;

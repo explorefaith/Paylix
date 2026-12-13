@@ -51,7 +51,49 @@ func (s *Server) revokeDevice(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	s.auditAs(r, session, "device.revoked", "device", id, nil)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// setDeviceStatus pauses or resumes one phone. Pausing is the reversible
+// counterpart of revocation: the phone keeps its pairing, so resuming restores
+// it, while a revoked phone has to be paired again.
+func (s *Server) setDeviceStatus(w http.ResponseWriter, r *http.Request) {
+	session, _ := sessionFrom(r.Context())
+	id := r.PathValue("id")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	var input struct {
+		Paused *bool `json:"paused"`
+	}
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if input.Paused == nil {
+		writeError(w, http.StatusBadRequest, "paused must be true or false")
+		return
+	}
+	device, err := s.store.SetDevicePaused(r.Context(), session.MerchantID, id, *input.Paused)
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			writeError(w, http.StatusNotFound, "device not found")
+		case errors.Is(err, store.ErrConflict):
+			writeError(w, http.StatusConflict, "this phone is revoked; pair it again instead")
+		default:
+			s.internalError(w, err)
+		}
+		return
+	}
+	action := "device.paused"
+	if !*input.Paused {
+		action = "device.resumed"
+	}
+	s.auditAs(r, session, action, "device", id, nil)
+	writeJSON(w, http.StatusOK, map[string]any{"device": device})
 }
 
 func (s *Server) pair(w http.ResponseWriter, r *http.Request) {

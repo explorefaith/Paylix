@@ -9,7 +9,7 @@ import { api, ApiError } from "@/lib/api";
 import { useDashboardT, type DashboardKey } from "@/lib/i18n/dashboard";
 import type { Merchant } from "@/lib/types";
 import { Button, Notice, PageHeader, Skeleton } from "@/components/ui/Primitives";
-import { DevicesPanel } from "./DevicesPanel";
+
 import { FraudReviewPanel } from "./FraudReviewPanel";
 import { HomePanel } from "./HomePanel";
 import { KeysPanel } from "./KeysPanel";
@@ -17,8 +17,25 @@ import { PaymentsPanel } from "./PaymentsPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { TeamPanel } from "./TeamPanel";
 import { WebhookPanel } from "./WebhookPanel";
+import { ApiReferencePanel } from "./ApiReferencePanel";
+import { ConfigHistoryPanel } from "./ConfigHistoryPanel";
+import { ConnectedPhonePanel } from "./ConnectedPhonePanel";
+import { PairPhonePanel } from "./PairPhonePanel";
+import { TrustedSendersPanel } from "./TrustedSendersPanel";
 
-type Section = "overview" | "devices" | "transactions" | "fraud" | "keys" | "webhook" | "team" | "settings";
+type Section =
+  | "overview"
+  | "transactions"
+  | "fraud"
+  | "keys"
+  | "webhook"
+  | "api-reference"
+  | "pair-phone"
+  | "trusted-senders"
+  | "connected-phone"
+  | "config-history"
+  | "team"
+  | "settings";
 
 type SectionMeta = {
   id: Section;
@@ -67,11 +84,39 @@ const sections: SectionMeta[] = [
     intro: "Paylix signs every delivery. The secret is shown once and can be rotated at any time.",
   },
   {
-    id: "devices",
-    group: "nav.group.workspace",
-    label: "nav.devices",
-    title: "Phones that read payments.",
-    intro: "Pair the phone that receives your payment messages and revoke one at any time.",
+    id: "api-reference",
+    group: "nav.group.developers",
+    label: "nav.apiReference",
+    title: "The verify API, end to end.",
+    intro: "Base URL, keys, every request and response, the webhook signature, and what to do when something fails.",
+  },
+  {
+    id: "pair-phone",
+    group: "nav.group.devices",
+    label: "nav.pairPhone",
+    title: "Pair a phone.",
+    intro: "One code, one phone. The app reads your payment messages; this page only hands it the credential.",
+  },
+  {
+    id: "trusted-senders",
+    group: "nav.group.devices",
+    label: "nav.trustedSenders",
+    title: "The senders you trust.",
+    intro: "What the phone is watching, and every message each sender has produced, newest first.",
+  },
+  {
+    id: "connected-phone",
+    group: "nav.group.devices",
+    label: "nav.connectedPhone",
+    title: "Everything you have paired.",
+    intro: "Pause a phone you mean to bring back, revoke one for good, and see the ones you have already retired.",
+  },
+  {
+    id: "config-history",
+    group: "nav.group.devices",
+    label: "nav.configHistory",
+    title: "What changed, and when.",
+    intro: "The server's own record of every change to phones, senders, keys, webhooks and the team.",
   },
   {
     id: "team",
@@ -96,6 +141,7 @@ function isSection(value: string): value is Section {
 const GROUPS: DashboardKey[] = [
   "nav.group.payments",
   "nav.group.risk",
+  "nav.group.devices",
   "nav.group.developers",
   "nav.group.workspace",
 ];
@@ -106,6 +152,7 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [section, setSection] = useState<Section>("overview");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navQuery, setNavQuery] = useState("");
   const router = useRouter();
   const t = useDashboardT();
 
@@ -236,8 +283,24 @@ export function Dashboard() {
 
       <main className="shell dashboard-layout" id="main">
         <nav className="dashboard-nav" aria-label="Dashboard">
+          {/* A filter over the same list, so a long sidebar stays navigable
+              without inventing a second set of destinations. */}
+          <div className="nav-search">
+            <input
+              value={navQuery}
+              onChange={(event) => setNavQuery(event.target.value)}
+              placeholder={t("nav.filter")}
+              aria-label={t("nav.filter")}
+              maxLength={40}
+            />
+          </div>
           {GROUPS.map((group) => {
-            const items = sections.filter((item) => item.group === group);
+            const needle = navQuery.trim().toLowerCase();
+            const items = sections.filter((item) => {
+              if (item.group !== group) return false;
+              if (!needle) return true;
+              return t(item.label).toLowerCase().includes(needle) || t(group).toLowerCase().includes(needle);
+            });
             if (items.length === 0) return null;
             return (
               <div key={group}>
@@ -255,6 +318,9 @@ export function Dashboard() {
               </div>
             );
           })}
+          {navQuery.trim() && sections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) && !GROUPS.some((group) => t(group).toLowerCase().includes(navQuery.trim().toLowerCase())) ? (
+            <p className="nav-empty">{t("nav.noMatches")}</p>
+          ) : null}
           <Link className="text-button" href="/" style={{ paddingLeft: 16 }}>
             Public site
           </Link>
@@ -271,7 +337,11 @@ export function Dashboard() {
             {section === "fraud" ? <FraudReviewPanel /> : null}
             {section === "keys" ? <KeysPanel /> : null}
             {section === "webhook" ? <WebhookPanel /> : null}
-            {section === "devices" ? <DevicesPanel /> : null}
+            {section === "api-reference" ? <ApiReferencePanel /> : null}
+            {section === "pair-phone" ? <PairPhonePanel /> : null}
+            {section === "trusted-senders" ? <TrustedSendersPanel /> : null}
+            {section === "connected-phone" ? <ConnectedPhonePanel /> : null}
+            {section === "config-history" ? <ConfigHistoryPanel /> : null}
             {section === "team" ? <TeamPanel role={role} /> : null}
             {section === "settings" ? <SettingsPanel role={role} /> : null}
           </div>

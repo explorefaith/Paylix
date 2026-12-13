@@ -237,6 +237,12 @@ func (s *Server) device(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "device is invalid or revoked")
 			return
 		}
+		if authDevice.PausedAt != nil {
+			// Paused by the merchant, not by the phone: say so, because the app
+			// otherwise reports it as a connection problem.
+			writeError(w, http.StatusForbidden, "this phone is paused; resume it from the dashboard")
+			return
+		}
 		secret, err := s.encryptor.Decrypt(authDevice.SecretEncrypted, []byte("device-secret"))
 		if err != nil {
 			log.Printf("decrypt device secret: %v", err)

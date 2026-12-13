@@ -92,6 +92,7 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("GET /v1/devices", s.webSettings(http.HandlerFunc(s.listDevices)))
 	mux.Handle("POST /v1/devices/pairing", s.webSettings(http.HandlerFunc(s.createPairing)))
 	mux.Handle("DELETE /v1/devices/{id}", s.webSettings(http.HandlerFunc(s.revokeDevice)))
+	mux.Handle("POST /v1/devices/{id}/status", s.webSettings(http.HandlerFunc(s.setDeviceStatus)))
 	mux.Handle("GET /v1/allowed-senders", s.webSettings(http.HandlerFunc(s.listSenders)))
 	mux.Handle("POST /v1/allowed-senders", s.webSettings(http.HandlerFunc(s.addSender)))
 	mux.Handle("DELETE /v1/allowed-senders/{id}", s.webSettings(http.HandlerFunc(s.deleteSender)))

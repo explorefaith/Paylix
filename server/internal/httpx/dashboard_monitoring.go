@@ -192,7 +192,14 @@ func (s *Server) listEvidence(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "state is not a known state")
 		return
 	}
-	items, err := s.store.ListEvidence(r.Context(), session.MerchantID, state, parseStatus, pathLimit(r))
+	// The originating address, so one sender's own history can be read. A real
+	// address is short; anything longer is not one.
+	sender := strings.TrimSpace(r.URL.Query().Get("sender"))
+	if len(sender) > 100 {
+		writeError(w, http.StatusBadRequest, "sender is not a valid address")
+		return
+	}
+	items, err := s.store.ListEvidence(r.Context(), session.MerchantID, state, parseStatus, sender, pathLimit(r))
 	if err != nil {
 		s.internalError(w, err)
 		return

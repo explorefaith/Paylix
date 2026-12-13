@@ -106,6 +106,7 @@ type Device struct {
 	MonitoringEnabled bool       `json:"monitoring_enabled"`
 	LastSeenAt        *time.Time `json:"last_seen_at"`
 	LastHeartbeatAt   *time.Time `json:"last_heartbeat_at"`
+	PausedAt          *time.Time `json:"paused_at"`
 	RevokedAt         *time.Time `json:"revoked_at"`
 	CreatedAt         time.Time  `json:"created_at"`
 	TrustedSenders    int        `json:"trusted_sender_count"`
@@ -117,6 +118,7 @@ type DeviceAuth struct {
 	SecretEncrypted   []byte
 	ConfigVersion     int
 	MonitoringEnabled bool
+	PausedAt          *time.Time
 	RevokedAt         *time.Time
 }
 

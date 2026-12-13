@@ -278,6 +278,7 @@ type DashboardSummary struct {
 	TrustedSendersActive   int64      `json:"trusted_senders_active"`
 	Devices                int64      `json:"devices"`
 	DevicesMonitoring      int64      `json:"devices_monitoring"`
+	DevicesPaused          int64      `json:"devices_paused"`
 	OpenFraudEvents        int64      `json:"open_fraud_events"`
 	RestrictedIdentifiers  int64      `json:"restricted_identifiers"`
 	SmsEvidenceTotal       int64      `json:"sms_evidence_total"`

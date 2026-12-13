@@ -103,12 +103,14 @@ func (s *Store) ListEvidenceForTransaction(ctx context.Context, merchantID, tran
 		` WHERE e.merchant_id = $1 AND e.transaction_id = $2 ORDER BY e.created_at DESC`, merchantID, transactionID)
 }
 
-// ListEvidence returns recent evidence, optionally filtered by state or parse
-// status. An empty filter means no filter.
-func (s *Store) ListEvidence(ctx context.Context, merchantID, state, parseStatus string, limit int) ([]Evidence, error) {
+// ListEvidence returns recent evidence, optionally filtered by state, parse
+// status or originating address. An empty filter means no filter; the sender
+// match is case-insensitive because provider addresses are not case-stable.
+func (s *Store) ListEvidence(ctx context.Context, merchantID, state, parseStatus, sender string, limit int) ([]Evidence, error) {
 	return s.queryEvidence(ctx, evidenceSelect+
 		` WHERE e.merchant_id = $1 AND ($2 = '' OR e.state = $2) AND ($3 = '' OR e.parse_status = $3)
-		  ORDER BY e.created_at DESC LIMIT $4`, merchantID, state, parseStatus, limit)
+		  AND ($4 = '' OR lower(e.sender_address) = lower($4))
+		  ORDER BY e.created_at DESC LIMIT $5`, merchantID, state, parseStatus, sender, limit)
 }
 
 // ListDeviceEvidence returns the latest evidence produced by one device.
