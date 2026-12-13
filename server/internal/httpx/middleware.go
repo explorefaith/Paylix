@@ -205,6 +205,12 @@ func (s *Server) device(next http.Handler) http.Handler {
 		nonce := r.Header.Get("X-Nonce")
 		signature := r.Header.Get("X-Signature")
 		if deviceID == "" || !device.ValidTimestamp(timestamp, time.Now()) || !device.ValidNonce(nonce) || signature == "" {
+			// The response stays deliberately vague so a caller cannot probe for
+			// device ids, but the operator needs to know which check failed: a
+			// phone with a wrong clock and a phone signing the wrong path look
+			// identical from the app.
+			log.Printf("device auth rejected: %s %s device=%q timestamp=%q nonce=%d chars signature=%d chars",
+				r.Method, r.URL.Path, deviceID, timestamp, len(nonce), len(signature))
 			writeError(w, http.StatusUnauthorized, "device signature is invalid")
 			return
 		}
@@ -239,6 +245,8 @@ func (s *Server) device(next http.Handler) http.Handler {
 		}
 		message := device.SigningString(r.Method, r.URL.Path, timestamp, nonce, body)
 		if !crypto.HMACEqual(signature, secret, []byte(message)) {
+			log.Printf("device auth rejected: signature mismatch for device %s on %s %s (signed path must be the one the API sees, not the proxy's)",
+				authDevice.ID, r.Method, r.URL.Path)
 			writeError(w, http.StatusUnauthorized, "device signature is invalid")
 			return
 		}

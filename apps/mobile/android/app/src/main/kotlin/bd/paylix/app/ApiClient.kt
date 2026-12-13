@@ -248,10 +248,19 @@ object ApiClient {
 
     @Throws(ApiException::class)
     private fun request(method: String, urlText: String, body: ByteArray, config: DeviceConfig?): Pair<Int, String> {
-        val path = try {
-            URL(urlText).path
-        } catch (_: Exception) {
-            ""
+        // The signature covers the path the *server* sees. The site proxy strips
+        // its own prefix before forwarding, so signing the whole URL path sends
+        // "/backend/v1/..." while the server checks "/v1/..." and refuses every
+        // request. Sign the part after the configured base instead.
+        val base = config?.serverUrl?.trimEnd('/').orEmpty()
+        val path = if (base.isNotEmpty() && urlText.startsWith(base)) {
+            urlText.removePrefix(base).substringBefore('?').ifEmpty { "/" }
+        } else {
+            try {
+                URL(urlText).path
+            } catch (_: Exception) {
+                ""
+            }
         }
         var connection: HttpURLConnection? = null
         return try {

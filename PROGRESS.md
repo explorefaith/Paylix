@@ -171,6 +171,31 @@ reported `no_device`.
 - `docs/setup.md` now records how release signing actually works (`android/key.properties` when present,
   otherwise the debug key) and that `10.0.2.2` must never be a release default.
 
+### Release (0.3.2)
+
+0.3.1 fixed pairing, but the trust list still refused every change with "device signature is invalid".
+The Kotlin client signed the whole URL path, so through the site it signed
+`/backend/v1/device/trusted-senders`, while the Next proxy strips `/backend` and the server checks
+`/v1/device/trusted-senders`. A throwaway device signed three ways proved it:
+
+| signed path | endpoint | result |
+|---|---|---|
+| `/v1/device/trusted-senders` | the API directly | 200 |
+| `/backend/v1/device/trusted-senders` | through the site proxy | 401 device signature is invalid |
+| `/v1/device/trusted-senders` | through the site proxy | 200 |
+
+Every app call that goes through the Kotlin client was affected (adding a sender, the sender list, the
+device summary). The Rust upload path already signed the path explicitly, so SMS uploads and heartbeats
+were never affected — which is why only the trust list looked broken. The emulator address hid this during
+development, because `http://10.0.2.2:8080` carries no prefix, so the signed path matched the server's by
+accident.
+
+- The Kotlin client now signs the path after the configured base.
+- The device middleware logs which check failed while keeping the reply deliberately vague, because a wrong
+  clock and a wrong signed path are indistinguishable from the app.
+- Published as **Paylix 0.3.2** (versionCode 5), signed with the same key, sha256
+  `24306d323bdab21daff9199b214cb627ea4a13989824642dd699202052ab287c`.
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.
