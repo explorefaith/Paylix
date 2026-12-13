@@ -19,6 +19,7 @@ import {
   Notice,
   Panel,
   Select,
+  StatTile,
   Tab,
   Table,
   Tabs,
@@ -31,6 +32,10 @@ const genders = ["male", "female", "other", "prefer_not_to_say"];
 const businessTypes = ["sole_proprietorship", "partnership", "limited_company", "freelancer", "other"];
 const legalDocTypes = ["trade_license", "nid", "passport", "company_registration", "tax_certificate", "other"];
 
+function roleLabel(role: string) {
+  return role ? role.replace(/^\w/, (c) => c.toUpperCase()) : "Owner";
+}
+
 function pretty(value: string) {
   return value.replace(/_/g, " ").replace(/^\w/, (character) => character.toUpperCase());
 }
@@ -39,9 +44,41 @@ function pretty(value: string) {
 export function SettingsPanel({ role }: { role: string }) {
   const [tab, setTab] = useState<TabID>("profile");
   const canEditProfile = role === "owner" || role === "admin";
+  // The posture line reads the same endpoints the sections do, and useApi
+  // caches them, so this is one fetch for the whole page rather than one per
+  // card.
+  const twoFactor = useApi<TwoFactorState>("/v1/merchant/2fa", "Could not load two-factor settings.");
+  const sessions = useApi<{ sessions: SessionSummary[] }>("/v1/merchant/sessions", "Could not load your sessions.");
+  const liveSessions = (sessions.data?.sessions ?? []).filter((session) => !session.current).length;
 
   return (
     <div className="stack">
+      <div className="stat-grid">
+        <StatTile label="Your role" value={roleLabel(role)} note="What you are allowed to change" />
+        <StatTile
+          label="Two-factor"
+          value={twoFactor.data?.enabled ? "On" : "Off"}
+          note={
+            twoFactor.data?.enabled
+              ? `${twoFactor.data.recovery_codes_remaining} recovery code(s) left`
+              : "A password alone signs you in"
+          }
+          tone={twoFactor.data?.enabled ? "verified" : "review"}
+        />
+        <StatTile
+          label="Other sessions"
+          value={liveSessions}
+          note={liveSessions === 0 ? "Only this browser is signed in" : "Browsers signed in beside this one"}
+          tone={liveSessions === 0 ? "verified" : "pending"}
+        />
+        <StatTile
+          label="Profile"
+          value={canEditProfile ? "Editable" : "Read only"}
+          note="Your role decides this"
+          tone={canEditProfile ? "verified" : "neutral"}
+        />
+      </div>
+
       <Tabs label="Account settings">
         <Tab active={tab === "profile"} onClick={() => setTab("profile")}>
           Profile

@@ -14,7 +14,7 @@ import {
   stateLabel,
   stateTone,
 } from "@/lib/format";
-import type { FraudEvent, PaymentOrder, RestrictedIdentifier, SmsEvidence } from "@/lib/types";
+import type { DashboardSummary, FraudEvent, PaymentOrder, RestrictedIdentifier, SmsEvidence } from "@/lib/types";
 import {
   Badge,
   Dialog,
@@ -27,6 +27,7 @@ import {
   Notice,
   Panel,
   RiskMeter,
+  StatTile,
   Toast,
 } from "@/components/ui/Primitives";
 
@@ -42,20 +43,59 @@ type Tab = "events" | "review" | "evidence" | "identifiers";
  */
 export function FraudReviewPanel() {
   const [tab, setTab] = useState<Tab>("events");
+  // The reviewer's first question is "how much is waiting for me", so the
+  // workload is answered above the tabs rather than by opening each one.
+  const summary = useApi<{ summary: DashboardSummary }>("/v1/dashboard/summary", "Could not load the risk summary.");
+  const totals = summary.data?.summary;
+
+  const counts: Record<Tab, number> = {
+    events: Number(totals?.open_fraud_events ?? 0),
+    review: Number(totals?.under_review ?? 0),
+    evidence: Number(totals?.unparsed_evidence ?? 0),
+    identifiers: Number(totals?.restricted_identifiers ?? 0),
+  };
+
   return (
     <div className="stack">
+      <div className="stat-grid">
+        <StatTile
+          label="Open events"
+          value={counts.events}
+          note="Each one records why a payment was held back"
+          tone="review"
+        />
+        <StatTile
+          label="Orders under review"
+          value={counts.review}
+          note="A payment is waiting for your decision"
+          tone="review"
+        />
+        <StatTile
+          label="Restricted payers"
+          value={counts.identifiers}
+          note="Blocked until you lift the restriction"
+          tone="fraud"
+        />
+        <StatTile
+          label="Unreadable messages"
+          value={counts.evidence}
+          note="Kept as evidence, never verified"
+          tone="pending"
+        />
+      </div>
+
       <FilterBar>
         <FilterChip active={tab === "events"} onClick={() => setTab("events")}>
-          Suspicious events
+          Suspicious events {counts.events}
         </FilterChip>
         <FilterChip active={tab === "review"} onClick={() => setTab("review")}>
-          Orders under review
+          Orders under review {counts.review}
         </FilterChip>
         <FilterChip active={tab === "evidence"} onClick={() => setTab("evidence")}>
-          Message evidence
+          Message evidence {counts.evidence}
         </FilterChip>
         <FilterChip active={tab === "identifiers"} onClick={() => setTab("identifiers")}>
-          Restricted payers
+          Restricted payers {counts.identifiers}
         </FilterChip>
       </FilterBar>
       {tab === "events" ? <EventsSection /> : null}
