@@ -1,5 +1,2 @@
-/freebuff-sites-build/
-/.open-next/
-/.wrangler/
 .vercel
 .env*

@@ -3,9 +3,9 @@ import type { NextConfig } from "next";
 const secureSite = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
 const isDev = process.env.NODE_ENV !== "production";
 
-// The APK is about 24 MB, larger than the per-file limit of the worker host, so
-// the download button redirects to the latest GitHub release asset. This lives in
-// the Next config (not only vercel.json) so it also applies on Cloudflare Workers.
+// The APK is about 46 MB, so the download button redirects to the latest GitHub
+// release asset instead of bundling it with the site. This lives in the Next
+// config as well as vercel.json, so the redirect applies on any host.
 const LATEST_APK_URL =
   "https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk";
 

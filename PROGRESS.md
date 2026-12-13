@@ -85,10 +85,10 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
   website's download link now resolves to 0.3.0.
 - The site already points at that URL (`apps/web/next.config.ts` and `vercel.json` redirect `/download/paylix.apk`), so no
   web change was needed for the release.
-- **Outstanding:** the live site has not been republished since the redirect was added, so
-  `https://paylix-cy7kq8-preview.freebuff.site/download/paylix.apk` still answers 404 while the site root answers 200.
-  Publishing needs the Freebuff Sites client: this environment has no `freebuff` CLI and the site is not in the ZCode
-  Sites account (`zcode-site list` is empty). See `docs/site-hosting.md`.
+- The site is hosted on Vercel (`https://verify-paylix.vercel.app`) and already serves the release:
+  `https://verify-paylix.vercel.app/download/paylix.apk` returns `307` to the `latest` release asset, which is the
+  0.3.0 `paylix.apk`. A separate `freebuff.site` deployment of an earlier build was answering 404; it is not the
+  public site and its configuration and build output have been removed from the project.
 
 ## Verification performed
 
@@ -142,9 +142,8 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
   - A failed PIN check could leave the keypad permanently disabled; the busy flag is now cleared in `finally`.
 - `androidx.appcompat` is declared explicitly because the launch themes inherit from `Theme.AppCompat`.
 - Release 0.2.0 is published on GitHub with the signed APK attached as `paylix.apk`, and the site's
-  `/download/paylix.apk` redirects to the latest release asset (checked locally: `307` to the release URL). The worker
-  host rejects files above 25 MB, so the APK is served from the release rather than from `apps/web/public/download/`.
-  The live site still needs a redeploy from Freebuff Sites to pick up the redirect.
+  `/download/paylix.apk` redirects to the latest release asset (checked locally: `307` to the release URL). The APK is
+  about 46 MB, so it is served from the release rather than bundled with the site.
 
 ## Environment limitations
 
