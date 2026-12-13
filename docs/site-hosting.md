@@ -18,9 +18,23 @@ The public site runs on Vercel, built from this repository.
 ## What works on the live site
 
 - Landing page, policy, sign in, and register screens render.
-- The dashboard, sign in and register need the Go API and PostgreSQL. Those are not deployed for the
-  public site, so those screens cannot complete a real sign in there. They work when the API runs
-  locally.
+- The Next proxy at `/backend/*` forwards to the Go API on Render, and the API is reachable and healthy.
+  Checked on 2026-12-13: `https://verify-paylix.vercel.app/backend/health` returns the API's own
+  `{"status":"ok"}`. The Render free instance sleeps when idle, so the first request can take about a
+  minute.
+- **The deployed API is an early build.** `/v1/transactions`, `/v1/devices`, `/v1/api-keys` and
+  `/v1/webhook` exist (they answer 401 without a session), but `/v1/dashboard/summary` and every
+  monitoring route (`/v1/providers`, `/v1/evidence`, `/v1/orders`, `/v1/fraud/events`, `/v1/audit-logs`)
+  and every workspace route (`/v1/team`, `/v1/merchant/2fa`, `/v1/merchant/sessions`,
+  `/v1/dashboard/metrics`) return a plain 404. `main` is still at the 0.2.0 release and the workspace work
+  lives on `feat/app-lock-qr-auth-stage`, so the running build predates both: either the service tracks a
+  branch without them, or it has not been redeployed since they landed. Redeploying from a branch that has
+  them is what closes this.
+- If the service keeps `PAYLIX_SKIP_MIGRATE=true`, schema is **not** applied at boot: apply
+  `supabase/migrations/20261213000000_monitoring_core.sql` and
+  `supabase/migrations/20261213120000_workspace.sql` in the Supabase SQL Editor first, or set the flag to
+  `false` so the embedded migrations run on start. The API embeds `server/migrations` (`//go:embed *.sql`),
+  so any binary built from a branch that has them can apply them itself.
 
 ## The APK download
 
