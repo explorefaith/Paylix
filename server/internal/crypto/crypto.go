@@ -117,6 +117,14 @@ func HMACHex(key []byte, message []byte) string {
 	return fmt.Sprintf("%x", mac.Sum(nil))
 }
 
+// HashedIdentifier derives a keyed, stable hash for a sensitive identifier such
+// as a payer phone number. The master key is the HMAC key, so a database dump
+// alone cannot be brute forced back to the small space of phone numbers, and
+// the same number hashes differently under each scope (merchant).
+func HashedIdentifier(key []byte, scope, value string) string {
+	return HMACHex(key, []byte("identifier:"+scope+":"+value))
+}
+
 func HMACEqual(expectedHex string, key []byte, message []byte) bool {
 	mac := hmac.New(sha256.New, key)
 	mac.Write(message)

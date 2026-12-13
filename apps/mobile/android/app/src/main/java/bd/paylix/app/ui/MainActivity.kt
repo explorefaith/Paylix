@@ -106,6 +106,7 @@ private fun PaylixAppRoot() {
     var detailMessage by remember { mutableStateOf<PaymentMessage?>(null) }
     var showService by remember { mutableStateOf(false) }
     var showSmsConfig by remember { mutableStateOf(false) }
+    var showTrustedSenders by remember { mutableStateOf(false) }
     var showSecurity by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
@@ -123,7 +124,8 @@ private fun PaylixAppRoot() {
         val sms = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
         val notifications = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        return PermissionState(sms = sms, notifications = notifications)
+        val inbox = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        return PermissionState(sms = sms, notifications = notifications, inbox = inbox)
     }
 
     fun refreshPermissions() {
@@ -296,17 +298,21 @@ private fun PaylixAppRoot() {
                         }
                         showService -> ServiceScreen(currentState) { showService = false }
                         showSmsConfig -> SmsConfigScreen(
-                            config = currentConfig,
-                            onBack = { showSmsConfig = false },
-                            onSaved = { updated ->
-                                config = updated
-                                currentState.config = updated
+                            state = currentState,
+                            onBack = {
                                 showSmsConfig = false
-                                currentState.refresh(silent = true)
-                                scope.launch(Dispatchers.IO) {
-                                    bd.paylix.app.LocalStore.setSenders(context, updated.senderIds)
-                                    DeviceStore.save(context, updated)
-                                }
+                                // The sender list may have changed, so the main
+                                // configuration is written back to the UI store.
+                                scope.launch(Dispatchers.IO) { DeviceStore.save(context, currentState.config) }
+                            },
+                            onOpenManage = { showTrustedSenders = true },
+                        )
+                        showTrustedSenders -> TrustedSendersScreen(
+                            state = currentState,
+                            onBack = { showTrustedSenders = false },
+                            onAdd = {
+                                showTrustedSenders = false
+                                showSmsConfig = true
                             },
                         )
                         showSecurity -> SecurityScreen(currentState) { showSecurity = false }

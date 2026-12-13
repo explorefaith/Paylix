@@ -25,8 +25,8 @@ There are no testimonials, customer counts, partner claims or invented licenses 
 - Atomic TrxID claims with idempotent order IDs. Two simultaneous claims produce one `verified` and
   one `already_used`.
 - HMAC-signed webhooks with SSRF protection, retries and backoff.
-- Next.js web app: landing page, policy, a 13-step guided signup, login and a dashboard with devices, pairing QR,
-  allowed senders, API keys, transactions and webhook settings.
+- Next.js web app: landing page, policy, a 13-step guided signup, login and a dashboard with an overview, devices,
+  pairing QR, transactions, a fraud review centre, API keys and webhook settings.
 - Native Kotlin/Compose Android app with a Rust core, native SMS receiver, foreground service, encrypted offline queue,
   signed uploads and visible notification. The app lock uses the phone's own fingerprint or face, falling back to the
   phone's screen lock (or an optional 4-digit app PIN), plus QR-code pairing from the dashboard and a layout that

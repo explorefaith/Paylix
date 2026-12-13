@@ -38,8 +38,8 @@ func New(cfg config.Config, st *store.Store, encryptor *crypto.Encryptor) (*Serv
 		store:     st,
 		encryptor: encryptor,
 		devices:   device.NewService(st, encryptor),
-		messages:  message.NewService(st, encryptor, cfg.RetentionDays),
-		verify:    verify.NewService(st),
+		messages:  message.NewService(st, encryptor, cfg.MasterKey, cfg.RetentionDays),
+		verify:    verify.NewService(st, cfg.MasterKey),
 		hooks:     webhook.NewService(st, encryptor, cfg.Env == "development"),
 		limiter:   newRateLimiter(),
 		dummyHash: dummyHash,
@@ -95,7 +95,18 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("GET /v1/api-keys", s.web(http.HandlerFunc(s.listAPIKeys)))
 	mux.Handle("POST /v1/api-keys", s.web(http.HandlerFunc(s.createAPIKey)))
 	mux.Handle("DELETE /v1/api-keys/{id}", s.web(http.HandlerFunc(s.revokeAPIKey)))
-	mux.Handle("GET /v1/transactions", s.web(http.HandlerFunc(s.listTransactions)))
+	mux.Handle("GET /v1/dashboard/summary", s.web(http.HandlerFunc(s.dashboardSummary)))
+	mux.Handle("GET /v1/transactions", s.web(http.HandlerFunc(s.listTransactionsFiltered)))
+	mux.Handle("GET /v1/transactions/{id}", s.web(http.HandlerFunc(s.transactionDetail)))
+	mux.Handle("GET /v1/orders", s.web(http.HandlerFunc(s.listOrders)))
+	mux.Handle("POST /v1/orders/{id}/review", s.web(http.HandlerFunc(s.reviewOrder)))
+	mux.Handle("GET /v1/evidence", s.web(http.HandlerFunc(s.listEvidence)))
+	mux.Handle("GET /v1/fraud/events", s.web(http.HandlerFunc(s.listFraudEvents)))
+	mux.Handle("POST /v1/fraud/events/{id}/resolve", s.web(http.HandlerFunc(s.resolveFraudEvent)))
+	mux.Handle("GET /v1/fraud/restricted", s.web(http.HandlerFunc(s.listRestrictedIdentifiers)))
+	mux.Handle("POST /v1/fraud/restricted/{id}/lift", s.web(http.HandlerFunc(s.liftRestriction)))
+	mux.Handle("GET /v1/audit-logs", s.web(http.HandlerFunc(s.listAuditLogs)))
+	mux.Handle("GET /v1/providers", s.web(http.HandlerFunc(s.listProvidersWeb)))
 	mux.Handle("GET /v1/webhook", s.web(http.HandlerFunc(s.getWebhook)))
 	mux.Handle("PUT /v1/webhook", s.web(http.HandlerFunc(s.saveWebhook)))
 	mux.Handle("POST /v1/webhook/rotate", s.web(http.HandlerFunc(s.rotateWebhook)))
@@ -103,7 +114,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/pair", s.pair)
 	mux.Handle("POST /v1/device/messages", s.device(http.HandlerFunc(s.uploadMessage)))
 	mux.Handle("POST /v1/device/heartbeat", s.device(http.HandlerFunc(s.heartbeat)))
-	mux.Handle("GET /v1/device/senders", s.device(http.HandlerFunc(s.deviceSenders)))
+	mux.Handle("GET /v1/device/senders", s.device(http.HandlerFunc(s.deviceTrustedSenders)))
+	mux.Handle("GET /v1/device/trusted-senders", s.device(http.HandlerFunc(s.deviceTrustedSenders)))
+	mux.Handle("POST /v1/device/trusted-senders", s.device(http.HandlerFunc(s.setDeviceTrustedSenders)))
+	mux.Handle("DELETE /v1/device/trusted-senders/{id}", s.device(http.HandlerFunc(s.deleteDeviceTrustedSender)))
+	mux.Handle("POST /v1/device/trusted-senders/{id}/status", s.device(http.HandlerFunc(s.setDeviceTrustedSenderStatus)))
+	mux.Handle("GET /v1/device/trusted-senders/history", s.device(http.HandlerFunc(s.trustedSenderHistory)))
+	mux.Handle("GET /v1/device/provider-catalog", s.device(http.HandlerFunc(s.providerCatalog)))
+	mux.Handle("GET /v1/device/summary", s.device(http.HandlerFunc(s.deviceSummary)))
 	mux.Handle("POST /v1/verify", s.apiKey(http.HandlerFunc(s.verifyPayment)))
 
 	return s.logging(s.recoverPanic(s.securityHeaders(s.cors(mux))))

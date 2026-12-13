@@ -10,6 +10,17 @@ pub struct DeviceSettings {
     pub server_url: String,
     pub device_id: String,
     pub secret: String,
+    /// The configuration version the phone last saw from the server. The server
+    /// records this with each message so evidence can be tied to the exact
+    /// configuration that produced it.
+    #[serde(default)]
+    pub config_version: Option<i32>,
+    /// The app version, so the dashboard can show which build a phone runs.
+    #[serde(default)]
+    pub app_version: Option<String>,
+    /// Whether monitoring is switched on, mirrored to the server.
+    #[serde(default)]
+    pub monitoring_enabled: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -26,6 +37,10 @@ struct UploadPayload<'a> {
     sender_id: &'a str,
     body: &'a str,
     received_at: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    config_version: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    app_version: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -121,16 +136,25 @@ pub fn upload_message(settings: &DeviceSettings, msg: &SmsToUpload) -> Result<bo
         sender_id: &msg.sender_id,
         body: &msg.body,
         received_at: &msg.received_at,
+        config_version: settings.config_version,
+        app_version: settings.app_version.as_deref(),
     };
     let body = serde_json::to_vec(&payload).map_err(|_| ClientError::Decode)?;
     let (status, _) = signed_post(Some(settings), &url, path, &body)?;
     Ok((200..300).contains(&status))
 }
 
-/// Send a heartbeat so the dashboard knows this phone is alive.
+/// Send a heartbeat so the dashboard knows this phone is alive, together with
+/// the monitoring state and the configuration version the phone is running.
 pub fn heartbeat(settings: &DeviceSettings) -> Result<bool, ClientError> {
     let path = "/v1/device/heartbeat";
     let url = format!("{}{}", settings.server_url.trim_end_matches('/'), path);
-    let (status, _) = signed_post(Some(settings), &url, path, b"{}")?;
+    let payload = serde_json::json!({
+        "monitoring_enabled": settings.monitoring_enabled.unwrap_or(true),
+        "app_version": settings.app_version.clone().unwrap_or_default(),
+        "config_version": settings.config_version,
+    });
+    let body = serde_json::to_vec(&payload).map_err(|_| ClientError::Decode)?;
+    let (status, _) = signed_post(Some(settings), &url, path, &body)?;
     Ok((200..300).contains(&status))
 }

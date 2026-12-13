@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { APIKeySummary } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
+import { Dialog, EmptyState, ErrorLine, Loading, Notice, Panel, Toast } from "@/components/ui/Primitives";
 
 export function KeysPanel() {
   const { data, error, setError, reload } = useApi<{ api_keys: APIKeySummary[] }>(
@@ -16,6 +17,8 @@ export function KeysPanel() {
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<APIKeySummary | null>(null);
+  const [toast, setToast] = useState("");
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,13 +37,19 @@ export function KeysPanel() {
     }
   }
 
-  async function revoke(id: string) {
-    if (!window.confirm("Revoke this API key? Your store will stop verifying with it.")) return;
+  async function revoke() {
+    if (!revokeTarget) return;
+    setBusy(true);
+    setError("");
     try {
-      await api(`/v1/api-keys/${id}`, { method: "DELETE" });
+      await api(`/v1/api-keys/${revokeTarget.id}`, { method: "DELETE" });
+      setToast(`${revokeTarget.name} was revoked.`);
+      setRevokeTarget(null);
       reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not revoke the key.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -54,74 +63,101 @@ export function KeysPanel() {
   }
 
   return (
-    <>
-      <form className="inline-form" onSubmit={create}>
-        <div className="field-group">
-          <label htmlFor="key-name">Key name</label>
-          <input
-            className="input"
-            id="key-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Main store"
-            minLength={1}
-            maxLength={60}
-            required
-          />
-        </div>
-        <button className="button button-quiet" type="submit" disabled={busy}>
-          {busy ? "Creating..." : "Create API key"}
-        </button>
-      </form>
-      {secret ? (
-        <div className="secret-reveal">
-          <p>
-            <strong>Copy this key now.</strong> It will not be shown again.
-          </p>
-          <code>{secret}</code>
-          <div className="data-actions" style={{ justifyContent: "flex-start", marginTop: 8 }}>
-            <button className="text-button" type="button" onClick={copy}>
-              {copied ? "Copied" : "Copy key"}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {error ? (
-        <p className="form-error" role="alert" style={{ marginTop: 16 }}>
-          {error}
-        </p>
-      ) : null}
-      <p className="form-hint" style={{ marginTop: 16 }}>
-        Send it as <code>Authorization: Bearer plx_...</code> to <code>POST /v1/verify</code>. Never
-        put an API key in client-side store code.
-      </p>
-      <div className="data-list" style={{ marginTop: 24 }}>
-        {keys.length === 0 ? (
-          <div className="empty-state">
-            <strong>No API key yet.</strong>
-            Create one for your store. Paylix stores only a hash, so a lost key must be replaced.
-          </div>
-        ) : (
-          keys.map((key) => (
-            <div className="data-row" key={key.id}>
-              <div>
-                <strong>{key.name}</strong>
-                <p className="data-meta">{key.prefix}...</p>
-              </div>
-              <p className="data-meta">
-                Last used: {formatDate(key.last_used_at)}
-                <br />
-                Created: {formatDate(key.created_at)}
-              </p>
-              <div className="data-actions">
-                <button className="text-button danger" type="button" onClick={() => revoke(key.id)}>
-                  Revoke
-                </button>
-              </div>
+    <div className="stack">
+      <Panel
+        title="Create a key"
+        description="Your checkout uses this key to call the verify API. A key can be revoked at any time."
+      >
+        <form className="inline-form" onSubmit={create}>
+          <label className="field-group">
+            <span>Key name</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Main store"
+              minLength={1}
+              maxLength={60}
+              required
+            />
+          </label>
+          <button className="button button-quiet" type="submit" disabled={busy}>
+            {busy ? "Creating..." : "Create API key"}
+          </button>
+        </form>
+
+        {secret ? (
+          <div className="secret-reveal">
+            <p>
+              <strong>Copy this key now.</strong> It will not be shown again.
+            </p>
+            <code>{secret}</code>
+            <div className="actions-row">
+              <button className="text-button" type="button" onClick={copy}>
+                {copied ? "Copied" : "Copy key"}
+              </button>
             </div>
-          ))
+          </div>
+        ) : null}
+
+        <ErrorLine message={error} />
+        <Notice>
+          Send it as <code>Authorization: Bearer plx_...</code> to <code>POST /v1/verify</code>. Never put an API key in
+          client-side store code.
+        </Notice>
+      </Panel>
+
+      <Panel title="Keys" description="Only a hash of each key is stored, so a lost key must be replaced.">
+        {!data ? (
+          <Loading label="Loading API keys" />
+        ) : keys.length === 0 ? (
+          <EmptyState title="No API key yet.">
+            Create one for your store. Paylix stores only a hash, so a lost key must be replaced.
+          </EmptyState>
+        ) : (
+          <div className="data-list">
+            {keys.map((key) => (
+              <div className="data-row" key={key.id}>
+                <div>
+                  <strong>{key.name}</strong>
+                  <p className="data-meta mono">{key.prefix}...</p>
+                </div>
+                <div className="data-meta">
+                  <p>Last used: {formatDate(key.last_used_at)}</p>
+                  <p>Created: {formatDate(key.created_at)}</p>
+                </div>
+                <div className="data-actions">
+                  <button className="text-button danger" type="button" onClick={() => setRevokeTarget(key)}>
+                    Revoke
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
-      </div>
-    </>
+      </Panel>
+
+      <Dialog
+        open={revokeTarget !== null}
+        title="Revoke this key?"
+        onClose={() => setRevokeTarget(null)}
+        actions={
+          <>
+            <button type="button" className="button-secondary" onClick={() => setRevokeTarget(null)} disabled={busy}>
+              Keep it
+            </button>
+            <button type="button" className="button" onClick={revoke} disabled={busy}>
+              {busy ? "Revoking..." : "Revoke the key"}
+            </button>
+          </>
+        }
+      >
+        <p>
+          {revokeTarget?.name} will stop working straight away and the store calling the verify API with it will start
+          receiving 401 responses.
+        </p>
+      </Dialog>
+
+      {toast ? <Toast message={toast} tone="success" /> : null}
+    </div>
   );
 }

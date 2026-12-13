@@ -35,21 +35,24 @@ data class PaylixPalette(
     val night: Color,
 )
 
+// A warm neutral off white, matching the website tokens: warm enough to feel
+// like paper, not yellow enough to tint the interface. The accent colours are
+// unchanged so the app and the site read as one brand.
 val LightPalette = PaylixPalette(
-    canvas = Color(0xFFF6F5F0),
-    surface = Color(0xFFFBFAF7),
-    tint = Color(0xFFEFEEE8),
-    ink = Color(0xFF24251F),
-    inkSoft = Color(0xFF625F55),
-    inkMute = Color(0xFF726F63),
-    line = Color(0xFFE4E1D6),
-    field = Color(0xFF918C7C),
+    canvas = Color(0xFFFAF8F5),
+    surface = Color(0xFFFFFEFC),
+    tint = Color(0xFFF3F0EA),
+    ink = Color(0xFF23211D),
+    inkSoft = Color(0xFF5F5A51),
+    inkMute = Color(0xFF6B6459),
+    line = Color(0xFFE8E3DB),
+    field = Color(0xFF8F897C),
     bronze = Color(0xFF8A6A42),
-    bronzeSoft = Color(0xFFF0E7D8),
-    pine = Color(0xFF3C5A46),
-    pineSoft = Color(0xFFE5EBE2),
-    clay = Color(0xFF94462F),
-    night = Color(0xFF23241F),
+    bronzeSoft = Color(0xFFF3EDE1),
+    pine = Color(0xFF2F6B4F),
+    pineSoft = Color(0xFFE4ECE6),
+    clay = Color(0xFFA34A30),
+    night = Color(0xFF23211D),
 )
 
 val DarkPalette = PaylixPalette(

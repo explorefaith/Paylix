@@ -22,6 +22,59 @@
   screen lock is the fallback on Android 11+, and an optional 4-digit app PIN is offered too), pairs by scanning the
   dashboard QR code, and adapts its layout to compact, regular and expanded width classes.
 - Phase 7: complete. Security review and fixes, docs, screenshots and verification.
+- Phase 8: complete. Monitoring, verification and fraud prevention (0.3.0); see the next section.
+
+## Monitoring, verification and fraud prevention (0.3.0)
+
+The requested design: the Android app is the only place SMS monitoring is configured, the server is the only decider of
+payment status, and evidence, fingerprinting, risk scoring, quarantine, a device and fraud-review surface and real tests
+are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/monitoring.md`.
+
+- Phase 0: complete. Fixed a pre-existing bug: nullable `merchants` profile columns were scanned into non-pointer strings,
+  so `CreateMerchant` always failed and two DB integration tests failed. They pass now.
+- Phase 1: complete. `000004_monitoring_core` (mirrored into Supabase) adds `provider_catalog`, `trusted_senders`,
+  `sms_evidence`, `payment_orders`, `fraud_events`, `restricted_identifiers` and `audit_logs`; extends `devices` and
+  `transactions`; widens the provider checks to include `rocket`; and backfills from `allowed_senders` and
+  `verifications`. `000005_verify_results` widens the stored result set.
+- Phase 2: complete. A per-provider parser registry for bKash, Nagad and Rocket, in Go and in the Rust core
+  (`paylixParse(provider, body)`); one provider's wording is refused for another.
+- Phase 3: complete. Trust is canonical in `trusted_senders`, written only by a signed device request or a server
+  administrator. `POST`/`DELETE /v1/allowed-senders` now return 403 and are audited, and every device write bumps
+  `config_version` and appends an `audit_logs` row.
+- Phase 4: complete. `internal/fraud` fingerprints payments, detects duplicates and cross-merchant reuse, matches orders
+  and scores eleven risk signals into allow / review / quarantine. `verify` became the state-machine decider and
+  `message` writes evidence for SMS that arrives before any order exists.
+- Phase 5: complete. Dashboard summary, transaction detail, orders, review, evidence, fraud events, restricted
+  identifiers, audit logs and the provider catalog. Every statistic comes from a real query.
+- Phase 6: complete. Shared web primitives, Overview and Fraud review panels, a read-only trusted sender list with the
+  configuration history, a transaction detail view, deep-linkable sections and the warm-neutral token shift.
+- Phase 7: complete. A `READ_SMS` inbox reader that projects only the address and date columns, the sender picker with
+  "Set to Trusted List", a trusted-sender management screen, the device-summary home screen, and the provider parser
+  chosen from the originating address.
+- Phase 8: complete. Go unit and DB integration tests, 27 end-to-end scenarios, `docs/monitoring.md`, updated
+  `docs/api.md`, `docs/security.md` and `docs/decisions.md`, and the implementation report.
+
+### Verification performed (0.3.0)
+
+- `gofmt -l .` and `go vet ./...` are clean, and `go test ./...` passes.
+- The PostgreSQL-backed store and integration tests pass with `PAYLIX_TEST_DATABASE_URL` set. `scripts/test.sh` now
+  runs them instead of only the two originally named tests.
+- `scripts/e2e.mjs` passes **27/27 scenarios** against a running API on real PostgreSQL 16.4, twice in a row and again
+  after the database was recreated. It covers the website sender refusal (403 plus audit row), pairing and code reuse,
+  unsigned and malformed device requests, device-owned trust with version bumps, a trusted bKash payment and its
+  idempotent replay, concurrent claims, amount mismatch, not found, the untrusted lookalike, provider-from-address,
+  identical retry versus changed duplicate, one-transaction-one-order, Nagad and Rocket, unreadable messages, OTP
+  refusal, nonce replay, pausing and resuming a sender, a reference mismatch that restricts the payer, the
+  restricted-payer review gate (approval refused without an independent reference), merchant isolation, cross-merchant
+  reuse, the dashboard/evidence/order/fraud reads, the read-only provider catalog, review and payload validation, and
+  webhook validation, saving and rotation.
+- `npm run lint` and `npm run build` pass, `cargo test` passes (13 tests), and `./gradlew :app:assembleDebug` builds.
+
+### Bugs fixed in this pass
+
+- The Android SMS receiver accepted only `bkash` and `nagad`, so a trusted Rocket sender's messages were silently
+  dropped before parsing. It now accepts every provider the catalog and parsers know.
+- The About and More screens hardcoded "Version 0.1.0"; both now use `AppInfo.VERSION_LABEL` (`0.3.0`).
 
 ## Verification performed
 
@@ -88,11 +141,19 @@
   unlock and a real device sensor were not tested. The emulated camera cannot see a QR code, so an actual QR decode was
   not exercised.
 - No real bKash or Nagad SMS sample was available. All parser data is fake.
+- The local test PostgreSQL is a standalone instance (binaries in `/tmp/pgbin`, data in `/tmp/pgdata`, port 5433) started
+  by hand rather than a service, and it lives under `/tmp`. A temporary-file cleanup removed it during this work, so it
+  was recreated; its `paylix` database is not durable either.
+- The bundled PostgreSQL package ships no client tools (`psql`, `createdb`), so the database was created with a small
+  throwaway Go program rather than a client.
 
 ## Remaining launch risks
 
 - Legal review of the policy and of this service model.
-- Real, anonymized bKash and Nagad messages for the parser.
+- Real, anonymized bKash, Nagad and Rocket messages for the parser, and a verified provider address list; the catalog
+  addresses are still unverified placeholders and every parser stays unconfirmed.
 - A separate security audit, including the Android app and webhook worker.
 - Shared rate limiting, email verification, password reset and MFA.
 - A real Android release build and device testing.
+- `READ_SMS` is a Play-restricted permission, so distribution is expected to be a sideload or an enterprise install.
+- No device attestation, so a modified client can upload text and declare trust for itself.

@@ -39,27 +39,35 @@ func (s *Store) CreateDevice(ctx context.Context, merchantID, name string, secre
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO devices (id, merchant_id, name, secret_encrypted)
 		 VALUES ($1, $2, $3, $4)
-		 RETURNING id::text, name, last_seen_at, revoked_at, created_at`,
+		 RETURNING id::text, name, platform, COALESCE(app_version, ''), config_version, monitoring_enabled,
+		           last_seen_at, last_heartbeat_at, revoked_at, created_at, 0`,
 		uuid.NewString(), merchantID, name, secretEncrypted).
-		Scan(&device.ID, &device.Name, &device.LastSeenAt, &device.RevokedAt, &device.CreatedAt)
+		Scan(deviceScanTargets(&device)...)
 	return device, err
 }
 
 func (s *Store) DeviceAuthByID(ctx context.Context, id string) (DeviceAuth, error) {
 	var device DeviceAuth
+	var appVersion string
 	err := s.pool.QueryRow(ctx,
-		`SELECT id::text, merchant_id::text, secret_encrypted, revoked_at FROM devices WHERE id = $1`,
-		id).Scan(&device.ID, &device.MerchantID, &device.SecretEncrypted, &device.RevokedAt)
+		`SELECT id::text, merchant_id::text, secret_encrypted, config_version, monitoring_enabled, revoked_at
+		 FROM devices WHERE id = $1`,
+		id).Scan(&device.ID, &device.MerchantID, &device.SecretEncrypted, &device.ConfigVersion,
+		&device.MonitoringEnabled, &device.RevokedAt)
+	_ = appVersion
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DeviceAuth{}, ErrNotFound
 	}
 	return device, err
 }
 
+// ListDevices returns the merchant's devices with their trusted sender count.
 func (s *Store) ListDevices(ctx context.Context, merchantID string) ([]Device, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id::text, name, last_seen_at, revoked_at, created_at FROM devices
-		 WHERE merchant_id = $1 ORDER BY created_at DESC`, merchantID)
+		`SELECT d.id::text, d.name, d.platform, COALESCE(d.app_version, ''), d.config_version,
+		        d.monitoring_enabled, d.last_seen_at, d.last_heartbeat_at, d.revoked_at, d.created_at,
+		        (SELECT count(*) FROM trusted_senders ts WHERE ts.merchant_id = d.merchant_id AND ts.status = 'active')
+		 FROM devices d WHERE d.merchant_id = $1 ORDER BY d.created_at DESC`, merchantID)
 	if err != nil {
 		return nil, err
 	}
@@ -67,12 +75,32 @@ func (s *Store) ListDevices(ctx context.Context, merchantID string) ([]Device, e
 	devices := []Device{}
 	for rows.Next() {
 		var device Device
-		if err := rows.Scan(&device.ID, &device.Name, &device.LastSeenAt, &device.RevokedAt, &device.CreatedAt); err != nil {
+		if err := rows.Scan(deviceScanTargets(&device)...); err != nil {
 			return nil, err
 		}
 		devices = append(devices, device)
 	}
 	return devices, rows.Err()
+}
+
+// GetDevice returns one device owned by the merchant.
+func (s *Store) GetDevice(ctx context.Context, merchantID, id string) (Device, error) {
+	var device Device
+	err := s.pool.QueryRow(ctx,
+		`SELECT d.id::text, d.name, d.platform, COALESCE(d.app_version, ''), d.config_version,
+		        d.monitoring_enabled, d.last_seen_at, d.last_heartbeat_at, d.revoked_at, d.created_at,
+		        (SELECT count(*) FROM trusted_senders ts WHERE ts.merchant_id = d.merchant_id AND ts.status = 'active')
+		 FROM devices d WHERE d.merchant_id = $1 AND d.id = $2`, merchantID, id).
+		Scan(deviceScanTargets(&device)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	return device, err
+}
+
+func deviceScanTargets(d *Device) []any {
+	return []any{&d.ID, &d.Name, &d.Platform, &d.AppVersion, &d.ConfigVersion, &d.MonitoringEnabled,
+		&d.LastSeenAt, &d.LastHeartbeatAt, &d.RevokedAt, &d.CreatedAt, &d.TrustedSenders}
 }
 
 func (s *Store) RevokeDevice(ctx context.Context, merchantID, id string) error {
@@ -93,6 +121,15 @@ func (s *Store) TouchDevice(ctx context.Context, id string) error {
 	return err
 }
 
+// TouchHeartbeat records a heartbeat and mirrors the phone's monitoring state.
+func (s *Store) TouchHeartbeat(ctx context.Context, id string, monitoringEnabled bool, appVersion string) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE devices SET last_seen_at = now(), last_heartbeat_at = now(),
+		   monitoring_enabled = $2, app_version = COALESCE(NULLIF($3, ''), app_version)
+		 WHERE id = $1`, id, monitoringEnabled, strings.TrimSpace(appVersion))
+	return err
+}
+
 func (s *Store) UseNonce(ctx context.Context, deviceID, nonce string) error {
 	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO nonces (device_id, nonce) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
@@ -106,57 +143,6 @@ func (s *Store) UseNonce(ctx context.Context, deviceID, nonce string) error {
 	return nil
 }
 
-func (s *Store) ListAllowedSenders(ctx context.Context, merchantID string) ([]AllowedSender, error) {
-	rows, err := s.pool.Query(ctx,
-		`SELECT id::text, provider, sender_id, created_at FROM allowed_senders
-		 WHERE merchant_id = $1 ORDER BY provider, sender_id`, merchantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	senders := []AllowedSender{}
-	for rows.Next() {
-		var sender AllowedSender
-		if err := rows.Scan(&sender.ID, &sender.Provider, &sender.SenderID, &sender.AddedAt); err != nil {
-			return nil, err
-		}
-		senders = append(senders, sender)
-	}
-	return senders, rows.Err()
-}
-
-func (s *Store) AddAllowedSender(ctx context.Context, merchantID, provider, senderID string) (AllowedSender, error) {
-	var sender AllowedSender
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO allowed_senders (id, merchant_id, provider, sender_id)
-		 VALUES ($1, $2, $3, $4)
-		 ON CONFLICT DO NOTHING
-		 RETURNING id::text, provider, sender_id, created_at`,
-		uuid.NewString(), merchantID, provider, senderID).
-		Scan(&sender.ID, &sender.Provider, &sender.SenderID, &sender.AddedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return AllowedSender{}, ErrConflict
-	}
-	return sender, err
-}
-
-func (s *Store) DeleteAllowedSender(ctx context.Context, merchantID, id string) error {
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM allowed_senders WHERE id = $1 AND merchant_id = $2`, id, merchantID)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-func (s *Store) SenderAllowed(ctx context.Context, merchantID, provider, senderID string) (bool, error) {
-	var exists bool
-	err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM allowed_senders
-		 WHERE merchant_id = $1 AND provider = $2 AND lower(sender_id) = lower($3))`,
-		merchantID, provider, strings.TrimSpace(senderID)).Scan(&exists)
-	return exists, err
-}
+// The previous allowed_senders table is legacy. Trust is now read from
+// trusted_senders, which is written only by a signed device request or by a
+// server administrator. See trusted_sender.go.

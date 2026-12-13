@@ -94,6 +94,21 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParse(
     to_jstring(env, &json)
 }
 
+/// Provider aware parse. The provider comes from the trusted sender record on
+/// the phone, so the rules used for a message are the ones for the address the
+/// message actually arrived from.
+#[no_mangle]
+pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParseProvider(
+    env: *mut JNIEnv,
+    _this: JObject,
+    provider: JString,
+    body: JString,
+) -> JString {
+    let parsed = crate::parser::parse_provider(&from_jstring(env, provider), &from_jstring(env, body));
+    let json = serde_json::to_string(&parsed).unwrap_or_else(|_| "{}".to_string());
+    to_jstring(env, &json)
+}
+
 #[no_mangle]
 pub extern "C" fn Java_bd_paylix_app_RustCore_paylixUpload(
     env: *mut JNIEnv,

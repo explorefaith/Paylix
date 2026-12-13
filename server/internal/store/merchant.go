@@ -24,10 +24,13 @@ func (s *Store) CreateMerchantWithProfile(ctx context.Context, email, passwordHa
 			country, city, address, website, tax_id,
 			legal_document_name, legal_document_type, profile_completed)
 		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
-		 RETURNING id::text, email, full_name, username, dob, gender,
-			business_type, business_name, whatsapp_number, phone_number,
-			country, city, address, website, tax_id,
-			legal_document_name, legal_document_type, profile_completed, created_at`,
+		 RETURNING id::text, email,
+			COALESCE(full_name, ''), COALESCE(username, ''), dob, COALESCE(gender, ''),
+			COALESCE(business_type, ''), COALESCE(business_name, ''), COALESCE(whatsapp_number, ''),
+			COALESCE(phone_number, ''), COALESCE(country, ''), COALESCE(city, ''),
+			COALESCE(address, ''), COALESCE(website, ''), COALESCE(tax_id, ''),
+			COALESCE(legal_document_name, ''), COALESCE(legal_document_type, ''),
+			profile_completed, created_at`,
 		id, email, passwordHash,
 		nullString(p.FullName), nullString(p.Username), p.DateOfBirth, nullString(p.Gender),
 		nullString(p.BusinessType), nullString(p.BusinessName), nullString(p.WhatsAppNumber), nullString(p.PhoneNumber),

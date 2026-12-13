@@ -13,6 +13,7 @@ object RustCore {
 
     external fun paylixPing(): String
     external fun paylixParse(body: String): String
+    external fun paylixParseProvider(provider: String, body: String): String
     external fun paylixUpload(
         settingsJson: String,
         provider: String,
@@ -35,6 +36,11 @@ object RustCore {
         .put("server_url", settings.serverUrl)
         .put("device_id", settings.deviceId)
         .put("secret", settings.secret)
+        // The server records the configuration version with every message, so
+        // evidence can be tied to the exact phone configuration that produced it.
+        .put("config_version", settings.configVersion)
+        .put("app_version", AppInfo.VERSION)
+        .put("monitoring_enabled", settings.enabled)
         .toString()
 
     /** 2xx = delivered. 401/403/422 = final drop. Everything else = retry later. */
@@ -70,24 +76,55 @@ object RustCore {
         }
     }
 
-    fun parse(body: String): ParsedPayment {
+    /**
+     * Provider aware parse. The provider comes from the trusted sender record,
+     * so the rules used are the ones for the address the message arrived from.
+     * Returns null when the Rust core is unavailable, so the caller can use the
+     * Kotlin fallback.
+     */
+    fun parse(provider: String, body: String): ParsedPayment? {
         return try {
-            val json = JSONObject(paylixParse(body))
-            ParsedPayment(
-                amount = json.optString("amount").takeIf { it.isNotEmpty() && it != "null" },
-                trxId = json.optString("trx_id").takeIf { it.isNotEmpty() && it != "null" },
-                reference = json.optString("reference").takeIf { it.isNotEmpty() && it != "null" },
-            )
+            decode(paylixParseProvider(provider, body))
+        } catch (_: UnsatisfiedLinkError) {
+            null
         } catch (_: Exception) {
-            ParsedPayment(null, null, null)
+            null
         }
+    }
+
+    /** Provider agnostic parse: each provider's rules are tried in turn. */
+    fun parse(body: String): ParsedPayment? {
+        return try {
+            decode(paylixParse(body))
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun decode(json: String): ParsedPayment {
+        val value = JSONObject(json)
+        return ParsedPayment(
+            provider = value.optString("provider").takeIf { it.isNotEmpty() && it != "null" },
+            amount = value.optString("amount").takeIf { it.isNotEmpty() && it != "null" },
+            trxId = value.optString("trx_id").takeIf { it.isNotEmpty() && it != "null" },
+            reference = value.optString("reference").takeIf { it.isNotEmpty() && it != "null" },
+            senderNumber = value.optString("sender_number").takeIf { it.isNotEmpty() && it != "null" },
+            received = value.optBoolean("received", false),
+            error = value.optString("error").takeIf { it.isNotEmpty() && it != "null" },
+        )
     }
 }
 
 enum class UploadOutcome { DELIVERED, DROP, RETRY }
 
 data class ParsedPayment(
-    val amount: String?,
-    val trxId: String?,
-    val reference: String?,
+    val provider: String? = null,
+    val amount: String? = null,
+    val trxId: String? = null,
+    val reference: String? = null,
+    val senderNumber: String? = null,
+    val received: Boolean = false,
+    val error: String? = null,
 )

@@ -33,6 +33,17 @@ class DeviceState(
     var error by mutableStateOf<String?>(null)
     val permissionsReady: Boolean get() = permissions?.sms == true && permissions?.notifications == true
 
+    /** The trusted sender list, as the server holds it. */
+    var senders by mutableStateOf<List<AllowedSender>>(emptyList())
+    /** The provider catalog the server publishes. */
+    var providers by mutableStateOf<List<ProviderInfo>>(emptyList())
+    /** The trusted sender change history. */
+    var history by mutableStateOf<List<ConfigChange>>(emptyList())
+    /** The server's view of this phone and its payments. */
+    var summary by mutableStateOf<DeviceSummary?>(null)
+    var sendersBusy by mutableStateOf(false)
+    var sendersError by mutableStateOf<String?>(null)
+
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var timerJob: Job? = null
 
@@ -54,6 +65,7 @@ class DeviceState(
 
     fun start() {
         refresh(silent = false)
+        loadServerState()
         timerJob?.cancel()
         timerJob = scope.launch {
             while (isActive) {
@@ -88,11 +100,149 @@ class DeviceState(
         }
     }
 
+    /**
+     * Loads the trusted senders, the provider catalog, the change history and the
+     * server summary. The server is the only judge of trust, so this list is
+     * mirrored from it rather than decided on the phone.
+     */
+    fun loadServerState(includeHistory: Boolean = false) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val current = LocalStore.settings(appContext) ?: return@launch
+                val deviceConfig = config
+                val freshProviders = runCatching { ApiClient.providers(deviceConfig) }.getOrDefault(providers)
+                val freshSenders = ApiClient.senders(deviceConfig)
+                val freshSummary = runCatching { ApiClient.summary(deviceConfig) }.getOrNull()
+                val freshHistory = if (includeHistory) {
+                    runCatching { ApiClient.configHistory(deviceConfig) }.getOrDefault(history)
+                } else {
+                    history
+                }
+                // Keep the local receive path in step with the server list, so a
+                // message from a paused sender is not queued on the phone.
+                val keys = freshSenders.filter { it.active }.map { it.key }
+                LocalStore.setSenders(appContext, keys)
+                LocalStore.setEnabled(appContext, current.enabled)
+                val version = freshSummary?.configVersion ?: config.configVersion
+                LocalStore.setConfigVersion(appContext, version)
+                withContext(Dispatchers.Main) {
+                    providers = freshProviders
+                    senders = freshSenders
+                    summary = freshSummary
+                    history = freshHistory
+                    sendersError = null
+                    config = config.copyWith(senderIds = keys, configVersion = version)
+                }
+            } catch (exception: ApiException) {
+                withContext(Dispatchers.Main) { sendersError = exception.message }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { sendersError = "Could not load the trusted senders." }
+            }
+        }
+    }
+
+    /**
+     * Adds the chosen senders to the trusted list on the server.
+     *
+     * The result arrives through [sendersBusy] and [sendersError]; [onDone] runs
+     * on the main thread once the call has finished, so a screen can close itself
+     * only after the server has accepted the change.
+     */
+    fun addSenders(chosen: List<Pair<String, String>>, source: String, onDone: (Boolean) -> Unit = {}) {
+        if (sendersBusy) return
+        sendersBusy = true
+        scope.launch {
+            var ok = false
+            try {
+                val update = withContext(Dispatchers.IO) {
+                    ApiClient.setSenders(config, chosen, "add", source)
+                }
+                withContext(Dispatchers.IO) {
+                    LocalStore.setSenders(appContext, update.senders.filter { it.active }.map { it.key })
+                    LocalStore.setConfigVersion(appContext, update.configVersion)
+                }
+                withContext(Dispatchers.Main) {
+                    senders = update.senders
+                    config = config.copyWith(configVersion = update.configVersion)
+                    sendersError = null
+                }
+                ok = true
+                refresh(silent = true)
+            } catch (exception: ApiException) {
+                withContext(Dispatchers.Main) { sendersError = exception.message }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { sendersError = "Could not save the trusted senders." }
+            } finally {
+                withContext(Dispatchers.Main) { sendersBusy = false }
+                onDone(ok)
+            }
+        }
+    }
+
+    /** Removes one sender from the trusted list. */
+    fun removeSender(id: String) {
+        if (sendersBusy) return
+        sendersBusy = true
+        scope.launch {
+            try {
+                val version = withContext(Dispatchers.IO) { ApiClient.deleteSender(config, id) }
+                val updated = withContext(Dispatchers.IO) {
+                    ApiClient.senders(config)
+                }
+                withContext(Dispatchers.IO) {
+                    LocalStore.setSenders(appContext, updated.filter { it.active }.map { it.key })
+                    LocalStore.setConfigVersion(appContext, version)
+                }
+                withContext(Dispatchers.Main) {
+                    senders = updated
+                    config = config.copyWith(configVersion = version)
+                    sendersError = null
+                }
+                refresh(silent = true)
+            } catch (exception: ApiException) {
+                withContext(Dispatchers.Main) { sendersError = exception.message }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { sendersError = "Could not remove the sender." }
+            } finally {
+                withContext(Dispatchers.Main) { sendersBusy = false }
+            }
+        }
+    }
+
+    /** Pauses or resumes one sender without losing its history. */
+    fun setSenderStatus(id: String, status: String) {
+        if (sendersBusy) return
+        sendersBusy = true
+        scope.launch {
+            try {
+                val version = withContext(Dispatchers.IO) { ApiClient.setSenderStatus(config, id, status) }
+                val updated = withContext(Dispatchers.IO) { ApiClient.senders(config) }
+                withContext(Dispatchers.IO) {
+                    LocalStore.setSenders(appContext, updated.filter { it.active }.map { it.key })
+                    LocalStore.setConfigVersion(appContext, version)
+                }
+                withContext(Dispatchers.Main) {
+                    senders = updated
+                    config = config.copyWith(configVersion = version)
+                    sendersError = null
+                }
+                refresh(silent = true)
+            } catch (exception: ApiException) {
+                withContext(Dispatchers.Main) { sendersError = exception.message }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { sendersError = "Could not change the sender." }
+            } finally {
+                withContext(Dispatchers.Main) { sendersBusy = false }
+            }
+        }
+    }
+
     fun readPermissions(): PermissionState {
         val sms = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
         val notifications = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        return PermissionState(sms = sms, notifications = notifications)
+        val inbox = ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+        return PermissionState(sms = sms, notifications = notifications, inbox = inbox)
     }
 
     fun toggleForwarding() {

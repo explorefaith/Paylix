@@ -23,6 +23,9 @@ In scope:
 - A malicious webhook URL used to reach internal services.
 - Forged or replayed webhook deliveries.
 - SMS spoofing and malformed payment messages.
+- A modified app or a stolen local config trying to add a trusted sender.
+- A client trying to set a payment status directly.
+- Reusing one payment across two orders or two merchants.
 - Accidental leakage through logs, caching or browser APIs.
 
 Out of scope for this MVP:
@@ -92,6 +95,35 @@ Out of scope for this MVP:
   `already_used`.
 - Repeating an order returns the stored result.
 
+### Monitoring trust, evidence and fraud
+
+- **Trust has one source of truth.** `trusted_senders` is written only by a signed device request, a
+  server administrator or the one-time migration. `POST`/`DELETE /v1/allowed-senders` now return
+  **403** and are audited as `trusted_sender.web_write_refused`, so the website cannot widen trust.
+  A modified local app config cannot add a new sender either: the server rechecks its own list.
+- **The originating address decides the provider**, never the message text, so a body that names a
+  different provider is not trusted.
+- **Evidence before status.** Every claim writes an `sms_evidence` row that records the device
+  configuration version, whether the signature was verified, the sender-trust and
+  address/provider-match decisions and the parse result. A payment only leaves `SMS_RECEIVED` through
+  a server-side rule.
+- **The client can never set a payment state.** No endpoint writes a state; a direct
+  `POST /v1/transactions/...` is a 405/404. Manual review is the only path from `UNDER_REVIEW` to
+  `VERIFIED`, and an approval must carry an independent verification reference of at least four
+  characters — a merchant's word alone is not enough.
+- **Quarantine restricts the payer.** A `critical` or `high` event with observed evidence restricts
+  the payer so it cannot approve automatically again. Only a keyed hash and a masked display form are
+  stored (`0191*****11`); the number itself is never stored. An approved review lifts the restriction.
+- **Fingerprints stop reuse.** A duplicate claim is quarantined, and the same fingerprint under
+  another merchant is flagged as cross-merchant reuse. Cross-merchant matching returns a boolean, so
+  it never reveals another merchant's data.
+- **An untrusted sender's text is not retained.** The 422 receipt is recorded, a fraud event is
+  written, and the message body is never encrypted or stored.
+- **Every trust change is audited and versioned.** Each device write bumps `devices.config_version`
+  and appends an `audit_logs` row, so evidence can be tied to the configuration that produced it.
+- **Dashboard reads and writes are merchant-scoped**, CSRF-protected on writes, validated (unknown
+  JSON fields are refused) and audited. Every statistic comes from a real query.
+
 ### Data at rest and retention
 
 - Raw SMS content is encrypted with AES-GCM before insert. A merchant-specific associated-data value
@@ -120,6 +152,9 @@ Out of scope for this MVP:
 ### Device pairing and local app data
 
 - The Android app drops OTP and PIN messages and non-allowlisted senders before queueing.
+- `READ_SMS` is requested for one purpose only: the inbox reader projects **only** the address and
+  date columns, so the message body is never read, shown or uploaded. The seller picks the senders to
+  trust; the server validates every address before it becomes trusted.
 - The local queue is encrypted with a key in Android Keystore and capped at 1,000 messages.
 - The device secret is encrypted with Android Keystore for the native service and also kept in
   the native Android Keystore for the UI.
@@ -163,12 +198,27 @@ Out of scope for this MVP:
    Next.js bootstrap scripts.
 6. **The Android local queue was unbounded.** It is now capped at 1,000 messages, with a generic log
    when the oldest is dropped.
+7. **The website could widen payment trust.** `POST`/`DELETE /v1/allowed-senders` let the site add or
+   remove a trusted sender. Both now return 403, are audited, and sender configuration moved to the
+   Android app.
+8. **The app dropped Rocket messages.** The SMS receiver accepted only `bkash` and `nagad`, so a
+   trusted Rocket sender's messages were silently discarded. It now accepts every provider the
+   catalog and parsers know.
+9. **A phone retry could look like fraud.** An identical upload retry originally created a second
+   evidence row. The fingerprint is now unique per merchant and an identical retry is idempotent.
 
 ## Known gaps and launch risks
 
-- **Real provider samples are missing.** The bKash and Nagad regexes are unconfirmed. Sender IDs,
+- **Real provider samples are missing.** The bKash, Nagad and Rocket regexes are unconfirmed, and the
+  `sender_addresses` published in the provider catalog are unverified placeholders. Sender IDs,
   wording and formats vary. Do not use the parser to make live shipment decisions until a set of
-  anonymized real messages is tested and the regexes are frozen.
+  anonymized real messages is tested and the regexes and addresses are frozen.
+- **`READ_SMS` is a Play-restricted permission.** Google Play is likely to refuse distribution, so the
+  realistic channel is a sideload or an enterprise install. The inbox reader never reads message
+  bodies, but the permission itself is broad.
+- **Trust is declared by the phone.** A modified client can mark any address trusted for itself. The
+  server rejects a disabled sender and rechecks its own list, but it cannot verify that a sender was
+  really chosen by the seller on a genuine device.
 - **No independent security audit.** This self-review is not enough for a service that touches
   payments.
 - **Legal review is incomplete.** The policy is a draft. The service model, provider terms, data

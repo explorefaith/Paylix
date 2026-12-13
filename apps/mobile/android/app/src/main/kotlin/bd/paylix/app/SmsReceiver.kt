@@ -28,8 +28,10 @@ class SmsReceiver : BroadcastReceiver() {
         if (sender.isBlank() || body.isBlank()) return
         if (sensitive.containsMatchIn(body)) return
         val allowed = settings.senders.firstOrNull { it.substringAfter(':', "").equals(sender, ignoreCase = true) } ?: return
-        val provider = allowed.substringBefore(':')
-        if (provider != "bkash" && provider != "nagad") return
+        val provider = allowed.substringBefore(':').lowercase()
+        // Every provider the server catalog and the parsers know, not a hardcoded
+        // pair: a trusted Rocket sender must not be dropped on the phone.
+        if (provider !in PaymentParsing.TRUSTED_PROVIDERS) return
         val receivedAt = timestamp(messages.minOf { it.timestampMillis })
         val id = QueueStore.add(context, provider, sender, body, receivedAt)
         MessageStore.add(context, id, provider, sender, body, receivedAt)

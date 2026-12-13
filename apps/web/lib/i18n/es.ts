@@ -61,7 +61,7 @@ export const es: Dict = {
   "showcase.title": "Potente en el móvil, cuidadosa con tus datos.",
   "showcase.lede":
     "Conecta el teléfono que ya llevas. La app muestra qué leyó, qué envió y qué guardó, en lenguaje sencillo.",
-  "showcase.1": "Una lista de remitentes que tú controlas, no un escaneo de toda la bandeja.",
+  "showcase.1": "Una lista de remitentes que eliges desde la bandeja. Solo se leen esos remitentes.",
   "showcase.2": "Una notificación visible mientras el servicio funciona.",
   "showcase.3": "Una cola cifrada, para que una señal perdida no pierda un pago.",
   "showcase.4": "Los mensajes originales se borran del servidor a los 30 días.",
@@ -98,7 +98,7 @@ export const es: Dict = {
   "steps.1.body": "Escanea un código de una sola vez desde el panel. El código caduca en cinco minutos.",
   "steps.2.title": "Permite tus remitentes",
   "steps.2.body":
-    "Añade los remitentes de bKash o Nagad en los que confías. Todo lo demás se queda en el teléfono.",
+    "Elige en la app los remitentes en los que confías. Los mensajes de cualquier otro no se leen.",
   "steps.3.title": "Empieza a verificar",
   "steps.3.body": "Tu tienda pregunta a la API y Paylix responde con el mensaje de tu teléfono.",
 
@@ -146,10 +146,10 @@ export const es: Dict = {
   "footer.built": "Hecho en Bangladés. En desarrollo temprano.",
 
   "auth.loginTitle": "Entra en Paylix.",
-  "auth.loginIntro": "Tus dispositivos, tu lista de remitentes y tus claves API te esperan.",
+  "auth.loginIntro": "Tus dispositivos, tu actividad de pagos y tus claves API te esperan.",
   "auth.registerTitle": "Crea tu cuenta.",
   "auth.registerIntro":
-    "Una cuenta guarda tus dispositivos, remitentes permitidos y claves API. Paylix está en desarrollo temprano.",
+    "Una cuenta guarda tus dispositivos, tu actividad de pagos y tus claves API. Paylix está en desarrollo temprano.",
   "auth.email": "Correo",
   "auth.password": "Contraseña",
   "auth.hint": "Usa al menos 12 caracteres. No se muestra nada dos veces.",

@@ -15,6 +15,7 @@ data class PaymentRecord(
     val receivedAt: String,
     val status: String,
     val attempts: Int,
+    val parseError: String? = null,
 )
 
 object MessageStore {
@@ -27,7 +28,7 @@ object MessageStore {
 
     @Synchronized
     fun add(context: Context, id: String, provider: String, senderId: String, body: String, receivedAt: String) {
-        val parsed = if (RustCore.available()) RustCore.parse(body) else PaymentParser.parse(body)
+        val parsed = PaymentParsing.parse(provider, body)
         val records = read(context).toMutableList()
         records.add(
             0,
@@ -41,6 +42,7 @@ object MessageStore {
                 receivedAt = receivedAt,
                 status = "waiting",
                 attempts = 0,
+                parseError = parsed.error,
             ),
         )
         while (records.size > maxRecords) records.removeAt(records.lastIndex)
@@ -81,6 +83,7 @@ object MessageStore {
                     receivedAt = item.optString("received_at", ""),
                     status = item.optString("status", "waiting"),
                     attempts = item.optInt("attempts", 0),
+                    parseError = item.optString("parse_error", "").takeIf { it.isNotEmpty() },
                 )
             }
         } catch (exception: Exception) {
@@ -103,7 +106,8 @@ object MessageStore {
                     .put("reference", record.reference ?: "")
                     .put("received_at", record.receivedAt)
                     .put("status", record.status)
-                    .put("attempts", record.attempts),
+                    .put("attempts", record.attempts)
+                    .put("parse_error", record.parseError ?: ""),
             )
         }
         prefs(context).edit().putString(key, LocalCipher.encrypt(array.toString())).commit()

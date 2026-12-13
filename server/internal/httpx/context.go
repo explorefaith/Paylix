@@ -24,8 +24,9 @@ type sessionState struct {
 }
 
 type deviceState struct {
-	ID         string
-	MerchantID string
+	ID            string
+	MerchantID    string
+	ConfigVersion int
 }
 
 func withSession(ctx context.Context, session sessionState) context.Context {

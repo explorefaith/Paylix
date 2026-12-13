@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only instrumentation used to review the UI on an emulator.
+     This file is part of the debug source set and is never merged into a
+     release build. Delete it together with DevSeedProvider.kt. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="bd.paylix.app.DevSeedProvider"
+            android:authorities="bd.paylix.app.devseed"
+            android:exported="false"
+            android:initOrder="10000" />
+    </application>
+</manifest>

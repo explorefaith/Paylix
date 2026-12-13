@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +38,11 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)? = null) {
+fun TopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -46,7 +52,8 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.ink)
             }
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, color = palette.ink)
+        Text(title, style = MaterialTheme.typography.titleLarge, color = palette.ink, modifier = Modifier.weight(1f))
+        if (actions != null) actions()
     }
 }
 
@@ -451,11 +458,97 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(Modifier.weight(1f), "Today", state.todayMessages.size.toString(), palette.bronzeSoft, palette.bronze)
-                StatCard(Modifier.weight(1f), "Forwarded", state.forwardedCount.toString(), palette.pineSoft, palette.pine)
-                StatCard(Modifier.weight(1f), "Queued", state.queued.toString(), palette.tint, palette.inkSoft)
+
+            // What the server has verified for this account, taken from the
+            // server counters rather than estimated on the phone.
+            val summary = state.summary
+            SectionHeading("Payment activity", null)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatCard(
+                    Modifier.weight(1f),
+                    "Verified",
+                    (summary?.verifiedPayments ?: 0).toString(),
+                    palette.pineSoft,
+                    palette.pine,
+                )
+                StatCard(
+                    Modifier.weight(1f),
+                    "Messages read",
+                    (summary?.smsTotal ?: state.messages.size).toString(),
+                    palette.bronzeSoft,
+                    palette.bronze,
+                )
+                StatCard(
+                    Modifier.weight(1f),
+                    "Queued here",
+                    state.queued.toString(),
+                    palette.tint,
+                    palette.inkSoft,
+                )
             }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatCard(
+                    Modifier.weight(1f),
+                    "Rejected senders",
+                    (summary?.senderRejected ?: state.rejectedCount).toString(),
+                    palette.tint,
+                    palette.clay,
+                )
+                StatCard(
+                    Modifier.weight(1f),
+                    "Under review",
+                    (summary?.underReview ?: 0).toString(),
+                    palette.bronzeSoft,
+                    palette.bronze,
+                )
+                StatCard(
+                    Modifier.weight(1f),
+                    "Trusted senders",
+                    (summary?.activeSenders ?: state.senders.count { it.active }).toString(),
+                    palette.pineSoft,
+                    palette.pine,
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+            SectionHeading("Account and device", null)
+            Spacer(Modifier.height(8.dp))
+            PaylixCard(Modifier.fillMaxWidth()) {
+                InfoLine("Connected merchant", summary?.merchantEmail ?: "Signed in on this phone")
+                HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
+                InfoLine("Registered device", summary?.deviceName?.takeIf { it.isNotEmpty() } ?: state.config.deviceName)
+                HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
+                InfoLine("Monitoring", monitoringLabel(state))
+                HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
+                InfoLine("Last server sync", summary?.lastSyncAt?.let { formatIsoSync(it) } ?: "Not yet")
+                HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
+                InfoLine("Configuration version", state.config.configVersion.toString())
+            }
+
+            if ((summary?.underReview ?: 0) > 0 || (summary?.openFraudEvents ?: 0) > 0) {
+                Spacer(Modifier.height(12.dp))
+                Notice(
+                    Icons.Filled.ReportProblem,
+                    buildString {
+                        if ((summary?.underReview ?: 0) > 0) {
+                            append("${summary?.underReview} payment(s) are waiting for your review in the dashboard.")
+                        }
+                        if ((summary?.openFraudEvents ?: 0) > 0) {
+                            if (isNotEmpty()) append(" ")
+                            append("${summary?.openFraudEvents} suspicious event(s) are recorded.")
+                        }
+                    },
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
             SectionHeading("Recent activity", if (state.messages.isEmpty()) null else "See all", onOpenMessages)
             Spacer(Modifier.height(8.dp))
@@ -497,12 +590,67 @@ fun HomeScreen(
     }
 }
 
+/** The monitoring state as a sentence a merchant can act on. */
+private fun monitoringLabel(state: DeviceState): String {
+    if (state.permissions?.sms != true || state.permissions?.notifications != true) {
+        return "Blocked by Android permissions"
+    }
+    if (!state.running) return "Paused on this phone"
+    val summary = state.summary
+    return when (summary?.monitoringState) {
+        "monitoring" -> "Monitoring, last sync ${summary.lastSyncAt?.let { formatIsoSync(it) } ?: "just now"}"
+        "never_synced" -> "Monitoring, waiting for the first sync"
+        "monitoring_off" -> "Monitoring is switched off"
+        else -> "Monitoring"
+    }
+}
+
+private fun formatIsoSync(value: String): String {
+    return try {
+        val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+        parser.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val date = parser.parse(value.take(19)) ?: return value
+        return formatTime(date)
+    } catch (_: Exception) {
+        value
+    }
+}
+
+/**
+ * One label/value pair. The two sides get a fixed share of the row: without it
+ * a long value claims its whole intrinsic width and squeezes the label down to
+ * a few pixels, which wraps the label one character per line.
+ */
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkSoft,
+            modifier = Modifier.weight(0.42f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.ink,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.58f),
+        )
+    }
+}
+
 @Composable
 private fun StatCard(modifier: Modifier, label: String, value: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(LocalAdaptive.current.cardPad * 0.75f),
+        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(bg).padding(LocalAdaptive.current.cardPad * 0.75f),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Two lines, because "Trusted senders" and "Rejected senders" do not fit
+        // on one line at three columns on a 360dp phone, and an ellipsis there
+        // would read as "Trusted send…".
+        Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.headlineSmall, color = palette.ink)
     }
@@ -717,110 +865,6 @@ private fun StepRow(number: String, text: String) {
         ) { Text(number, style = MaterialTheme.typography.labelSmall, color = palette.ink) }
         Spacer(Modifier.width(12.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = palette.inkSoft, modifier = Modifier.weight(1f))
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SmsConfigScreen(config: DeviceConfig, onBack: () -> Unit, onSaved: (DeviceConfig) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var senders by remember { mutableStateOf<List<AllowedSender>>(emptyList()) }
-    var selected by remember { mutableStateOf(config.senderIds.toSet()) }
-    var loading by remember { mutableStateOf(true) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    fun load() {
-        loading = true
-        error = null
-        scope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) { ApiClient.senders(config) }
-                senders = result
-                val keys = result.map { it.key }.toSet()
-                selected = selected.intersect(keys)
-            } catch (e: ApiException) {
-                error = e.message
-            } catch (_: Exception) {
-                error = "Could not load the sender list."
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) { load() }
-
-    Column(Modifier.fillMaxSize()) {
-        TopBar("SMS configuration", onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("Allowed senders", style = MaterialTheme.typography.headlineMedium, color = palette.ink)
-            Spacer(Modifier.height(4.dp))
-            Text("Add or remove senders in your Paylix dashboard, then refresh here.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
-            Spacer(Modifier.height(14.dp))
-            if (loading) {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = palette.bronze) }
-            } else if (senders.isEmpty()) {
-                PaylixCard(Modifier.fillMaxWidth()) {
-                    Text("No sender is allowed in your Paylix account yet. Add one on the dashboard, then refresh.", style = MaterialTheme.typography.bodyMedium, color = palette.inkSoft)
-                }
-            } else {
-                PaylixCard(Modifier.fillMaxWidth()) {
-                    Column {
-                        senders.forEachIndexed { index, sender ->
-                            if (index > 0) HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 52.dp))
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    selected = if (selected.contains(sender.key)) selected - sender.key else selected + sender.key
-                                }.padding(horizontal = 8.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = selected.contains(sender.key),
-                                    onCheckedChange = { checked ->
-                                        selected = if (checked) selected + sender.key else selected - sender.key
-                                    },
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(sender.senderId, style = MaterialTheme.typography.titleMedium, color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(sender.providerName, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (error != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(error!!, color = palette.clay, style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { load() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Text("Refresh sender list", color = palette.ink)
-            }
-        }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp).imePadding().navigationBarsPadding()) {
-            Button(
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        val updated = config.copyWith(senderIds = selected.toList())
-                        val ok1 = withContext(Dispatchers.IO) { DeviceStore.save(context, updated) }
-                        val ok2 = withContext(Dispatchers.IO) {
-                            LocalStore.setSenders(context, updated.senderIds)
-                        }
-                        busy = false
-                        if (ok1 && ok2) onSaved(updated) else error = "Could not save the sender list."
-                    }
-                },
-                enabled = !busy && !loading,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.night, contentColor = palette.surface),
-            ) { Text(if (busy) "Saving…" else "Save on this phone") }
-        }
     }
 }
 
@@ -1062,7 +1106,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
                 Text("Paylix", style = MaterialTheme.typography.displayMedium, color = palette.ink)
                 Spacer(Modifier.height(4.dp))
-                Text("Version 0.1.0 · Early development", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
+                Text(AppInfo.VERSION_LABEL, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
             }
             Spacer(Modifier.height(28.dp))
             Text(
@@ -1131,7 +1175,7 @@ fun SettingsScreen(
     data class Entry(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val subtitle: String, val action: () -> Unit)
     val entries = listOf(
         Entry(Icons.Filled.Notifications, "Notifications & service", if (state.running) "Forwarding on · ${state.queued} waiting" else "Forwarding paused", onOpenService),
-        Entry(Icons.Filled.Sms, "SMS configuration", "${state.config.senderIds.size} allowed sender${if (state.config.senderIds.size == 1) "" else "s"}", onOpenSmsConfig),
+        Entry(Icons.Filled.Sms, "SMS Configuration", "${state.senders.count { it.active }} trusted sender${if (state.senders.count { it.active } == 1) "" else "s"}", onOpenSmsConfig),
         Entry(Icons.Filled.Shield, "Security & privacy", "What this phone stores and sends", onOpenSecurity),
         Entry(Icons.Filled.Info, "About Paylix", "Version, independence and support", onOpenAbout),
         Entry(Icons.Filled.PhoneAndroid, "This phone", state.config.deviceName, onOpenAccount),
@@ -1234,7 +1278,7 @@ fun MoreScreen(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("View device details", style = MaterialTheme.typography.labelLarge, color = palette.bronze)
-                Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = palette.bronze, modifier = Modifier.size(16.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.bronze, modifier = Modifier.size(16.dp))
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -1242,7 +1286,7 @@ fun MoreScreen(
         Spacer(Modifier.height(8.dp))
         PaylixCard(Modifier.fillMaxWidth()) {
             Column {
-                SettingTile(Icons.Filled.Sms, "SMS configuration", "Choose the senders this phone may read") { onOpenSmsConfig() }
+                SettingTile(Icons.Filled.Sms, "SMS Configuration", "Choose which payment message sources Paylix monitors") { onOpenSmsConfig() }
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
                 SettingTile(Icons.Filled.FilterAlt, "What Paylix filters out", "OTP, PIN and unknown senders") { showFilter = true }
             }
@@ -1254,7 +1298,7 @@ fun MoreScreen(
             Column {
                 SettingTile(Icons.Filled.Shield, "Security & privacy", "Stored data and local history") { onOpenSecurity() }
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
-                SettingTile(Icons.Filled.Info, "About Paylix", "Version 0.1.0 · Early development") { onOpenAbout() }
+                SettingTile(Icons.Filled.Info, "About Paylix", AppInfo.VERSION_LABEL) { onOpenAbout() }
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -1280,7 +1324,7 @@ fun MoreScreen(
                 Spacer(Modifier.height(14.dp))
                 FilterLine(Icons.Filled.Block, "OTP and PIN messages", "Dropped before upload. They are never sent.")
                 FilterLine(Icons.Filled.PersonOff, "Unknown senders", "Any sender not on your allowlist is ignored.")
-                FilterLine(Icons.Filled.Article, "Message text", "Only amount, TrxID, reference and sender are kept in local history.")
+                FilterLine(Icons.AutoMirrored.Filled.Article, "Message text", "Only amount, TrxID, reference and sender are kept in local history.")
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "The sender list is checked on this phone and again on the Paylix server.",

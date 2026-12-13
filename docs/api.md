@@ -105,7 +105,9 @@ Limits are in memory and reset when the API restarts.
 | Pair device | 15 per 10 minutes per IP |
 | Create API key | 10 per hour per merchant |
 | Device message upload | 120 per minute per device |
+| Trusted sender changes | 60 per minute per device |
 | Store verify | 120 per minute per merchant |
+| Order review | 60 per minute per merchant |
 
 ## Auth endpoints
 
@@ -161,9 +163,15 @@ All of these require a web session. Mutating requests require `X-CSRF-Token`.
     {
       "id": "uuid",
       "name": "Shop phone",
+      "platform": "android",
+      "app_version": "0.3.0",
+      "config_version": 3,
+      "monitoring_enabled": true,
       "last_seen_at": "2026-12-09T12:00:00Z",
+      "last_heartbeat_at": "2026-12-09T11:59:00Z",
       "revoked_at": null,
-      "created_at": "2026-12-01T10:00:00Z"
+      "created_at": "2026-12-01T10:00:00Z",
+      "trusted_sender_count": 3
     }
   ]
 }
@@ -191,26 +199,47 @@ Revokes one device owned by the merchant. Returns 204.
 
 ### GET /v1/allowed-senders
 
+Read-only. The site can no longer change the sender list; see `docs/monitoring.md`.
+
 ```json
 {
+  "trusted_senders": [
+    {
+      "id": "uuid",
+      "provider": "bkash",
+      "sender_id": "bKash",
+      "status": "active",
+      "source": "app_inbox",
+      "provider_confidence": "catalog",
+      "note": null,
+      "device_id": "uuid",
+      "device_name": "Shop phone",
+      "last_seen_at": "2026-12-09T12:00:00Z",
+      "message_count": 12,
+      "created_at": "...",
+      "updated_at": "..."
+    }
+  ],
   "allowed_senders": [
     { "id": "uuid", "provider": "bkash", "sender_id": "bKash", "created_at": "..." }
-  ]
+  ],
+  "managed_by": "android_app"
 }
 ```
 
+`allowed_senders` is the read-only legacy list kept for one release.
+
 ### POST /v1/allowed-senders
 
-```json
-{ "provider": "bkash", "sender_id": "bKash" }
-```
+**403.** Sender configuration is managed from the Paylix Android app; the refusal is audited.
 
-201 with `{ "allowed_sender": { ... } }`. Sender matching is case-insensitive. 409 if it already
-exists.
+```json
+{ "error": "Sender configuration is managed from the Paylix Android app. Open the app, choose SMS Configuration and set the trusted senders there." }
+```
 
 ### DELETE /v1/allowed-senders/{id}
 
-Removes a sender for this merchant. Returns 204.
+**403** with the same message. Use `DELETE /v1/device/trusted-senders/{id}` from the phone instead.
 
 ### GET /v1/api-keys
 
@@ -246,9 +275,10 @@ The `key` value is shown only in this response.
 
 Revokes a key owned by the merchant. Returns 204.
 
-### GET /v1/transactions?limit=50
+### GET /v1/transactions?limit=50&state=UNDER_REVIEW&provider=bkash
 
-Returns up to 100 parsed transactions, newest first.
+Returns up to 100 transactions, newest first. `state` filters by one of the nine payment states and
+`provider` filters by `bkash`, `nagad` or `rocket`; an unknown value is a 400.
 
 ```json
 {
@@ -263,6 +293,14 @@ Returns up to 100 parsed transactions, newest first.
       "occurred_at": "2026-12-09T12:00:00Z",
       "claimed_order_id": "order-8",
       "claimed_at": "2026-12-09T12:00:02Z",
+      "state": "VERIFIED",
+      "risk_score": 0,
+      "risk_level": "none",
+      "confidence": "observed",
+      "fingerprint": "hex",
+      "reviewed_at": null,
+      "review_note": null,
+      "review_verification_ref": null,
       "created_at": "..."
     }
   ]
@@ -316,6 +354,120 @@ Rotates the signing secret and returns it once:
 { "secret": "..." }
 ```
 
+## Monitoring, orders and fraud
+
+All of these require a web session and CSRF on writes. Every read is scoped to the session's merchant
+and every statistic comes from a real query. See `docs/monitoring.md` for the state machine and the
+risk signals.
+
+### GET /v1/dashboard/summary
+
+```json
+{
+  "summary": {
+    "total_transactions": 12, "verified_payments": 8, "pending_payments": 1, "rejected_transactions": 2,
+    "suspicious_transactions": 1, "under_review": 1, "verified_amount_paisa": 1250000,
+    "trusted_senders": 3, "trusted_senders_active": 3, "devices": 1, "devices_monitoring": 1,
+    "open_fraud_events": 2, "restricted_identifiers": 1, "sms_evidence_total": 30,
+    "sender_rejected_evidence": 4, "unparsed_evidence": 6, "verified_orders": 8,
+    "rejected_order_count": 2, "pending_order_count": 1,
+    "device_monitoring_status": "monitoring", "last_device_sync_at": "2026-12-09T12:00:00Z"
+  }
+}
+```
+
+`device_monitoring_status` is `no_device`, `monitoring_off`, `never_synced` or `monitoring`.
+
+### GET /v1/transactions/{id}
+
+The full detail for one transaction.
+
+```json
+{ "transaction": { "...": "..." }, "evidence": [ "..." ], "orders": [ "..." ], "fraud_events": [ "..." ] }
+```
+
+404 if the transaction is not this merchant's.
+
+### GET /v1/evidence?parse_status=rejected&state=SENDER_REJECTED&limit=50
+
+What each message claimed, including rejected senders and unreadable text. `parse_status` is
+`parsed`, `unparsed` or `rejected`.
+
+```json
+{ "evidence": [ { "id": "uuid", "provider": "bkash", "sender_address": "01779469204", "trx_id": null, "amount_paisa": null, "parse_status": "rejected", "rejection_reason": "The sender address is not in the trusted sender list.", "sender_trusted": false, "address_provider_match": false, "risk_level": "critical", "confidence": "observed", "state": "SENDER_REJECTED", "fingerprint": null, "config_version": 3, "device_signature_verified": true, "...": "..." } ] }
+```
+
+### GET /v1/orders?state=UNDER_REVIEW&limit=50
+
+```json
+{ "orders": [ { "order_id": "order-8", "expected_amount_paisa": 125000, "reference": "order-8", "state": "UNDER_REVIEW", "matched_transaction_id": "uuid", "risk_score": 40, "risk_level": "elevated", "reviewed_at": null, "review_note": null, "review_verification_ref": null, "first_seen_at": "...", "updated_at": "..." } ] }
+```
+
+### POST /v1/orders/{id}/review
+
+The **only** path from `UNDER_REVIEW` to `VERIFIED`.
+
+```json
+{ "decision": "approve", "note": "confirmed on the provider statement", "verification_reference": "stmt-2026-12-13-001" }
+```
+
+`decision` is `approve` or `reject`. An `approve` **must** carry a `verification_reference` of at
+least four characters; without it the call is a 400. Returns `{ "order": { ... } }`, audited as
+`order.review.<STATE>`. 404 for an unknown order, 400 for an invalid decision, an unknown JSON field
+or malformed JSON.
+
+### GET /v1/fraud/events?kind=untrusted_sender&state=open&limit=50
+
+`kind` is one of `untrusted_sender`, `duplicate_transaction`, `cross_merchant_reuse`,
+`invalid_format`, `amount_mismatch`, `invalid_reference`, `repeated_suspicious`, `device_integrity`,
+`unusual_pattern`, `restricted_identifier`. `state` is `open`, `resolved` or `dismissed`.
+
+```json
+{ "fraud_events": [ { "id": "uuid", "kind": "untrusted_sender", "severity": "critical", "risk_score": 60, "confidence": "observed", "transaction_id": null, "evidence_id": "uuid", "order_id": null, "provider": "bkash", "identifier_masked": "0177*****04", "detail": { "reason": "..." }, "state": "open", "created_at": "...", "resolved_at": null, "resolution_note": null, "resolution_actor": null } ] }
+```
+
+### POST /v1/fraud/events/{id}/resolve
+
+```json
+{ "state": "resolved", "note": "customer explained it" }
+```
+
+`state` is `resolved` or `dismissed`. Returns `{ "fraud_event": { ... } }` and is audited.
+
+### GET /v1/fraud/restricted?include_lifted=true&limit=50
+
+Restricted payers, shown only as a masked value. Only a `value_hash` and the masked form are stored.
+
+```json
+{ "restricted_identifiers": [ { "id": "uuid", "kind": "payer_number", "value_masked": "0191*****11", "reason": "...", "severity": "high", "source_event_id": "uuid", "created_at": "...", "lifted_at": null, "lifted_by": null, "lift_note": null } ] }
+```
+
+### POST /v1/fraud/restricted/{id}/lift
+
+```json
+{ "note": "approved after the review" }
+```
+
+Returns `{ "restricted_identifier": { ... } }` and is audited. An approved review lifts the payer's
+restrictions automatically.
+
+### GET /v1/audit-logs?subject_type=trusted_sender&limit=50
+
+```json
+{ "audit_logs": [ { "id": "uuid", "actor_type": "device", "actor_id": "uuid", "action": "trusted_sender.added", "subject_type": "trusted_sender", "subject_id": "uuid", "detail": { "sender_id": "bKash", "provider": "bkash" }, "created_at": "..." } ] }
+```
+
+### GET /v1/providers
+
+Read-only provider catalog. There is no write method (a `POST` returns 405).
+
+```json
+{ "providers": [ { "provider": "bkash", "display_name": "bKash", "enabled": true, "sender_addresses": ["bkash", "bKash"], "parser_version": "v1", "min_amount_paisa": 100, "max_amount_paisa": 10000000000, "confirmed": false, "notes": "..." } ] }
+```
+
+`confirmed` is `false` for every provider: no real provider sample has been verified, and the
+published sender addresses are unverified placeholders.
+
 ## Device endpoints
 
 ### POST /v1/pair
@@ -344,17 +496,85 @@ No auth. Uses the one-time code. Rate limited by IP.
 The code is consumed on success. The secret is returned only in this response. A used, expired or
 unknown code returns 401 with one generic message.
 
-### GET /v1/device/senders
+### GET /v1/device/senders and GET /v1/device/trusted-senders
 
-Signed device request. Returns the merchant's current allowed senders, so the app can filter SMS on
-the phone and show the list to the seller. The app may choose a subset. The server always rechecks
-the full list.
+Signed device request. Returns the merchant's trusted senders so the app can filter SMS on the phone
+and show the list to the seller. The server always rechecks the list, so a modified local config
+cannot add trust.
 
 ```json
 {
-  "allowed_senders": [
-    { "id": "uuid", "provider": "bkash", "sender_id": "bKash", "created_at": "..." }
+  "trusted_senders": [
+    { "id": "uuid", "provider": "bkash", "sender_id": "bKash", "status": "active", "source": "app_inbox", "provider_confidence": "catalog", "device_id": "uuid", "last_seen_at": "...", "message_count": 12, "created_at": "...", "updated_at": "..." }
+  ],
+  "allowed_senders": [ { "id": "uuid", "provider": "bkash", "sender_id": "bKash", "created_at": "..." } ],
+  "config_version": 3
+}
+```
+
+### POST /v1/device/trusted-senders
+
+Signed device request. The only way to write trust. Every call bumps `config_version` and writes an
+audit row.
+
+```json
+{
+  "mode": "replace",
+  "senders": [
+    { "provider": "bkash", "sender_id": "bKash", "source": "app_inbox", "note": "shop phone" }
   ]
+}
+```
+
+`mode` is `add` (default) or `replace`; `replace` disables active rows for this device that are not
+in the new list, except `server_admin` rows. At most 50 senders per call. `source` is `app_inbox` or
+`app_manual`. The server derives the provider from the address and refuses an address that belongs to
+a different provider (`this sender address belongs to <x>, not <y>`).
+
+```json
+{ "trusted_senders": [ "..." ], "allowed_senders": [ "..." ], "config_version": 4, "unconfirmed_count": 0 }
+```
+
+### DELETE /v1/device/trusted-senders/{id}
+
+Signed device request. Removes one sender for this device. Returns
+`{ "removed": "uuid", "config_version": 5 }`. 404 if the sender is unknown.
+
+### POST /v1/device/trusted-senders/{id}/status
+
+Signed device request. Pauses or resumes a sender.
+
+```json
+{ "status": "disabled" }
+```
+
+`status` is `active` or `disabled`. A disabled sender stops being trusted. Returns
+`{ "trusted_sender": { ... }, "config_version": 6 }`.
+
+### GET /v1/device/trusted-senders/history
+
+Signed device request. Returns `{ "history": [ { "id": "uuid", "actor_type": "device", "action": "trusted_sender.added", "detail": { "sender_id": "bKash", "provider": "bkash" }, "created_at": "..." } ] }`.
+
+### GET /v1/device/provider-catalog
+
+Signed device request. Returns `{ "providers": [ ... ] }` with the same shape as `GET /v1/providers`.
+
+### GET /v1/device/summary
+
+Signed device request. The phone's own dashboard, from real queries.
+
+```json
+{
+  "summary": {
+    "device": { "id": "uuid", "name": "Shop phone", "config_version": 3, "last_seen_at": "..." },
+    "merchant_email": "seller@example.com",
+    "trusted_senders": 3, "active_senders": 3,
+    "sms_total": 30, "sms_parsed": 20, "sms_unparsed": 6, "sender_rejected": 4,
+    "verified_payments": 8, "verified_amount_paisa": 1250000, "pending_payments": 1,
+    "rejected_payments": 2, "under_review": 1, "fraud_suspected": 0, "open_fraud_events": 2,
+    "monitoring_state": "monitoring", "recent": [ "..." ]
+  },
+  "server_time": "2026-12-09T12:00:00Z"
 }
 ```
 
@@ -367,11 +587,14 @@ Signed device request.
   "provider": "bkash",
   "sender_id": "bKash",
   "body": "You have received Tk 1,250.00 from 01700000000. TrxID FAKE12345A. Reference: order-8.",
-  "received_at": "2026-12-09T12:00:00Z"
+  "received_at": "2026-12-09T12:00:00Z",
+  "config_version": 3,
+  "app_version": "0.3.0"
 }
 ```
 
 `received_at` must be RFC3339, not more than 5 minutes in the future, and not older than 30 days.
+`config_version` and `app_version` are optional and are recorded with the evidence.
 
 201:
 
@@ -379,23 +602,43 @@ Signed device request.
 {
   "message_id": "uuid",
   "status": "parsed",
-  "transaction_id": "uuid"
+  "state": "SMS_RECEIVED",
+  "risk_level": "none",
+  "risk_score": 0,
+  "confidence": "observed",
+  "transaction_id": "uuid",
+  "evidence_id": "uuid",
+  "reasons": []
 }
 ```
 
-`status` is `parsed` or `unparsed`. `transaction_id` is omitted for unparsed messages. Unparsed
-messages are stored encrypted for 30 days but can never verify a payment. If the same TrxID arrives
-twice, the second message is accepted and points to the existing transaction.
+`status` is `parsed`, `unparsed` or `rejected`. `transaction_id` is omitted for unparsed messages.
+Unparsed messages are stored encrypted for the retention window but can never verify a payment. An
+identical retry (same body and received time) is idempotent. The provider is taken from the address,
+never the body.
 
-422 if the sender is not allowed or the text looks like an OTP or PIN. Sensitive messages are
-dropped before storage. Other parse failures become `unparsed`; they are not errors.
+422 with a **receipt** (not the usual error envelope) when the sender is not trusted:
+
+```json
+{ "message_id": "uuid", "status": "rejected", "state": "SENDER_REJECTED", "risk_level": "critical", "risk_score": 60, "confidence": "observed", "evidence_id": "uuid", "reasons": ["..."] }
+```
+
+The message text is **not stored**, and a `fraud_events` row is written. The same 422 applies to an
+OTP or PIN message (`message looks like an OTP or PIN and was dropped`) and to a provider that is not
+enabled. Other parse failures become `unparsed`; they are not errors.
 
 ### POST /v1/device/heartbeat
 
-Signed device request. Body must be `{}`.
+Signed device request.
 
 ```json
-{ "ok": true, "server_time": "2026-12-09T12:00:00Z" }
+{ "monitoring_enabled": true, "config_version": 3, "app_version": "0.3.0" }
+```
+
+Every field is optional; `config_version` is raised to the reported value, never lowered.
+
+```json
+{ "ok": true, "server_time": "2026-12-09T12:00:00Z", "config_version": 3 }
 ```
 
 ## Store verification
@@ -421,7 +664,12 @@ Requires `Authorization: Bearer plx_...`.
   "provider": "bkash",
   "trx_id": "FAKE12345A",
   "amount_paisa": 125000,
-  "order_id": "order-8"
+  "order_id": "order-8",
+  "state": "VERIFIED",
+  "risk_level": "none",
+  "risk_score": 0,
+  "confidence": "observed",
+  "reasons": []
 }
 ```
 
@@ -433,9 +681,18 @@ Requires `Authorization: Bearer plx_...`.
 | `not_found` | No transaction with this provider and TrxID exists yet |
 | `amount_mismatch` | The TrxID exists but the requested amount is different |
 | `already_used` | Another order already claimed this TrxID |
+| `under_review` | The payment needs a merchant review before it can be approved |
+| `rejected` | The transaction was already rejected |
+| `fraud_suspected` | The monitoring checks quarantined this payment |
 
 The claim is atomic. When two orders claim one TrxID at the same time, exactly one gets
 `verified` and the other gets `already_used`.
+
+`state` is one of the nine payment states, `risk_level` is `none`, `low`, `medium`, `elevated`,
+`high` or `critical`, and `confidence` is `observed`, `derived`, `inferred` or `unconfirmed`.
+A payment that is `under_review` or `fraud_suspected` is never approved automatically: an approval
+needs `POST /v1/orders/{id}/review` with an independent verification reference. See
+`docs/monitoring.md`.
 
 An order ID is idempotent. A repeat request with the same `order_id` returns the first stored
 result, even if the body changed. `not_found` is also stored, so use a new order ID only when it is

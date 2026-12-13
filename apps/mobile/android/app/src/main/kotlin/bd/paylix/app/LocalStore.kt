@@ -10,6 +10,8 @@ data class DeviceSettings(
     val secret: String,
     val senders: List<String>,
     val enabled: Boolean,
+    /** The server configuration version this phone last saw. */
+    val configVersion: Int = 1,
 )
 
 object LocalStore {
@@ -20,6 +22,7 @@ object LocalStore {
     private const val keySecret = "device_secret"
     private const val keySenders = "senders"
     private const val keyEnabled = "enabled"
+    private const val keyConfigVersion = "config_version"
 
     private fun prefs(context: Context) = context.getSharedPreferences(file, Context.MODE_PRIVATE)
 
@@ -31,6 +34,7 @@ object LocalStore {
             .putString(keySecret, encrypted)
             .putString(keySenders, JSONArray(settings.senders).toString())
             .putBoolean(keyEnabled, settings.enabled)
+            .putInt(keyConfigVersion, settings.configVersion)
             .commit()
     }
 
@@ -52,7 +56,14 @@ object LocalStore {
             Log.w(tag, "Stored sender list could not be read.")
             emptyList()
         }
-        return DeviceSettings(serverUrl, deviceId, secret, senders, prefs.getBoolean(keyEnabled, false))
+        return DeviceSettings(
+            serverUrl,
+            deviceId,
+            secret,
+            senders,
+            prefs.getBoolean(keyEnabled, false),
+            prefs.getInt(keyConfigVersion, 1),
+        )
     }
 
     fun setEnabled(context: Context, enabled: Boolean): Boolean {
@@ -61,6 +72,10 @@ object LocalStore {
 
     fun setSenders(context: Context, senders: List<String>): Boolean {
         return prefs(context).edit().putString(keySenders, JSONArray(senders).toString()).commit()
+    }
+
+    fun setConfigVersion(context: Context, version: Int): Boolean {
+        return prefs(context).edit().putInt(keyConfigVersion, version).commit()
     }
 
     fun clear(context: Context): Boolean {

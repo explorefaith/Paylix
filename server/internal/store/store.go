@@ -96,18 +96,26 @@ type AuthSession struct {
 }
 
 type Device struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	LastSeenAt *time.Time `json:"last_seen_at"`
-	RevokedAt  *time.Time `json:"revoked_at"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID                string     `json:"id"`
+	Name              string     `json:"name"`
+	Platform          string     `json:"platform"`
+	AppVersion        string     `json:"app_version,omitempty"`
+	ConfigVersion     int        `json:"config_version"`
+	MonitoringEnabled bool       `json:"monitoring_enabled"`
+	LastSeenAt        *time.Time `json:"last_seen_at"`
+	LastHeartbeatAt   *time.Time `json:"last_heartbeat_at"`
+	RevokedAt         *time.Time `json:"revoked_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	TrustedSenders    int        `json:"trusted_sender_count"`
 }
 
 type DeviceAuth struct {
-	ID              string
-	MerchantID      string
-	SecretEncrypted []byte
-	RevokedAt       *time.Time
+	ID                string
+	MerchantID        string
+	SecretEncrypted   []byte
+	ConfigVersion     int
+	MonitoringEnabled bool
+	RevokedAt         *time.Time
 }
 
 type APIKey struct {
@@ -121,13 +129,6 @@ type APIKey struct {
 type APIKeyAuth struct {
 	ID         string
 	MerchantID string
-}
-
-type AllowedSender struct {
-	ID       string    `json:"id"`
-	Provider string    `json:"provider"`
-	SenderID string    `json:"sender_id"`
-	AddedAt  time.Time `json:"created_at"`
 }
 
 type MessageRecord struct {
@@ -148,19 +149,32 @@ type TransactionInput struct {
 	SenderNumber string
 	Reference    string
 	OccurredAt   time.Time
+	Fingerprint  string
+	State        string
+	RiskScore    int
+	RiskLevel    string
+	Confidence   string
 }
 
 type Transaction struct {
-	ID             string     `json:"id"`
-	Provider       string     `json:"provider"`
-	TrxID          string     `json:"trx_id"`
-	AmountPaisa    int64      `json:"amount_paisa"`
-	SenderNumber   string     `json:"sender_number"`
-	Reference      string     `json:"reference"`
-	OccurredAt     time.Time  `json:"occurred_at"`
-	ClaimedOrderID *string    `json:"claimed_order_id"`
-	ClaimedAt      *time.Time `json:"claimed_at"`
-	CreatedAt      time.Time  `json:"created_at"`
+	ID                    string     `json:"id"`
+	Provider              string     `json:"provider"`
+	TrxID                 string     `json:"trx_id"`
+	AmountPaisa           int64      `json:"amount_paisa"`
+	SenderNumber          string     `json:"sender_number"`
+	Reference             string     `json:"reference"`
+	OccurredAt            time.Time  `json:"occurred_at"`
+	State                 string     `json:"state"`
+	RiskScore             int        `json:"risk_score"`
+	RiskLevel             string     `json:"risk_level"`
+	Confidence            string     `json:"confidence"`
+	Fingerprint           string     `json:"fingerprint,omitempty"`
+	ClaimedOrderID        *string    `json:"claimed_order_id"`
+	ClaimedAt             *time.Time `json:"claimed_at"`
+	ReviewedAt            *time.Time `json:"reviewed_at"`
+	ReviewNote            string     `json:"review_note,omitempty"`
+	ReviewVerificationRef string     `json:"review_verification_ref,omitempty"`
+	CreatedAt             time.Time  `json:"created_at"`
 }
 
 type Webhook struct {

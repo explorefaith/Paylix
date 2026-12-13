@@ -24,12 +24,24 @@ fn json_error(message: &str) -> String {
     serde_json::json!({ "error": message }).to_string()
 }
 
-/// Parse an SMS body. Returns JSON:
-/// {"amount":"1250.50","amount_paisa":125050,"trx_id":"...","reference":"...","sender_number":"..."}
+/// Parse an SMS body without a known provider: each provider's rules are tried
+/// in turn. Returns JSON with amount, amount_paisa, trx_id, reference,
+/// sender_number and true or false "received".
 #[no_mangle]
 pub extern "C" fn paylix_parse(body: *const c_char) -> *mut c_char {
     let text = from_c(body);
     let parsed = crate::parser::parse(&text);
+    to_c(serde_json::to_string(&parsed).unwrap_or_else(|_| json_error("parse failed")))
+}
+
+/// Parse an SMS body with the named provider's own rules. The provider must come
+/// from the trusted sender record, never from the message body.
+#[no_mangle]
+pub extern "C" fn paylix_parse_provider(
+    provider: *const c_char,
+    body: *const c_char,
+) -> *mut c_char {
+    let parsed = crate::parser::parse_provider(&from_c(provider), &from_c(body));
     to_c(serde_json::to_string(&parsed).unwrap_or_else(|_| json_error("parse failed")))
 }
 

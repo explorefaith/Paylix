@@ -59,7 +59,7 @@ export const en = {
   "showcase.title": "Powerful on mobile, careful with your data.",
   "showcase.lede":
     "Pair the phone you already carry. The app shows what it read, what it sent, and what it kept, in plain language.",
-  "showcase.1": "A sender allowlist you control, not a full inbox scan.",
+  "showcase.1": "A sender allowlist you choose from the inbox. Only those senders are read.",
   "showcase.2": "A visible notification while the service runs.",
   "showcase.3": "An encrypted queue, so a lost signal does not lose a payment.",
   "showcase.4": "Raw messages deleted on the server after 30 days.",
@@ -96,7 +96,7 @@ export const en = {
   "steps.1.body": "Scan a one-time code from the dashboard. The code expires in five minutes.",
   "steps.2.title": "Allow your senders",
   "steps.2.body":
-    "Add the bKash or Nagad sender IDs you trust. Everything else stays on the phone.",
+    "Choose the senders to trust in the app. Messages from anyone else are never read.",
   "steps.3.title": "Start verifying",
   "steps.3.body": "Your store asks the API, and Paylix answers from the message on your phone.",
 
@@ -144,10 +144,10 @@ export const en = {
   "footer.built": "Built in Bangladesh. Early development.",
 
   "auth.loginTitle": "Sign in to Paylix.",
-  "auth.loginIntro": "Your devices, sender list, and API keys are waiting.",
+  "auth.loginIntro": "Your devices, payment activity and API keys are waiting.",
   "auth.registerTitle": "Create your account.",
   "auth.registerIntro":
-    "One account holds your devices, allowed senders, and API keys. Paylix is in early development.",
+    "One account holds your devices, payment activity and API keys. Paylix is in early development.",
   "auth.email": "Email",
   "auth.password": "Password",
   "auth.hint": "Use at least 12 characters. Nothing is shown twice.",

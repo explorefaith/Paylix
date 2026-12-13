@@ -3,17 +3,38 @@
 @tailwind utilities;
 
 :root {
-  --paper: #f7f2e8;
-  --surface: #fffcf5;
-  --ink: #26231e;
+  /* A warm neutral off white: warm enough to feel like paper, not yellow enough
+     to tint the whole interface. The ruled notebook on the landing page keeps its
+     own warmer paper in landing.css, because the notebook is a drawn object. */
+  --paper: #faf8f5;
+  --surface: #fffefc;
+  --ink: #23211d;
   --pen: #8a5c33;
-  --ruled: #e6dcc9;
-  --margin: #a64a2f;
-  --verified: #2c6b4d;
-  --muted: #6f6759;
-  --panel: #efe7d8;
-  --soft: #f2ebdd;
-  --field: #d3c8b4;
+  --ruled: #e8e3db;
+  --margin: #a34a30;
+  --verified: #2f6b4f;
+  --muted: #6b6459;
+  --panel: #f3f0ea;
+  --soft: #f6f4f0;
+  --field: #d9d3c9;
+
+  /* Payment states. Kept apart from the risk scale so a status and a risk level
+     never read as the same thing. */
+  --state-pending: #8a6a2f;
+  --state-progress: #2f5b7a;
+  --state-verified: #2f6b4f;
+  --state-review: #9a6520;
+  --state-rejected: #a34a30;
+  --state-fraud: #8c2f26;
+
+  /* Risk levels, from least to most serious. */
+  --risk-none: #6b6459;
+  --risk-low: #6b7a5a;
+  --risk-medium: #8a6a2f;
+  --risk-elevated: #9a6520;
+  --risk-high: #a3542a;
+  --risk-critical: #8c2f26;
+
   --step-0: 0.875rem;
   --step-1: 1.0625rem;
   --step-2: 1.375rem;
@@ -21,7 +42,9 @@
   --step-4: 2.375rem;
   --step-5: 3.25rem;
   --radius: 24px;
-  --shadow: 0 24px 60px -32px rgba(64, 48, 28, 0.35);
+  --radius-small: 12px;
+  --shadow: 0 20px 48px -30px rgba(58, 48, 36, 0.28);
+  --shadow-raised: 0 2px 4px -2px rgba(58, 48, 36, 0.1), 0 16px 32px -24px rgba(58, 48, 36, 0.22);
   color-scheme: light;
 }
 
@@ -472,6 +495,27 @@ ol {
   border-radius: 2px;
   background: var(--paper);
   color: var(--ink);
+}
+
+/* A field inside a field group is styled by virtue of being a field, so a new
+   screen cannot lose its input boxes by forgetting a class name. */
+.field-group input:not([type="checkbox"]):not([type="radio"]),
+.field-group select,
+.field-group textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--field);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field-group input:not([type="checkbox"]):not([type="radio"]):hover,
+.field-group select:hover,
+.field-group textarea:hover {
+  border-color: var(--muted);
 }
 
 input::placeholder,
@@ -1329,5 +1373,480 @@ textarea::placeholder {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Monitoring dashboard: payment activity, devices, transactions, fraud review.
+   These are the surfaces added for SMS monitoring and payment verification. They
+   reuse the existing tokens so the dashboard keeps one visual identity.
+   --------------------------------------------------------------------------- */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.stat-tile {
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  padding: 16px 18px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.stat-tile .stat-label {
+  color: var(--muted);
+  font-size: var(--step-0);
+  line-height: 1.3;
+}
+
+.stat-tile .stat-value {
+  font-size: var(--step-3);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.stat-tile .stat-note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.stat-tile[data-tone="verified"] .stat-value {
+  color: var(--state-verified);
+}
+
+.stat-tile[data-tone="review"] .stat-value {
+  color: var(--state-review);
+}
+
+.stat-tile[data-tone="rejected"] .stat-value {
+  color: var(--state-rejected);
+}
+
+.stat-tile[data-tone="fraud"] .stat-value {
+  color: var(--state-fraud);
+}
+
+.panel {
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  padding: 20px;
+}
+
+.panel + .panel {
+  margin-top: 16px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.panel-head h2,
+.panel-head h3 {
+  font-size: var(--step-2);
+  font-weight: 500;
+}
+
+.panel-head p {
+  color: var(--muted);
+  font-size: var(--step-0);
+  max-width: 60ch;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.badge[data-tone="neutral"] {
+  color: var(--muted);
+}
+
+.badge[data-tone="pending"] {
+  color: var(--state-pending);
+}
+
+.badge[data-tone="progress"] {
+  color: var(--state-progress);
+}
+
+.badge[data-tone="verified"] {
+  color: var(--state-verified);
+}
+
+.badge[data-tone="review"] {
+  color: var(--state-review);
+}
+
+.badge[data-tone="rejected"] {
+  color: var(--state-rejected);
+}
+
+.badge[data-tone="fraud"] {
+  color: var(--state-fraud);
+}
+
+.badge-plain {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ruled);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.risk-meter {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.risk-meter .risk-bar {
+  flex: none;
+}
+
+.risk-meter .risk-bar {
+  width: 56px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ruled);
+  overflow: hidden;
+}
+
+.risk-meter .risk-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.filter-chip {
+  border: 1px solid var(--ruled);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 14px;
+  font-size: var(--step-0);
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.filter-chip:hover {
+  color: var(--ink);
+  border-color: var(--field);
+}
+
+.filter-chip[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--panel);
+}
+
+.record-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.record[data-severity="critical"],
+.record[data-severity="high"] {
+  border-left: 3px solid var(--state-fraud);
+}
+
+.record[data-severity="elevated"],
+.record[data-severity="medium"] {
+  border-left: 3px solid var(--state-review);
+}
+
+.record-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.record-title {
+  font-weight: 600;
+  font-size: var(--step-1);
+  line-height: 1.3;
+}
+
+.record-reason {
+  color: var(--muted);
+  font-size: var(--step-0);
+  max-width: 76ch;
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--muted);
+  font-size: var(--step-0);
+}
+
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.kv-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--ruled);
+}
+
+.kv-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--ruled);
+  font-size: var(--step-0);
+}
+
+.kv-row dt {
+  color: var(--muted);
+}
+
+.kv-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  letter-spacing: 0.01em;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(35, 33, 29, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 60;
+}
+
+.dialog {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--radius-small);
+  border: 1px solid var(--ruled);
+  box-shadow: var(--shadow-raised);
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+.dialog h2 {
+  font-size: var(--step-2);
+  font-weight: 500;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 70;
+  max-width: min(520px, calc(100% - 32px));
+  border-radius: var(--radius-small);
+  border: 1px solid var(--ruled);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 12px 18px;
+  font-size: var(--step-0);
+  box-shadow: var(--shadow-raised);
+}
+
+.toast[data-tone="error"] {
+  background: var(--state-fraud);
+}
+
+.toast[data-tone="success"] {
+  background: var(--state-verified);
+}
+
+.notice {
+  border-left: 3px solid var(--pen);
+  background: var(--soft);
+  padding: 12px 16px;
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.notice[data-tone="warn"] {
+  border-left-color: var(--state-review);
+}
+
+.notice strong {
+  color: var(--ink);
+}
+
+.skeleton {
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--panel), var(--soft), var(--panel));
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.detail-amount {
+  font-size: var(--step-3);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 14px;
+  padding-block: 10px;
+  position: relative;
+}
+
+.timeline li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.timeline li[data-active="true"]::before {
+  background: var(--pen);
+}
+
+.timeline .timeline-body {
+  font-size: var(--step-0);
+}
+
+.timeline .timeline-body strong {
+  display: block;
+  font-weight: 500;
+  font-size: var(--step-1);
+}
+
+.actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.stack-tight {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 860px) {
+  .kv-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .stat-tile .stat-value {
+    font-size: var(--step-2);
   }
 }

@@ -65,3 +65,29 @@
     data, prints public test credentials, and refuses to run in production.
 24. **Email verification, password reset and MFA are not included.** They are launch blockers, not
     features to fake in an early build.
+25. **The Android app is the single place SMS monitoring is configured.** The website endpoints that
+    wrote the sender list now return 403 and are audited, so one place owns trust and a rollback is
+    still possible because the old list is kept read-only for one release.
+26. **The server is the only decider of payment status.** No endpoint writes a state. Manual review is
+    the only path from `UNDER_REVIEW` to `VERIFIED`, and an approval must carry an independent
+    verification reference, because a merchant's word alone is not evidence of a payment.
+27. **Trust is canonical in `trusted_senders`.** Rows are migrated from `allowed_senders`, which
+    becomes read-only legacy. Only a signed device request or a server administrator writes trust.
+28. **Evidence before status.** A new `sms_evidence` row records what was claimed (device, config
+    version, signature and trust decisions, fingerprint, parse result) before any status is decided,
+    so a decision can always be traced back to its inputs.
+29. **Identifiers are hashed, not stored in the clear.** `restricted_identifiers` keeps a keyed
+    `value_hash` and a masked display form, so an operator cannot read a customer number from the
+    table.
+30. **Fingerprints bind the originating address.** A payment fingerprint is unique per merchant over
+    provider, address, TrxID, amount, payer, time and reference. An identical retry is idempotent; a
+    changed duplicate is quarantined; the same fingerprint under another merchant is flagged without
+    revealing that merchant's data.
+31. **Risk is explainable, not a black box.** A fixed signal table produces a score, a level, a
+    confidence and an allow/review/quarantine decision, and the thresholds are documented rather than
+    tuned invisibly. Unknown evidence stays `unconfirmed` instead of being guessed.
+32. **The provider catalog is server-side data fetched by the device.** Sender-to-provider
+    identification uses the real originating address, never message-body text, and every provider's
+    address list is marked unconfirmed until real samples are tested.
+33. **The palette is warm-neutral off-white on both clients.** The web CSS tokens and the Android
+    `PaylixPalette` share the same values, and the ruled-notebook landing direction is kept.

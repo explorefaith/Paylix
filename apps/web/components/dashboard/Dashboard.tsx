@@ -2,42 +2,49 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Brand } from "@/components/Brand";
 import { api, ApiError } from "@/lib/api";
 import type { Merchant } from "@/lib/types";
 import { DevicesPanel } from "./DevicesPanel";
+import { FraudReviewPanel } from "./FraudReviewPanel";
 import { KeysPanel } from "./KeysPanel";
-import { SendersPanel } from "./SendersPanel";
+import { OverviewPanel } from "./OverviewPanel";
 import { TransactionsPanel } from "./TransactionsPanel";
 import { WebhookPanel } from "./WebhookPanel";
 
-type Section = "devices" | "senders" | "keys" | "transactions" | "webhook";
+type Section = "overview" | "devices" | "transactions" | "fraud" | "keys" | "webhook";
 
 const sections: { id: Section; label: string; title: string; intro: string }[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    title: "Your payment activity.",
+    intro: "Monitoring status and the totals taken from your own payment records.",
+  },
   {
     id: "devices",
     label: "Devices",
     title: "Phones that read payments.",
-    intro: "Pair the phone that receives your payment SMS. Each device has its own secret and can be revoked.",
+    intro: "Pair the phone that receives your payment messages and revoke one at any time.",
   },
   {
-    id: "senders",
-    label: "Allowed senders",
-    title: "The senders you trust.",
-    intro: "Only these senders can send payment messages to Paylix. Everything else stays on the phone.",
+    id: "transactions",
+    label: "Transactions",
+    title: "The payment ledger.",
+    intro: "Every payment message with its state, its risk level and the evidence behind it.",
+  },
+  {
+    id: "fraud",
+    label: "Fraud review",
+    title: "The checks that held something back.",
+    intro: "Suspicious events, unreadable messages and restricted payers, with the reason for each.",
   },
   {
     id: "keys",
     label: "API keys",
     title: "Keys for your store.",
     intro: "Call the verify API from your checkout. Keys are shown once, stored as hashes, and revocable.",
-  },
-  {
-    id: "transactions",
-    label: "Transactions",
-    title: "The payment ledger.",
-    intro: "Parsed payment messages appear here. A claimed order is listed beside the TrxID it took.",
   },
   {
     id: "webhook",
@@ -47,11 +54,33 @@ const sections: { id: Section; label: string; title: string; intro: string }[] =
   },
 ];
 
+function isSection(value: string): value is Section {
+  return sections.some((item) => item.id === value);
+}
+
 export function Dashboard() {
   const [merchant, setMerchant] = useState<Merchant | null>(null);
   const [error, setError] = useState("");
-  const [section, setSection] = useState<Section>("devices");
+  const [section, setSection] = useState<Section>("overview");
   const router = useRouter();
+
+  // The section lives in the URL fragment, so a section can be linked to and the
+  // back button works.
+  useEffect(() => {
+    function readHash() {
+      const next = window.location.hash.replace(/^#/, "");
+      if (isSection(next)) setSection(next);
+    }
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
+
+  const goTo = useCallback((next: Section) => {
+    setSection(next);
+    const url = `${window.location.pathname}#${next}`;
+    window.history.replaceState(null, "", url);
+  }, []);
 
   useEffect(() => {
     api<{ merchant: Merchant }>("/v1/auth/me")
@@ -84,12 +113,7 @@ export function Dashboard() {
 
   const active = sections.find((item) => item.id === section) ?? sections[0];
   const sectionButtons = sections.map((item) => (
-    <button
-      key={item.id}
-      type="button"
-      aria-current={section === item.id ? "page" : undefined}
-      onClick={() => setSection(item.id)}
-    >
+    <button key={item.id} type="button" aria-current={section === item.id ? "page" : undefined} onClick={() => goTo(item.id)}>
       {item.label}
     </button>
   ));
@@ -128,10 +152,11 @@ export function Dashboard() {
             </div>
           </div>
           <div className="dashboard-section">
+            {section === "overview" ? <OverviewPanel /> : null}
             {section === "devices" ? <DevicesPanel /> : null}
-            {section === "senders" ? <SendersPanel /> : null}
-            {section === "keys" ? <KeysPanel /> : null}
             {section === "transactions" ? <TransactionsPanel /> : null}
+            {section === "fraud" ? <FraudReviewPanel /> : null}
+            {section === "keys" ? <KeysPanel /> : null}
             {section === "webhook" ? <WebhookPanel /> : null}
           </div>
         </div>

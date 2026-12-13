@@ -50,3 +50,9 @@ apps/mobile/android/app/src/main/jniLibs/
 /.vscode
 /.mcp.json
 /.claude/
+/.zcode/
+
+# Promo reel: render.mjs writes the PNG frames and make_audio.py the wav, so both
+# are rebuilt from reel.html and the scripts.
+promo/reel/frames/
+promo/reel/audio/

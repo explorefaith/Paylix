@@ -21,9 +21,9 @@ fi
 go vet ./...
 go test ./...
 if [ -n "${PAYLIX_TEST_DATABASE_URL:-}" ]; then
-  go test ./internal/store -run 'TestConcurrentClaims|TestCleanupDeletesExpiredMessages' -v
+  go test ./internal/store ./internal/integration -count=1
 else
-  echo "Skipped PostgreSQL integration test: PAYLIX_TEST_DATABASE_URL is not set."
+  echo "Skipped PostgreSQL integration tests: PAYLIX_TEST_DATABASE_URL is not set."
 fi
 
 cd ../apps/web

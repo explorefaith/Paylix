@@ -211,7 +211,7 @@ func (s *Server) device(next http.Handler) http.Handler {
 			log.Printf("touch device: %v", err)
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		state := deviceState{ID: authDevice.ID, MerchantID: authDevice.MerchantID}
+		state := deviceState{ID: authDevice.ID, MerchantID: authDevice.MerchantID, ConfigVersion: authDevice.ConfigVersion}
 		next.ServeHTTP(w, r.WithContext(withDevice(r.Context(), state)))
 	})
 }

@@ -77,26 +77,28 @@ reuse them.
 
 ## 4. Run the end-to-end API check
 
-The script registers a merchant, adds a sender, creates a key, pairs a device, uploads a fake
-payment SMS, verifies it twice, and makes two simultaneous claims. It also checks pairing-code
-reuse, OTP rejection, nonce replay, webhook save and secret rotation.
+The script registers a merchant, creates a key, pairs a device, sets the trusted senders from the
+device, uploads fake payment SMS, verifies them and makes two simultaneous claims. It also covers the
+website refusing to change senders (403), the untrusted lookalike, provider-from-address, duplicates,
+OTP rejection, nonce replay, a restricted payer and merchant review, cross-merchant reuse, the
+dashboard and fraud reads, and webhook save and secret rotation.
 
 ```bash
 PAYLIX_API_URL=http://localhost:8080 node scripts/e2e.mjs
 ```
 
-Expected output includes:
+Expected output ends with a count. Every scenario must pass:
 
 ```text
-verify and repeat verified verified
-simultaneous claims already_used, verified
-mismatch and not found amount_mismatch not_found
-OTP upload rejected 422
-nonce replay 409
-webhook save and secret rotation https://example.com/paylix-e2e
+  ok   the website cannot change the trusted sender list — 403 and audit row
+  ok   a trusted bKash message verifies, and a repeat is idempotent — BKS… verified then replayed
+  ok   two simultaneous claims settle exactly one order — already_used + verified
+  ok   a restricted payer is never approved automatically and is the only review path — under_review → reviewed → VERIFIED
+
+27/27 scenarios passed.
 ```
 
-The fake SMS is not real bKash or Nagad data.
+The fake SMS is not real bKash, Nagad or Rocket data.
 
 ### Public webhook delivery check
 
@@ -189,10 +191,11 @@ before distributing the APK.
 Flow:
 
 1. Install on the phone that receives the payment SMS.
-2. Read the permission explanation and allow SMS and notifications. On Android 13+, allow
+2. Read the permission explanation and allow SMS, inbox access and notifications. On Android 13+, allow
    notifications or the persistent service notification cannot be seen in the shade.
 3. In the web dashboard, pair a phone and type the 5-minute code in the app.
-4. Choose the local allowed senders and test with a fake payment before using real orders.
+4. Open SMS Configuration in the app, allow inbox access, and choose the senders to trust. The website
+   cannot change this list; it is managed from the phone. Test with a fake payment before using real orders.
 5. Android may stop background work to save power. Use the app's status screen and the persistent
    notification. Do not hide or disable the notification.
 
