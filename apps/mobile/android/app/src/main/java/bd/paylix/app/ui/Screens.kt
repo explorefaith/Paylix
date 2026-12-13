@@ -187,6 +187,10 @@ fun PairingScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var showScanner by remember { mutableStateOf(false) }
+    // The production address, but editable: an unreachable server is the one
+    // failure a merchant cannot get past from inside the app.
+    var serverUrl by remember { mutableStateOf(ApiConfig.DEFAULT_URL) }
+    var showServer by remember { mutableStateOf(false) }
 
     fun openScanner() {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -208,8 +212,6 @@ fun PairingScreen(
             }
         }
     }
-
-    val serverUrl = ApiConfig.DEFAULT_URL
 
     if (showScanner) {
         QrScannerScreen(
@@ -269,6 +271,37 @@ fun PairingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
             )
+            Spacer(Modifier.height(10.dp))
+            // Folded away by default: a merchant should never need it, but it is
+            // the only way out when the build's address is wrong or the server
+            // has moved.
+            TextButton(onClick = { showServer = !showServer }) {
+                Text(
+                    if (showServer) "Hide server address" else "Server address",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.inkSoft,
+                )
+            }
+            if (showServer) {
+                Spacer(Modifier.height(6.dp))
+                Text("Server address", style = MaterialTheme.typography.labelLarge, color = palette.ink)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { if (it.length <= 200) serverUrl = it },
+                    placeholder = { Text(ApiConfig.DEFAULT_URL) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Leave this as it is unless you are running your own server. It must start with http:// or https://.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkSoft,
+                )
+            }
             if (notice != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(notice!!, color = palette.pine, style = MaterialTheme.typography.bodyMedium)
@@ -286,6 +319,7 @@ fun PairingScreen(
                     when {
                         !Regex("^\\d{8}$").matches(trimmedCode) -> error = "Enter the 8-digit pairing code, or scan the QR code."
                         trimmedName.isEmpty() || trimmedName.length > 60 -> error = "Use a phone name between 1 and 60 characters."
+                        !ApiConfig.looksUsable(serverUrl) -> error = "The server address must be an http:// or https:// address."
                         else -> {
                             busy = true
                             error = null
@@ -293,10 +327,10 @@ fun PairingScreen(
                             scope.launch {
                                 try {
                                     val result = withContext(Dispatchers.IO) {
-                                        ApiClient.pair(serverUrl.trim(), trimmedCode, trimmedName)
+                                        ApiClient.pair(ApiConfig.normalize(serverUrl), trimmedCode, trimmedName)
                                     }
                                     val preview = DeviceConfig(
-                                        serverUrl = serverUrl.trim().trimEnd('/'),
+                                        serverUrl = ApiConfig.normalize(serverUrl),
                                         deviceId = result.deviceId,
                                         secret = result.secret,
                                         deviceName = trimmedName,

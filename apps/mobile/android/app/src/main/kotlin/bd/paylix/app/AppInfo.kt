@@ -5,7 +5,7 @@ package bd.paylix.app
  * can show which build a phone is running.
  */
 object AppInfo {
-    const val VERSION = "0.3.0"
+    const val VERSION = "0.3.1"
 
     /** The version line shown on the About and More screens. */
     const val VERSION_LABEL = "Version $VERSION · Early development"

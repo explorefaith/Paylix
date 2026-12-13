@@ -185,8 +185,29 @@ Build an APK:
 ./scripts/build-apk.sh universal
 ```
 
-The current Gradle release block uses the debug signing key. Configure a private release keystore
-before distributing the APK.
+The Gradle release block signs with `android/key.properties` when that file is present, and falls back
+to the debug key when it is not — so an unsigned-for-release build still runs, but Android will refuse
+to install it over a build signed with another key.
+
+The published APK is signed with the release key `CN=Paylix, O=Paylix, C=BD`
+(SHA-256 `075dff525e9faead593bd60606449dfae21981f7d4ac2d22a45ff8945d3a3df5`). Keep that keystore and
+its passwords: losing them means every future update has to be installed after an uninstall, and no
+build signed with a different key can ever update an installed one.
+
+`android/key.properties` (gitignored) looks like:
+
+```properties
+storeFile=/home/<you>/.cache/paylix-keys/paylix-release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+The app's server address defaults to the site proxy, `https://verify-paylix.vercel.app/backend`, and
+can be changed on the pairing screen under **Server address**. An emulator can reach a local API at
+`ApiConfig.EMULATOR_URL` (`http://10.0.2.2:8080`), which is also the only cleartext host the manifest
+permits. Never ship `10.0.2.2` as the default: a real phone cannot reach it, so pairing fails with
+"Could not pair this phone. Check the server connection."
 
 Flow:
 
