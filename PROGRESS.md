@@ -150,6 +150,27 @@ detail is in `docs/api.md`; the search/paging limitation is in `docs/monitoring.
   12px marker column; each row now holds its single `.timeline-body` cell.
 - Removed the unused `OverviewPanel`, which `HomePanel` replaced.
 
+### Release (0.3.1)
+
+The 0.3.0 app could not pair a real phone. That commit set `ApiConfig.DEFAULT_URL` to
+`http://10.0.2.2:8080`, which is how an emulator reaches the developer's own machine: a physical phone
+cannot reach it, the pairing screen had no field to change it, and the failure surfaced as the app's
+generic "Could not pair this phone. Check the server connection." No phone could upload an SMS
+afterwards either, so `/v1/verify` answered `not_found` for every real payment. The two Honor X9C
+pairings on the live account date from the 0.2.0 build and are both revoked, which is why the dashboard
+reported `no_device`.
+
+- `ApiConfig.DEFAULT_URL` is the production proxy, `https://verify-paylix.vercel.app/backend` again, and
+  the emulator address is a separate `ApiConfig.EMULATOR_URL` used only for local work.
+- The pairing screen shows the address under **Server address** and validates it, so a wrong or moved
+  server is fixable from the app instead of needing another build.
+- Published as **Paylix 0.3.1** (versionCode 4, versionName 0.3.1) with the asset named `paylix.apk`,
+  46,397,261 bytes, sha256 `be4f52f8ef635414879d9980020dc72a1d5266bd7e5867676534c562445d613b`, signed
+  with the same `CN=Paylix` key as 0.3.0, so it installs as a normal update. It is the latest release, so
+  `https://verify-paylix.vercel.app/download/paylix.apk` serves it.
+- `docs/setup.md` now records how release signing actually works (`android/key.properties` when present,
+  otherwise the debug key) and that `10.0.2.2` must never be a release default.
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.
