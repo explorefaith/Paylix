@@ -43,6 +43,12 @@ class DeviceState(
     var summary by mutableStateOf<DeviceSummary?>(null)
     var sendersBusy by mutableStateOf(false)
     var sendersError by mutableStateOf<String?>(null)
+    /**
+     * The inbox import: whether it is running, and what it did. Set when a sender
+     * is trusted and by [importNow], so the screen can show it and the merchant
+     * can run it again.
+     */
+    var import by mutableStateOf<ImportState?>(null)
 
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var timerJob: Job? = null
@@ -168,6 +174,11 @@ class DeviceState(
                 }
                 ok = true
                 refresh(silent = true)
+                // The messages that arrived before this sender was trusted exist
+                // only on the phone, so read them in now. It runs after the trust
+                // write has been accepted and on its own, so it cannot hold up the
+                // screen that started it.
+                importInbox(chosen)
             } catch (exception: ApiException) {
                 withContext(Dispatchers.Main) { sendersError = exception.message }
             } catch (_: Exception) {
@@ -177,6 +188,79 @@ class DeviceState(
                 onDone(ok)
             }
         }
+    }
+
+    /**
+     * Imports what the trusted senders have already sent, so a sender's history
+     * on the dashboard is not empty the moment it is added.
+     *
+     * The messages go into the same queue the live SMS receiver writes to, which
+     * means the same upload path, the same retry and the same backoff — an
+     * imported message is not a second way in. Reading the text at all is the
+     * merchant's own action: it happens only for the senders just trusted, never
+     * while monitoring runs. See docs/monitoring.md.
+     */
+    private fun importInbox(senders: List<Pair<String, String>>) {
+        val unique = senders.map { (provider, address) -> provider to address.trim() }
+            .filter { (provider, address) -> provider.isNotEmpty() && address.isNotEmpty() }
+            .distinct()
+        if (unique.isEmpty()) return
+        import = ImportState(running = true)
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    val read = SenderInbox.importRecent(appContext, unique, System.currentTimeMillis())
+                    for (message in read.messages) {
+                        val id = QueueStore.add(
+                            appContext,
+                            message.provider,
+                            message.address,
+                            message.body,
+                            message.receivedAt,
+                        )
+                        MessageStore.add(appContext, id, message.provider, message.address, message.body, message.receivedAt)
+                    }
+                    ImportSummary(
+                        queued = read.messages.size,
+                        skipped = (read.matched - read.messages.size).coerceAtLeast(0),
+                        senders = unique.size,
+                    )
+                }
+            }
+            if (outcome.isSuccess) {
+                // Nudge the uploader; the queue drains on its own if it is off and
+                // the phone is being watched, and stays queued if it is not.
+                try {
+                    SmsForegroundService.start(appContext)
+                } catch (_: RuntimeException) {
+                }
+            }
+            withContext(Dispatchers.Main) {
+                import = ImportState(
+                    running = false,
+                    summary = outcome.getOrNull(),
+                    error = if (outcome.isSuccess) null else "The inbox could not be read.",
+                )
+                refresh(silent = true)
+            }
+        }
+    }
+
+    /**
+     * Imports the inbox again for the senders already trusted.
+     *
+     * The automatic import after trusting a sender can come up short — the queue
+     * was full, the phone was busy, the permission was granted later — so there
+     * has to be a way to run it a second time.
+     */
+    fun importNow() {
+        val active = senders.filter { it.active }.map { it.provider to it.senderId }
+        if (active.isEmpty()) {
+            import = ImportState(running = false, error = "Trust a sender first — there is nothing to import from.")
+            return
+        }
+        if (import?.running == true) return
+        importInbox(active)
     }
 
     /** Removes one sender from the trusted list. */

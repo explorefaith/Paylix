@@ -5,11 +5,14 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <!-- READ_SMS is used for one thing only: listing the addresses that have
-         sent you a message, so you can pick the payment senders to trust. The
-         message text is never shown or uploaded. Google Play restricts this
-         permission, so distribution is expected to be a sideload or an
-         enterprise install. See docs/monitoring.md. -->
+    <!-- READ_SMS is used for two things: listing the addresses that have sent you
+         a message so you can pick the payment senders to trust, and — only once
+         you trust a sender — reading back what that sender already sent, so its
+         history is not empty on the dashboard. Nothing outside the senders you
+         trusted is read, and a message that looks like an OTP or a PIN is dropped
+         by the same filter the live receiver uses. Google Play restricts this
+         permission, so distribution is expected to be a sideload or an enterprise
+         install. See docs/monitoring.md. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

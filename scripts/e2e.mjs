@@ -7,7 +7,9 @@
 //   registration, session and CSRF
 //   the website can no longer change the trusted sender list
 //   pairing, one-time codes and signed device requests
-//   device-owned trust: set, disable, re-enable and version bumps
+//   device-owned trust: set, disable, re-enable, version bumps and retries
+//   the import window, so a message the phone already had is accepted
+//   the sender list's message counts, which the website's page renders
 //   provider-specific parsing for bKash, Nagad and Rocket
 //   verify, idempotent replay, concurrent claims and one-transaction-one-order
 //   amount mismatch, reference mismatch, not found and merchant isolation
@@ -354,6 +356,48 @@ await scenario("the device sets the trusted senders and the config version moves
   return `config_version ${before.config_version} → ${updated.config_version}`;
 });
 
+// The app retries a trust write that timed out. A retry must land on the same
+// row rather than trust the sender twice, which the upsert's conflict target
+// guarantees.
+await scenario("a retried trust write does not trust the sender twice", async () => {
+  const first = await ok("/v1/allowed-senders");
+  const before = first.trusted_senders.find((sender) => sender.provider === "bkash");
+  const retried = await deviceOk(state.device, "POST", "/v1/device/trusted-senders", {
+    mode: "add",
+    senders: [{ provider: "bkash", sender_id: "bkash", source: "app_inbox" }],
+  });
+  const after = retried.trusted_senders.filter((sender) => sender.provider === "bkash");
+  assert.equal(after.length, 1, `a retried write duplicated the sender: ${after.length} rows`);
+  assert.equal(after[0].id, before.id, "the retried write created a different row");
+  assert.equal(retried.trusted_senders.length, first.trusted_senders.length, "the sender count changed on a retry");
+  return `still ${retried.trusted_senders.length} senders, same row`;
+});
+
+// The phone imports the messages it already had when a sender is trusted, which
+// only works if the server accepts a timestamp that old.
+await scenario("a message the phone already had is accepted within the import window", async () => {
+  const trx = trxID("IMP");
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const received = await uploadOk(state.device, {
+    provider: "bkash",
+    sender: "bKash",
+    body: bkashBody(trx, "300.00", "order-import"),
+    receivedAt: thirtyDaysAgo.toISOString(),
+  });
+  assert.equal(received.status, "parsed", `an imported message came back ${received.status}`);
+  assert.equal(received.state, "SMS_RECEIVED", `an imported message landed in ${received.state}`);
+
+  const tooOld = await upload(state.device, {
+    provider: "bkash",
+    sender: "bKash",
+    body: bkashBody(trxID("OLD"), "300.00", "order-too-old"),
+    receivedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  assert.equal(tooOld.status, 400, `a 40 day old message returned ${tooOld.status}`);
+  assert.match(tooOld.text, /received_at is outside the accepted window/);
+  return "30 days accepted, 40 days refused";
+});
+
 await scenario("a trusted bKash message verifies, and a repeat is idempotent", async () => {
   const trx = trxID("BKS");
   const from = payer();
@@ -383,6 +427,31 @@ await scenario("a trusted bKash message verifies, and a repeat is idempotent", a
   });
   assert.equal(replay.result, "verified", `replay result ${replay.result}`);
   return `${trx} verified then replayed`;
+});
+
+// The sender list is what the website's Trusted senders page renders, and that
+// page only opens a sender's message history when the count is above zero. The
+// count is derived from the evidence rows, so it has to move with them.
+await scenario("the sender list reports the messages a sender produced", async () => {
+  const list = await ok("/v1/allowed-senders");
+  const bkash = list.trusted_senders.find((sender) => sender.provider === "bkash");
+  assert.ok(bkash.message_count > 0, `the bKash sender reports ${bkash.message_count} messages`);
+  assert.ok(bkash.last_seen_at, "the bKash sender has no last message time");
+
+  // A sender that has produced nothing still reports zero, which is what the
+  // page shows instead of an empty history.
+  const quiet = list.trusted_senders.find((sender) => sender.provider === "rocket");
+  assert.equal(quiet.message_count, 0, `an idle sender reports ${quiet.message_count} messages`);
+  assert.equal(quiet.last_seen_at, null, "an idle sender has a last message time");
+
+  // The history the page opens is the same sender's evidence, newest first.
+  const history = await ok(`/v1/evidence?sender=bKash&limit=100`);
+  assert.ok(history.evidence.length > 0, "the sender's evidence list is empty");
+  assert.ok(
+    history.evidence.every((item) => item.sender_address.toLowerCase() === "bkash"),
+    "the evidence list contains another sender",
+  );
+  return `${bkash.message_count} messages, newest ${bkash.last_seen_at}`;
 });
 
 await scenario("two simultaneous claims settle exactly one order", async () => {

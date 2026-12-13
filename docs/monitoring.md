@@ -179,16 +179,41 @@ comes from a real query; no number is hardcoded.
 
 ## The Android app
 
-- `READ_SMS` is requested for **one** purpose: listing the addresses that have sent a message, so the
-  seller can pick the payment senders to trust. The inbox reader projects **only** the address and
-  date columns — the message body is never read, shown or uploaded. Google Play restricts
-  `READ_SMS`, so distribution is expected to be a sideload or an enterprise install.
+- `READ_SMS` is requested for two purposes. **Listing**: showing the addresses that have sent a
+  message, so the seller can pick the payment senders to trust — that reader projects **only** the
+  address and date columns. **Importing**: handing over what a sender already sent, which happens
+  only for the senders the seller has just trusted, and only because a message that arrived before
+  that moment exists nowhere else. The import reads the address column first, so an address the
+  seller did not trust never has its text loaded, and it drops anything that looks like a credential
+  through the same filter the live receiver uses. Google Play restricts `READ_SMS`, so distribution
+  is expected to be a sideload or an enterprise install.
 - `SmsConfigScreen` shows a clean empty state, a floating `+`, the permission gate, checkbox sender
   selection and a **Set to Trusted List** button that sends the chosen `provider: address` pairs with
   source `app_inbox` (or `app_manual` for a hand-typed sender).
+- The provider for a sender is never guessed. When the server's catalog names the address, that
+  provider is used; when it does not — a real shortcode the catalog holds no entry for — the picker
+  asks the seller to choose one per address and keeps **Set to Trusted List** disabled until every
+  address has an answer. Silently defaulting to bKash would trust a Nagad sender as bKash, and the
+  bKash parser then refuses every one of that sender's messages.
 - `TrustedSendersScreen` shows each sender's added date, last detected message, message count,
   source and provider confidence, and offers pause, resume and remove. It also shows the
-  configuration-change history.
+  configuration-change history and an **Import again** control: the automatic import after trusting a
+  sender can come up short (a full queue, a busy phone, a permission granted later), so it has to be
+  runnable a second time.
+- Trusting a sender starts an import of what that sender has already sent.
+  `SenderInbox.importRecent` reads the last `SenderInbox.importLookbackDays` (30) days for exactly
+  those addresses, refuses anything that looks like a credential, and queues the rest into the same
+  `QueueStore` the live receiver writes to — so an imported message takes the same upload path, the
+  same retry and the same backoff, and is not a second way into the server. The server accepts a
+  `received_at` up to `PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31) old for that reason; keep it at or
+  above the app's lookback and at least the retention window, or imported evidence is refused on
+  arrival.
+- The Kotlin client signs the path the **server** sees, and retries a transient failure twice: the API
+  runs on a free host that sleeps when idle, so the first trust write of the day can take the better
+  part of a minute, and a fifteen second timeout turned that into a silent failure. Every retried
+  endpoint is safe to repeat — the sender write is an upsert on
+  `(merchant_id, provider, lower(sender_id))`, and a delete or a status change states the end state
+  rather than a delta.
 - The `SmsReceiver` selects the provider from the **trusted-sender record for the originating
   address** (never the body), confirms the provider is one the parsers know (`bkash`, `nagad`,
   `rocket`) and drops OTP/PIN messages before queueing. Uploads carry the device configuration

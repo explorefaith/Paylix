@@ -136,13 +136,23 @@ function SenderDrawer({ sender, onClose }: { sender: TrustedSender | null; onClo
           />
           <ErrorLine message={history.error} />
           {!sender.message_count ? (
-            <Notice>This sender has not produced a message yet.</Notice>
+            <Notice>
+              No message from this sender has reached the server yet. The phone uploads one as it arrives, and imports
+              the messages already in its inbox when you trust a sender.
+            </Notice>
           ) : !history.data ? (
             <Loading label="Loading this sender's messages" />
+          ) : items.length === 0 ? (
+            <Notice>
+              {sender.message_count} message{sender.message_count === 1 ? "" : "s"} came from this sender, but none is
+              still stored — messages and their evidence expire after the retention window.
+            </Notice>
           ) : (
             <>
               <p className="data-meta">
-                {items.length} message{items.length === 1 ? "" : "s"} in the last {items.length >= 100 ? "100" : `${items.length}`}
+                {items.length >= 100
+                  ? `Newest 100 of ${sender.message_count} messages`
+                  : `${items.length} message${items.length === 1 ? "" : "s"}`}
                 {" · "}
                 {matched} verified · {formatBDT(total)} verified in total
               </p>

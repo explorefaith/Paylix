@@ -25,6 +25,8 @@
 - Phase 8: complete. Monitoring, verification and fraud prevention (0.3.0); see the next section.
 - Phase 9: the workspace, roles, two-factor and payment dashboard are complete and verified locally. The hosted-API
   repair needs the Render and Supabase accounts, so it is still outstanding. See the workspace section.
+- Phase 10: complete. Trusted senders reach the site, a sender's existing messages are imported from the phone when it
+  is trusted, and the real provider marks are installed. See the 0.3.3 section.
 
 ## Monitoring, verification and fraud prevention (0.3.0)
 
@@ -195,6 +197,87 @@ accident.
   clock and a wrong signed path are indistinguishable from the app.
 - Published as **Paylix 0.3.2** (versionCode 5), signed with the same key, sha256
   `24306d323bdab21daff9199b214cb627ea4a13989824642dd699202052ab287c`.
+
+## Sender sync, the inbox import and the provider marks (0.3.3)
+
+The report was: a sender trusted in the app does not appear on the website, its messages never sync —
+especially the ones already on the phone — and the provider marks are wrong. Reading the code found
+five separate causes rather than one.
+
+- The mark was missing twice over. `ProviderLogo` asked for `/brands/<provider>.svg`, but
+  `public/brands/` held only its README, so every mark took the `onError` path and rendered a coloured
+  initial. The repository named in the report ships the artwork as both PNG and SVG; the SVG files are
+  1.6–5.6 MB autotraces and Next's image optimiser refuses SVG unless `dangerouslyAllowSVG` is set, so
+  they could not have been used even had they been installed. The PNG set is now in `public/brands/`,
+  the component asks for `.png`, and a provider it does not know still falls back to the initial. The
+  orphaned duplicate copy under `public/logos/` is removed.
+- `trusted_senders.message_count` and `last_seen_at` were never written. `TouchTrustedSender` had no
+  caller anywhere, so every row reported **0** messages and a null last-seen, and the dashboard's
+  sender page refuses to open a history whose count is zero — so a sender looked permanently empty
+  while its messages were stored. Both are now derived from the sender's `sms_evidence` rows, so the
+  number on the page is the number of messages that exist. The dead function is gone; the columns stay
+  in the schema but are no longer read.
+- The trust write was timing out. The Kotlin client allowed fifteen seconds while the API's free host
+  takes the better part of a minute to wake and the site proxy in front of it budgets sixty. That path
+  had no retry at all, and the failure was rendered on the screen *behind* the open sheet, so a failed
+  save looked like a save that did nothing. The client now allows 75 seconds to read, retries a
+  transient failure twice (each attempt signing itself, so a retry carries a fresh nonce), reports the
+  real HTTP status when a gateway answers with HTML, and shows the error inside the sheet with a
+  **Try again**.
+- The provider was guessed. `SenderInbox.providerForAddress` matches an address against
+  `provider_catalog.sender_addresses`, which the migration itself labels unverified placeholders
+  (`ARRAY['bkash','bKash']`); a real shortcode such as `16247` never matches, so the picker silently
+  fell back to a default of bKash. A Nagad sender would then be trusted as bKash and every one of its
+  messages refused by the bKash parser. The default is gone: an address the catalog cannot name is
+  listed as *needs your provider choice*, and **Set to Trusted List** stays disabled until every such
+  address has an answer.
+- Nothing ever read the phone's older messages. SMS entered only through the `SMS_RECEIVED` broadcast
+  and the inbox reader projects the address and date columns alone, so a message that arrived before
+  its sender was trusted existed only on the phone. Trusting a sender now imports the last
+  `SenderInbox.importLookbackDays` (30) days for exactly those addresses. The address column is read
+  first, so an address the merchant did not trust never has its text loaded; a message that looks like
+  a credential is dropped by the same shared `PaymentParsing.SENSITIVE` pattern the live receiver uses;
+  and what survives is queued into the same `QueueStore`, so an imported message takes the same upload
+  path, retry and backoff rather than a second way in. `TrustedSendersScreen` shows the result and
+  offers **Import again**, because an automatic import that comes up short has to be runnable twice.
+
+The server accepts a `received_at` up to `PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31) old so an imported
+message is not refused on arrival. The old bound was a hardcoded 30 days, which rejected a message at
+exactly the app's lookback edge by a few milliseconds.
+
+### Verification performed (0.3.3)
+
+- `gofmt -l`, `go vet ./...` and `go test ./...` are clean. The PostgreSQL-backed suites pass against a
+  local PostgreSQL 16.4 (`scripts/dev-postgres.sh`), including the new
+  `TestTrustedSenderCountsComeFromEvidence` (two messages for one address count 2; another address,
+  another provider and another merchant do not), `TestDeviceMessageAgeWindow` (an hour old and the full
+  30 days are accepted; 32 days and ten minutes in the future are refused) and
+  `TestDeviceMessageAgeWindowIsConfigurable`.
+- `scripts/e2e.mjs` passes **37/37** on a live API and PostgreSQL, up from 34: a retried trust write
+  does not duplicate the row, a message thirty days old is accepted while forty is refused, and the
+  sender list reports the messages a sender produced — including that an idle sender reports zero and a
+  null last-seen. Run against the pre-change binary, those two new data scenarios failed there, which
+  is what they are for.
+- `npm run lint` and `npm run build` pass. The site was then driven in a real browser against a local
+  API: the marks load (`naturalWidth` 32, `complete` true, served through the optimiser at 471 bytes
+  where the SVG path used to be refused), the trusted-sender table shows `bKash 3 / 3 min ago` and
+  `Nagad 0 / Never`, and opening bKash lists all three messages with their amounts, one of them thirty
+  days old.
+- The Android app was run on an API 35 x86_64 emulator against the local API. It paired by typing the
+  eight-digit code and the server address, granted its permissions, listed the inbox senders, marked
+  the addresses the catalog does not know as *needs your provider choice*, kept the save disabled until
+  one was chosen, then trusted `16247` and — with no further input — read the two messages already in
+  the inbox and uploaded them (`POST /v1/device/messages 201` twice, 41–62 ms). The site's page then
+  showed that sender with **2 messages, 25 min ago**, both TrxIDs listed under it.
+
+### Bugs fixed in this pass
+
+- The picker never re-read the inbox after the permission was granted from inside it, so the address
+  list stayed empty until the sheet was closed and reopened — which reads as "there are no senders".
+  It now scans as soon as the permission is granted.
+- The picker sheet could not scroll. Adding the per-address provider choices made its content taller
+  than a phone and pushed **Set to Trusted List** off the screen with no way to reach it.
+- The inbox row kept saying *needs your provider choice* after the merchant had chosen one.
 
 ## Verification performed
 

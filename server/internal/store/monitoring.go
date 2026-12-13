@@ -66,6 +66,10 @@ const (
 )
 
 // TrustedSender is one sender the merchant has chosen to trust for one provider.
+//
+// LastSeenAt and MessageCount are derived from the sender's evidence rows by
+// ListTrustedSenders; the columns of the same name on the table are no longer
+// authoritative and are left in place only for the schema's sake.
 type TrustedSender struct {
 	ID                 string     `json:"id"`
 	Provider           string     `json:"provider"`

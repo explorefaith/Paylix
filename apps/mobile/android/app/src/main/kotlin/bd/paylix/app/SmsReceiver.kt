@@ -14,7 +14,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 class SmsReceiver : BroadcastReceiver() {
-    private val sensitive = Regex("\\b(otp|pin|one[- ]time|verification code|passcode|password)\\b", RegexOption.IGNORE_CASE)
+    /** The shared credential filter, so the live path and the import cannot drift. */
+    private val sensitive = PaymentParsing.SENSITIVE
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return

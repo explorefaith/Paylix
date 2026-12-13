@@ -20,7 +20,13 @@ type Config struct {
 	SessionTTL    time.Duration
 	MasterKey     []byte
 	RetentionDays int
-	SkipMigrate   bool
+	// MessageMaxAgeDays bounds how old a `received_at` a device may claim. The
+	// app imports the phone's inbox when a sender is trusted, so this has to sit
+	// at or above the app's own lookback; it defaults to one day more than the
+	// retention window so a message at the very edge is never refused by a
+	// few seconds of clock drift.
+	MessageMaxAgeDays int
+	SkipMigrate       bool
 }
 
 func Load() (Config, error) {
@@ -32,14 +38,19 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	messageMaxAgeDays, err := envInt("PAYLIX_MESSAGE_MAX_AGE_DAYS", 31)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
-		Addr:          env("PAYLIX_ADDR", ":8080"),
-		Env:           env("PAYLIX_ENV", "development"),
-		DatabaseURL:   env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
-		PublicURL:     strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
-		CORSOrigins:   split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
-		SessionTTL:    time.Duration(sessionHours) * time.Hour,
-		RetentionDays: retentionDays,
+		Addr:              env("PAYLIX_ADDR", ":8080"),
+		Env:               env("PAYLIX_ENV", "development"),
+		DatabaseURL:       env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
+		PublicURL:         strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
+		CORSOrigins:       split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
+		SessionTTL:        time.Duration(sessionHours) * time.Hour,
+		RetentionDays:     retentionDays,
+		MessageMaxAgeDays: messageMaxAgeDays,
 	}
 	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
 	if err != nil {
@@ -61,6 +72,9 @@ func Load() (Config, error) {
 	}
 	if cfg.RetentionDays < 1 || cfg.RetentionDays > 365 {
 		return Config{}, errors.New("PAYLIX_RETENTION_DAYS must be between 1 and 365")
+	}
+	if cfg.MessageMaxAgeDays < 1 || cfg.MessageMaxAgeDays > 365 {
+		return Config{}, errors.New("PAYLIX_MESSAGE_MAX_AGE_DAYS must be between 1 and 365")
 	}
 	if cfg.Env == "production" {
 		if string(cfg.MasterKey) == "dev-only-32-byte-key-do-not-use-" {

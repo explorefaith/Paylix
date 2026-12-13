@@ -27,6 +27,7 @@ import bd.paylix.app.ApiException
 import bd.paylix.app.AppInfo
 import bd.paylix.app.ConfigChange
 import bd.paylix.app.DeviceState
+import bd.paylix.app.ImportSummary
 import bd.paylix.app.ProviderInfo
 import bd.paylix.app.SenderCandidate
 import bd.paylix.app.SenderInbox
@@ -91,7 +92,8 @@ fun SmsConfigScreen(state: DeviceState, onBack: () -> Unit, onOpenManage: () -> 
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "A sender is trusted by its real address, never by what a message says. Everything else stays on this phone.",
+                        "A sender is trusted by its real address, never by what a message says. Once a sender is trusted, " +
+                            "the messages it has already sent are read too, so their history appears on the dashboard.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkMute,
                     )
@@ -245,10 +247,45 @@ private fun SenderPickerSheet(
     val scope = rememberCoroutineScope()
     var candidates by remember { mutableStateOf<List<SenderCandidate>?>(null) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var manualProvider by remember { mutableStateOf("bkash") }
+    // There is deliberately no default provider. An address the catalog cannot
+    // name is the merchant's call: guessing bKash would trust a Nagad sender as
+    // bKash, which then refuses every one of its messages.
+    var manualProvider by remember { mutableStateOf<String?>(null) }
     var manualAddress by remember { mutableStateOf("") }
+    // One choice per inbox row that no provider claims.
+    var chosenProviders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var message by remember { mutableStateOf<String?>(null) }
     var inboxGranted by remember { mutableStateOf(SenderInbox.hasPermission(context)) }
+
+    fun candidateFor(address: String): SenderCandidate? =
+        candidates?.firstOrNull { it.address.equals(address, ignoreCase = true) }
+
+    /**
+     * The provider an address will be trusted under, or null when nothing can
+     * decide it yet. An inbox row uses the provider the server's catalog names
+     * for that address; failing that, the merchant's own choice for that row. A
+     * hand-typed address uses the chips in the section below.
+     */
+    fun providerFor(address: String): String? {
+        val candidate = candidateFor(address)
+        return if (candidate != null) candidate.providerHint ?: chosenProviders[address] else manualProvider
+    }
+
+    val unresolved = selected.filter { providerFor(it) == null }
+
+    fun submit() {
+        val chosen = selected.mapNotNull { address ->
+            val provider = providerFor(address)
+            if (address.isBlank() || provider == null) null else provider to address
+        }
+        if (chosen.isEmpty()) {
+            message = "Choose at least one sender."
+            return
+        }
+        state.addSenders(chosen, source = if (inboxGranted) "app_inbox" else "app_manual") { ok ->
+            if (ok) onClose()
+        }
+    }
 
     fun scan() {
         if (!inboxGranted) {
@@ -260,7 +297,12 @@ private fun SenderPickerSheet(
             host.requestPermissionsCompat(listOf(Manifest.permission.READ_SMS)) { result ->
                 inboxGranted = result[Manifest.permission.READ_SMS] == true
                 onPermissionAsked()
-                if (!inboxGranted) {
+                if (inboxGranted) {
+                    // Read the inbox straight away. Without this the list stayed
+                    // empty after the permission was granted and only filled in the
+                    // next time the sheet was opened, which reads as "no senders".
+                    scan()
+                } else {
                     message = "Without the inbox permission you can still add a sender by hand below."
                 }
             }
@@ -282,14 +324,25 @@ private fun SenderPickerSheet(
         onDismissRequest = onClose,
         containerColor = palette.canvas,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        // The sheet scrolls: the inbox list, the per-address provider choices and
+        // the save button together can be taller than a phone, and a control that
+        // cannot be reached is the same as one that is missing.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
             Text("Choose payment senders", style = MaterialTheme.typography.headlineSmall, color = palette.ink)
             Spacer(Modifier.height(4.dp))
             Text(
                 if (inboxGranted) {
-                    "These are the addresses that have sent a message to this phone. Paylix reads the address only, never the message text."
+                    "These are the addresses that have sent a message to this phone. Choosing one here reads the " +
+                        "address only. The messages that sender has already sent are read afterwards, so their " +
+                        "history reaches the dashboard."
                 } else {
-                    "Paylix needs the inbox permission to list the addresses that wrote to this phone. It never reads the message text."
+                    "Paylix needs the inbox permission to list the addresses that wrote to this phone."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSoft,
@@ -342,16 +395,20 @@ private fun SenderPickerSheet(
                                 )
                                 Text(
                                     buildString {
-                                        val provider = candidate.providerHint
-                                        if (provider != null) {
-                                            append(providerLabel(provider))
-                                        } else {
-                                            append("Provider not recognised")
+                                        val known = candidate.providerHint
+                                        val chosen = chosenProviders[candidate.address]
+                                        when {
+                                            known != null -> append(providerLabel(known))
+                                            chosen != null -> append("${providerLabel(chosen)} · your choice")
+                                            else -> append("Provider not recognised")
                                         }
                                         append(" · ${candidate.messageCount} message")
                                         if (candidate.messageCount != 1) append("s")
                                         append(" · ${formatInboxTime(candidate.lastReceivedAt)}")
-                                        if (provider == null) append(" · needs your provider choice")
+                                        // Only while it is still unanswered: once the
+                                        // merchant has picked a provider the line says so,
+                                        // and asking again would read as if it were ignored.
+                                        if (known == null && chosen == null) append(" · needs your provider choice")
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSoft,
@@ -363,22 +420,6 @@ private fun SenderPickerSheet(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                if (selected.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Provider for an unrecognised sender", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.providers.filter { it.enabled }.forEach { provider ->
-                            FilterChip(
-                                selected = manualProvider == provider.provider,
-                                onClick = { manualProvider = provider.provider },
-                                label = { Text(provider.displayName) },
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
             }
 
             // A sender can always be added by hand, so the screen still works when
@@ -410,9 +451,14 @@ private fun SenderPickerSheet(
                         message = "Enter the sender address as it appears on the message."
                         return@TextButton
                     }
+                    val provider = manualProvider
+                    if (provider == null) {
+                        message = "Choose which provider this address belongs to first."
+                        return@TextButton
+                    }
                     selected = selected + address
                     manualAddress = ""
-                    message = "$address will be added as ${providerLabel(manualProvider)}."
+                    message = "$address will be added as ${providerLabel(provider)}."
                 },
             ) { Text("Add to the selection", color = palette.bronze) }
 
@@ -421,24 +467,56 @@ private fun SenderPickerSheet(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
             }
 
+            // An address the catalog does not know has to be decided here, one row
+            // at a time. The button below stays disabled until every one of them
+            // has an answer, so nothing is ever trusted under a guessed provider.
+            if (unresolved.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Choose a provider for each of these addresses. Paylix will not guess one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.clay,
+                )
+                Spacer(Modifier.height(6.dp))
+                unresolved.forEach { address ->
+                    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                        Text(
+                            address,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.providers.filter { it.enabled }.forEach { provider ->
+                                FilterChip(
+                                    selected = chosenProviders[address] == provider.provider,
+                                    onClick = { chosenProviders = chosenProviders + (address to provider.provider) },
+                                    label = { Text(provider.displayName) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // A failed save has to be visible where it was made. The sheet only
+            // closes on success, so without this the merchant sees the sheet stay
+            // open and nothing else — which is what made a timed out write look
+            // like a write that did nothing.
+            state.sendersError?.let { error ->
+                Spacer(Modifier.height(8.dp))
+                Text(error, style = MaterialTheme.typography.bodySmall, color = palette.clay)
+                TextButton(onClick = { submit() }, enabled = !state.sendersBusy) {
+                    Text("Try again", color = palette.bronze)
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick = {
-                    val chosen = selected.mapNotNull { address ->
-                        // The inbox decides the provider when the address is a known
-                        // one; otherwise the merchant's own provider choice applies.
-                        val provider = candidates?.firstOrNull { it.address == address }?.providerHint ?: manualProvider
-                        if (address.isBlank()) null else provider to address
-                    }
-                    if (chosen.isEmpty()) {
-                        message = "Choose at least one sender."
-                        return@Button
-                    }
-                    state.addSenders(chosen, source = if (inboxGranted) "app_inbox" else "app_manual") { ok ->
-                        if (ok) onClose()
-                    }
-                },
-                enabled = !state.sendersBusy && selected.isNotEmpty(),
+                onClick = { submit() },
+                enabled = !state.sendersBusy && selected.isNotEmpty() && unresolved.isEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.night, contentColor = palette.surface),
@@ -447,7 +525,11 @@ private fun SenderPickerSheet(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "The server validates every address before it becomes trusted.",
+                if (unresolved.isEmpty()) {
+                    "The server validates every address before it becomes trusted."
+                } else {
+                    "Pick a provider for the addresses above, then the list can be saved."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkMute,
             )
@@ -486,6 +568,8 @@ fun TrustedSendersScreen(state: DeviceState, onBack: () -> Unit, onAdd: () -> Un
                     Text(it, style = MaterialTheme.typography.bodySmall, color = palette.clay)
                     Spacer(Modifier.height(12.dp))
                 }
+                ImportCard(state)
+                Spacer(Modifier.height(12.dp))
             }
             if (state.senders.isEmpty()) {
                 item {
@@ -558,6 +642,74 @@ fun TrustedSendersScreen(state: DeviceState, onBack: () -> Unit, onAdd: () -> Un
             item { Spacer(Modifier.height(96.dp)) }
         }
     }
+}
+
+/**
+ * What the inbox import is doing, and what it last did.
+ *
+ * A sender's messages that arrived before it was trusted live only on this
+ * phone, so they are read once when the sender is trusted. This is where that
+ * shows, and where it can be run again when it came up short.
+ */
+@Composable
+private fun ImportCard(state: DeviceState) {
+    val current = state.import
+    PaylixCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (current?.running == true) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = palette.bronze,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(Icons.Filled.Refresh, contentDescription = null, tint = palette.inkSoft, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Earlier messages", style = MaterialTheme.typography.titleSmall, color = palette.ink)
+                Text(
+                    when {
+                        current?.running == true -> "Reading this phone's inbox and queueing what it finds…"
+                        current?.error != null -> current.error
+                        current?.summary != null -> importSummaryLine(current.summary)
+                        else -> "The messages a sender had already sent are read when you trust it, so its history is " +
+                            "not empty on the dashboard."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (current?.error != null) palette.clay else palette.inkSoft,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
+                onClick = { state.importNow() },
+                enabled = !state.sendersBusy && current?.running != true && state.senders.any { it.active },
+                shape = RoundedCornerShape(12.dp),
+            ) { Text("Import again", color = palette.ink) }
+            if (state.queued > 0) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "${state.queued} waiting to upload",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMute,
+                )
+            }
+        }
+    }
+}
+
+/** One line for what an import did, including the messages it left behind. */
+private fun importSummaryLine(summary: ImportSummary): String {
+    val queued = if (summary.queued == 1) "1 message" else "${summary.queued} messages"
+    val senders = if (summary.senders == 1) "1 sender" else "${summary.senders} senders"
+    val tail = if (summary.skipped > 0) {
+        " ${summary.skipped} left in the inbox — a credential, or past the import's limit."
+    } else {
+        ""
+    }
+    return "Queued $queued from $senders.$tail"
 }
 
 @Composable

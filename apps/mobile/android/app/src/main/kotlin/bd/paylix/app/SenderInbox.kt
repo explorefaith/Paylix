@@ -7,15 +7,23 @@ import android.net.Uri
 import android.provider.Telephony
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
- * Reads the phone's own message inbox for one purpose: to list the addresses
- * that have sent a message, so the merchant can pick which senders Paylix should
- * trust.
+ * Reads the phone's own message inbox for two purposes: to list the addresses
+ * that have sent a message so the merchant can pick which senders Paylix should
+ * trust, and — only once a sender is trusted — to hand over what that sender has
+ * already sent.
  *
- * The message text is never read into memory, never shown and never uploaded.
- * Only the originating address, when it last wrote, and how many messages came
- * from it. See docs/monitoring.md.
+ * Listing reads the address, when it last wrote and how many messages came from
+ * it; the text is not loaded. The import reads the text as well, because a
+ * message that arrived before the sender was trusted exists nowhere else. It
+ * runs only for the senders the merchant has just trusted, and it applies the
+ * same credential filter the live receiver does, so it cannot open a second way
+ * for a message to reach the server. See docs/monitoring.md.
  */
 object SenderInbox {
     private const val tag = "PaylixInbox"
@@ -23,6 +31,15 @@ object SenderInbox {
     /** Cap the scan so a very large inbox cannot make the screen slow. */
     private const val maxMessages = 500
     private const val maxSenders = 60
+
+    /**
+     * Cap an import. The upload queue holds a thousand, so this stays under it
+     * and leaves room for messages that arrive while the import drains.
+     */
+    private const val maxImportMessages = 500
+
+    /** How far back an import reaches. The server accepts this window. */
+    const val importLookbackDays = 30
 
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -105,6 +122,88 @@ object SenderInbox {
 
     /** The content URI the inbox lives behind, exposed for a settings link. */
     fun inboxUri(): Uri = Telephony.Sms.Inbox.CONTENT_URI
+
+    /**
+     * Reads what the given senders have already sent, newest first.
+     *
+     * [senders] maps a provider to the address the merchant trusted, and only
+     * those addresses are read: the first pass takes the row ids from the address
+     * column alone, so an address the merchant did not just trust never has its
+     * text loaded, not even into memory. A message that looks like a credential
+     * is refused by the same filter the live receiver uses.
+     *
+     * Returns the messages oldest first, which is the order the queue uploads
+     * them in.
+     */
+    fun importRecent(context: Context, senders: List<Pair<String, String>>, nowMillis: Long): InboxImport {
+        if (!hasPermission(context) || senders.isEmpty()) return InboxImport(emptyList(), 0)
+        val sinceMillis = nowMillis - importLookbackDays * 24L * 60L * 60L * 1000L
+        val providerByAddress = senders.associate { (provider, address) -> address.trim().lowercase() to provider }
+
+        val ids = mutableListOf<Long>()
+        var matched = 0
+        try {
+            context.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS),
+                "${Telephony.Sms.DATE} >= ?",
+                arrayOf(sinceMillis.toString()),
+                "${Telephony.Sms.DATE} DESC",
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndex(Telephony.Sms._ID)
+                val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+                if (idIndex < 0 || addressIndex < 0) return@use
+                while (cursor.moveToNext()) {
+                    val address = cursor.getString(addressIndex)?.trim().orEmpty().lowercase()
+                    if (!providerByAddress.containsKey(address)) continue
+                    matched++
+                    // Everything past the cap is counted but not read, so the
+                    // screen can say how much was left behind.
+                    if (ids.size < maxImportMessages) ids.add(cursor.getLong(idIndex))
+                }
+            }
+        } catch (exception: Exception) {
+            Log.w(tag, "The inbox could not be read for an import.")
+            return InboxImport(emptyList(), 0)
+        }
+        if (ids.isEmpty()) return InboxImport(emptyList(), matched)
+
+        val messages = mutableListOf<InboxMessage>()
+        try {
+            val placeholders = ids.joinToString(",") { "?" }
+            context.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.BODY),
+                "${Telephony.Sms._ID} IN ($placeholders)",
+                ids.map { it.toString() }.toTypedArray(),
+                "${Telephony.Sms.DATE} DESC",
+            )?.use { cursor ->
+                val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+                val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
+                val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
+                if (addressIndex < 0 || dateIndex < 0 || bodyIndex < 0) return@use
+                while (cursor.moveToNext()) {
+                    val address = cursor.getString(addressIndex)?.trim().orEmpty()
+                    val body = cursor.getString(bodyIndex)?.trim().orEmpty()
+                    val provider = providerByAddress[address.lowercase()] ?: continue
+                    if (body.isEmpty()) continue
+                    if (PaymentParsing.SENSITIVE.containsMatchIn(body)) continue
+                    messages.add(InboxMessage(provider, address, body, isoTimestamp(cursor.getLong(dateIndex))))
+                }
+            }
+        } catch (exception: Exception) {
+            Log.w(tag, "The inbox could not be read for an import.")
+            return InboxImport(emptyList(), matched)
+        }
+        return InboxImport(messages.reversed(), matched)
+    }
+
+    /** The format the upload endpoint expects, matching what the receiver sends. */
+    private fun isoTimestamp(millis: Long): String {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        return format.format(Date(millis))
+    }
 
     private class MutableCandidate(val address: String, var lastReceivedAt: Long, var count: Int)
 }

@@ -60,7 +60,9 @@ func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		receivedAt = parsed.UTC()
 		now := time.Now().UTC()
-		if receivedAt.After(now.Add(5*time.Minute)) || receivedAt.Before(now.AddDate(0, 0, -30)) {
+		// The phone imports messages already in its inbox when a sender is
+		// trusted, so the past bound has to cover the app's import lookback.
+		if receivedAt.After(now.Add(5*time.Minute)) || receivedAt.Before(now.Add(-s.messageMaxAge())) {
 			writeError(w, http.StatusBadRequest, "received_at is outside the accepted window")
 			return
 		}

@@ -4,20 +4,32 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 // ListTrustedSenders returns every trusted sender for the merchant, newest first.
+//
+// message_count and last_seen_at are derived from the evidence rows the messages
+// actually produced rather than read from the denormalised columns on the row.
+// A counter has to be incremented on every path that stores a message and
+// decremented nowhere, so it drifts; the evidence table is the record. The
+// columns are kept for the schema's sake and are no longer read.
 func (s *Store) ListTrustedSenders(ctx context.Context, merchantID string) ([]TrustedSender, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT ts.id::text, ts.provider, ts.sender_id, ts.status, ts.source, ts.provider_confidence,
-		        COALESCE(ts.note, ''), ts.device_id::text, COALESCE(d.name, ''), ts.last_seen_at,
-		        ts.message_count, ts.created_at, ts.updated_at
+		        COALESCE(ts.note, ''), ts.device_id::text, COALESCE(d.name, ''), produced.last_seen_at,
+		        produced.message_count, ts.created_at, ts.updated_at
 		 FROM trusted_senders ts
 		 LEFT JOIN devices d ON d.id = ts.device_id
+		 LEFT JOIN LATERAL (
+		   SELECT count(*)::int AS message_count, max(e.received_at) AS last_seen_at
+		   FROM sms_evidence e
+		   WHERE e.merchant_id = ts.merchant_id
+		     AND e.provider = ts.provider
+		     AND lower(e.sender_address) = lower(ts.sender_id)
+		 ) produced ON TRUE
 		 WHERE ts.merchant_id = $1
 		 ORDER BY ts.provider, lower(ts.sender_id)`, merchantID)
 	if err != nil {
@@ -39,6 +51,10 @@ func (s *Store) ListTrustedSenders(ctx context.Context, merchantID string) ([]Tr
 // originating address. The address is the only thing that may establish which
 // provider a message came from, so the caller compares the provider it claims
 // against the providers stored here.
+//
+// This is on the message receive path and only reads trust, so it takes the
+// stored counters as they are; use ListTrustedSenders for anything shown to a
+// person.
 func (s *Store) TrustedSendersByAddress(ctx context.Context, merchantID, address string) ([]TrustedSender, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT ts.id::text, ts.provider, ts.sender_id, ts.status, ts.source, ts.provider_confidence,
@@ -121,15 +137,6 @@ func (s *Store) DeleteTrustedSender(ctx context.Context, merchantID, id string) 
 		return ErrNotFound
 	}
 	return nil
-}
-
-// TouchTrustedSender records that a trusted sender produced a message.
-func (s *Store) TouchTrustedSender(ctx context.Context, id string, seenAt time.Time) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE trusted_senders
-		 SET last_seen_at = $2, message_count = message_count + 1, updated_at = now()
-		 WHERE id = $1`, id, seenAt)
-	return err
 }
 
 // CountTrustedSenders returns the total and the active trusted sender counts.

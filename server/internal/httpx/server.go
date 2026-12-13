@@ -52,6 +52,19 @@ func (s *Server) Handler() http.Handler {
 	return s.handler
 }
 
+// messageMaxAge is how old a `received_at` a device may claim. The app imports
+// the phone's own inbox when a sender is trusted, so this has to be at least the
+// app's lookback. A zero value — a Server built without going through
+// config.Load — falls back to the default rather than becoming a zero-length
+// window that refuses every message.
+func (s *Server) messageMaxAge() time.Duration {
+	days := s.cfg.MessageMaxAgeDays
+	if days <= 0 {
+		days = 31
+	}
+	return time.Duration(days) * 24 * time.Hour
+}
+
 func (s *Server) RunJobs(ctx context.Context) {
 	go s.hooks.Run(ctx)
 	go func() {

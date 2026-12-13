@@ -35,6 +35,7 @@ Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 | `PAYLIX_SESSION_TTL_HOURS` | Session lifetime |
 | `PAYLIX_MASTER_KEY` | Base64 32-byte key for encrypting SMS, device and webhook secrets |
 | `PAYLIX_RETENTION_DAYS` | Raw SMS retention, default 30 |
+| `PAYLIX_MESSAGE_MAX_AGE_DAYS` | How old a device may claim a message is, default 31. Keep it at or above the app's 30-day import lookback and at least `PAYLIX_RETENTION_DAYS`, or imported messages are refused when they arrive |
 | `INTERNAL_API_URL` | Web server's private API URL |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL for metadata and HSTS |
 

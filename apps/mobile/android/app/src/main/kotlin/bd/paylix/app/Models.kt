@@ -51,6 +51,45 @@ data class SenderCandidate(
     val providerHint: String?,
 )
 
+/**
+ * One message read back out of the phone's inbox by an import.
+ *
+ * The provider comes from the sender the merchant trusted, never from the text.
+ * [receivedAt] is already in the format the upload endpoint expects.
+ */
+data class InboxMessage(
+    val provider: String,
+    val address: String,
+    val body: String,
+    val receivedAt: String,
+)
+
+/** What an import read: the messages worth uploading, and how many rows matched. */
+data class InboxImport(
+    val messages: List<InboxMessage>,
+    val matched: Int,
+)
+
+/** The state of an inbox import, from running to its one-line result. */
+data class ImportState(
+    val running: Boolean = false,
+    val summary: ImportSummary? = null,
+    val error: String? = null,
+)
+
+/**
+ * What an import did, so the screen can say it in one line.
+ *
+ * [queued] messages were handed to the upload queue and [skipped] matched rows
+ * were left in the inbox — a message that looks like a credential, or one past
+ * the import's own limit. [senders] is how many senders were read.
+ */
+data class ImportSummary(
+    val queued: Int,
+    val skipped: Int,
+    val senders: Int,
+)
+
 data class ProviderInfo(
     val provider: String,
     val displayName: String,

@@ -10,19 +10,41 @@ import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-class ApiException(message: String) : Exception(message)
+/**
+ * An API failure.
+ *
+ * [retryable] marks the failures that are worth trying again: the host had to
+ * wake up, a gateway was busy, the connection dropped. A refusal that came from
+ * the server itself — a bad signature, a refused sender, a rejected address — is
+ * never retried, because it would fail the same way every time.
+ */
+class ApiException(message: String, val retryable: Boolean = false) : Exception(message)
 
 data class PairResult(val deviceId: String, val secret: String)
 
 /** All HTTP lives here. Every device request carries an HMAC-SHA256 signature. */
 object ApiClient {
+    /**
+     * The API runs on a free host that sleeps when idle, and the first request
+     * of the day pays for the cold start — the site proxy in front of it allows
+     * itself sixty seconds for exactly that reason. A read timeout below that
+     * turns a slow start into a failed one, which is what made adding a trusted
+     * sender look like it did nothing. Connecting is quicker than the server is
+     * slow, so its timeout stays short.
+     */
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 75_000
+
+    /** One call, two retries, so a transient gateway error is absorbed. */
+    private const val ATTEMPTS = 3
+    private val RETRY_BACKOFF_MS = longArrayOf(1_000, 3_000)
+
     @Throws(ApiException::class)
     fun pair(serverUrl: String, code: String, deviceName: String): PairResult {
         val base = serverUrl.trimEnd('/')
         val payload = JSONObject().put("code", code).put("device_name", deviceName).toString()
         val (status, body) = post(base + "/v1/pair", payload, null)
-        val json = decode(body)
-        if (status !in 200..299) throw ApiException(json.optString("error").ifEmpty { "Pairing failed." })
+        val json = checked(status, body, "Pairing failed.")
         val device = json.optJSONObject("device") ?: throw ApiException("The server returned an invalid response.")
         return PairResult(
             deviceId = device.optString("id"),
@@ -37,10 +59,7 @@ object ApiClient {
     @Throws(ApiException::class)
     fun senders(config: DeviceConfig): List<AllowedSender> {
         val (status, body) = get(config, "/v1/device/trusted-senders")
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not load the trusted senders." })
-        }
+        val json = checked(status, body, "Could not load the trusted senders.")
         return parseSenders(json.optJSONArray("trusted_senders"))
     }
 
@@ -69,10 +88,7 @@ object ApiClient {
         }
         val payload = JSONObject().put("senders", array).put("mode", mode).toString()
         val (status, body) = post(config.serverUrl.trimEnd('/') + "/v1/device/trusted-senders", payload, config)
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not save the trusted senders." })
-        }
+        val json = checked(status, body, "Could not save the trusted senders.")
         return SenderUpdate(
             senders = parseSenders(json.optJSONArray("trusted_senders")),
             configVersion = json.optInt("config_version", config.configVersion),
@@ -84,10 +100,7 @@ object ApiClient {
     fun deleteSender(config: DeviceConfig, id: String): Int {
         val path = "/v1/device/trusted-senders/$id"
         val (status, body) = delete(config, path)
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not remove the sender." })
-        }
+        val json = checked(status, body, "Could not remove the sender.")
         return json.optInt("config_version", config.configVersion)
     }
 
@@ -95,10 +108,7 @@ object ApiClient {
     fun setSenderStatus(config: DeviceConfig, id: String, status: String): Int {
         val payload = JSONObject().put("status", status).toString()
         val (code, body) = post(config.serverUrl.trimEnd('/') + "/v1/device/trusted-senders/$id/status", payload, config)
-        val json = decode(body)
-        if (code !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not change the sender." })
-        }
+        val json = checked(code, body, "Could not change the sender.")
         return json.optInt("config_version", config.configVersion)
     }
 
@@ -106,10 +116,7 @@ object ApiClient {
     @Throws(ApiException::class)
     fun providers(config: DeviceConfig): List<ProviderInfo> {
         val (status, body) = get(config, "/v1/device/provider-catalog")
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not load the provider list." })
-        }
+        val json = checked(status, body, "Could not load the provider list.")
         val array = json.optJSONArray("providers") ?: return emptyList()
         val providers = mutableListOf<ProviderInfo>()
         for (index in 0 until array.length()) {
@@ -130,10 +137,7 @@ object ApiClient {
     @Throws(ApiException::class)
     fun configHistory(config: DeviceConfig): List<ConfigChange> {
         val (status, body) = get(config, "/v1/device/trusted-senders/history")
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not load the change history." })
-        }
+        val json = checked(status, body, "Could not load the change history.")
         val array = json.optJSONArray("history") ?: return emptyList()
         val changes = mutableListOf<ConfigChange>()
         for (index in 0 until array.length()) {
@@ -157,10 +161,7 @@ object ApiClient {
     @Throws(ApiException::class)
     fun summary(config: DeviceConfig): DeviceSummary {
         val (status, body) = get(config, "/v1/device/summary")
-        val json = decode(body)
-        if (status !in 200..299) {
-            throw ApiException(json.optString("error").ifEmpty { "Could not load the dashboard." })
-        }
+        val json = checked(status, body, "Could not load the dashboard.")
         val summary = json.optJSONObject("summary") ?: throw ApiException("The server returned an invalid response.")
         val device = summary.optJSONObject("device")
         return DeviceSummary(
@@ -207,13 +208,32 @@ object ApiClient {
         return senders
     }
 
-    private fun decode(body: String): JSONObject {
-        return try {
+    /**
+     * Turns one response into JSON, or into the error the caller should show.
+     *
+     * The body is parsed tolerantly and only read for the server's own message:
+     * a gateway answering with an HTML error page must still produce the real
+     * status, rather than "the server returned an invalid response" hiding it.
+     */
+    private fun checked(status: Int, body: String, fallback: String): JSONObject {
+        val json = parse(body)
+        if (status in 200..299) return json
+        val detail = json.optString("error")
+        throw ApiException(
+            if (detail.isNotEmpty()) detail else "$fallback (HTTP $status)",
+            retryable = isTransient(status),
+        )
+    }
+
+    private fun parse(body: String): JSONObject =
+        try {
             JSONObject(body)
         } catch (_: Exception) {
-            throw ApiException("The server returned an invalid response.")
+            JSONObject()
         }
-    }
+
+    /** The statuses worth another attempt: a host waking up or a busy gateway. */
+    private fun isTransient(status: Int): Boolean = status == 408 || status == 429 || status >= 500
 
     private fun headers(config: DeviceConfig?, method: String, path: String, body: ByteArray): Map<String, String> {
         if (config == null) return mapOf("Content-Type" to "application/json", "Accept" to "application/json")
@@ -246,8 +266,33 @@ object ApiClient {
     private fun delete(config: DeviceConfig, path: String): Pair<Int, String> =
         request("DELETE", config.serverUrl.trimEnd('/') + path, ByteArray(0), config)
 
+    /**
+     * Sends the request, retrying a transient failure.
+     *
+     * Each attempt signs itself, so a retry carries a fresh nonce and timestamp:
+     * the server refuses a replayed nonce, which is why the signing cannot be
+     * hoisted out of the loop. Every endpoint this retries is safe to repeat —
+     * the sender write is an upsert, and a delete or a status change states the
+     * end state rather than a delta.
+     */
     @Throws(ApiException::class)
     private fun request(method: String, urlText: String, body: ByteArray, config: DeviceConfig?): Pair<Int, String> {
+        for (attempt in 0 until ATTEMPTS) {
+            val last = attempt == ATTEMPTS - 1
+            try {
+                val response = send(method, urlText, body, config)
+                if (last || !isTransient(response.first)) return response
+            } catch (error: ApiException) {
+                if (last || !error.retryable) throw error
+            }
+            Thread.sleep(RETRY_BACKOFF_MS[minOf(attempt, RETRY_BACKOFF_MS.size - 1)])
+        }
+        // The loop returns or throws on its last attempt, so this is unreachable.
+        throw ApiException("Could not reach the server. Check the connection.", retryable = true)
+    }
+
+    @Throws(ApiException::class)
+    private fun send(method: String, urlText: String, body: ByteArray, config: DeviceConfig?): Pair<Int, String> {
         // The signature covers the path the *server* sees. The site proxy strips
         // its own prefix before forwarding, so signing the whole URL path sends
         // "/backend/v1/..." while the server checks "/v1/..." and refuses every
@@ -266,8 +311,8 @@ object ApiClient {
         return try {
             connection = (URL(urlText).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
-                connectTimeout = 15_000
-                readTimeout = 15_000
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
                 if (method != "GET") {
                     doOutput = true
                     setFixedLengthStreamingMode(body.size)
@@ -280,7 +325,7 @@ object ApiClient {
             val text = stream?.readBytes()?.toString(Charsets.UTF_8) ?: ""
             code to text
         } catch (error: IOException) {
-            throw ApiException("Could not reach the server. Check the connection.")
+            throw ApiException("Could not reach the server. Check the connection.", retryable = true)
         } finally {
             connection?.disconnect()
         }

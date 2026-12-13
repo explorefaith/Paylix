@@ -22,6 +22,14 @@ const testMasterKey = "0123456789abcdef0123456789abcdef"
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
+	return newTestServerWithConfig(t, nil)
+}
+
+// newTestServerWithConfig builds the test server and lets a caller adjust the
+// configuration before it is used, which is how a test exercises a knob like the
+// accepted message age.
+func newTestServerWithConfig(t *testing.T, mutate func(*config.Config)) *Server {
+	t.Helper()
 	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -42,6 +50,9 @@ func newTestServer(t *testing.T) *Server {
 		Env: "development", MasterKey: []byte(testMasterKey),
 		SessionTTL: time.Hour, RetentionDays: 30,
 		PublicURL: "http://localhost:3000", CORSOrigins: []string{"http://localhost:3000"},
+	}
+	if mutate != nil {
+		mutate(&cfg)
 	}
 	server, err := New(cfg, st, encryptor)
 	if err != nil {

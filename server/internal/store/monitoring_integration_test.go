@@ -119,6 +119,104 @@ func TestTrustedSenderLifecycle(t *testing.T) {
 	}
 }
 
+// The sender list the dashboard shows must count the messages the sender really
+// produced. The denormalised columns on trusted_senders were never written, so
+// the page reported zero messages for every sender and never opened its history.
+func TestTrustedSenderCountsComeFromEvidence(t *testing.T) {
+	st, merchant := newTestStore(t)
+	ctx := context.Background()
+	device := newTestDevice(t, st, merchant.ID)
+
+	address := "16247"
+	if _, _, err := st.UpsertTrustedSender(ctx, merchant.ID, TrustedSenderInput{
+		Provider: "bkash", SenderID: address, Source: SenderSourceInbox,
+		ProviderConfidence: ProviderUnconfirmed, DeviceID: &device.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A second sender that never produces a message, so the zero case is covered.
+	if _, _, err := st.UpsertTrustedSender(ctx, merchant.ID, TrustedSenderInput{
+		Provider: "rocket", SenderID: "16216", Source: SenderSourceInbox,
+		ProviderConfidence: ProviderUnconfirmed, DeviceID: &device.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	initial, err := st.ListTrustedSenders(ctx, merchant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(initial) != 2 {
+		t.Fatalf("expected 2 senders, got %#v", initial)
+	}
+	for _, sender := range initial {
+		if sender.MessageCount != 0 || sender.LastSeenAt != nil {
+			t.Fatalf("a sender with no messages already has counts: %#v", sender)
+		}
+	}
+
+	older := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Microsecond)
+	newer := time.Now().UTC().Add(-1 * time.Hour).Truncate(time.Microsecond)
+	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", address, older)
+	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", address, newer)
+	// A message from a different address must not be counted for this sender.
+	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", "16248", newer)
+	// Nor one from this address under a provider that has no trust row.
+	saveEvidenceFor(t, st, merchant.ID, device.ID, "nagad", address, newer)
+	// Nor another account's message from that address.
+	other := merchantWithSuffix(t, st, "counts-other")
+	saveEvidenceFor(t, st, other.ID, device.ID, "bkash", address, newer)
+
+	listed, err := st.ListTrustedSenders(ctx, merchant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byAddress := map[string]TrustedSender{}
+	for _, sender := range listed {
+		byAddress[sender.Provider+":"+sender.SenderID] = sender
+	}
+	got := byAddress["bkash:"+address]
+	if got.MessageCount != 2 {
+		t.Fatalf("bkash message_count = %d, want 2 (another address, another provider and another merchant must not count)", got.MessageCount)
+	}
+	if got.LastSeenAt == nil || !got.LastSeenAt.Equal(newer) {
+		t.Fatalf("bkash last_seen_at = %v, want the newest message %v", got.LastSeenAt, newer)
+	}
+	if rocket := byAddress["rocket:16216"]; rocket.MessageCount != 0 || rocket.LastSeenAt != nil {
+		t.Fatalf("a sender with no evidence reported counts: %#v", rocket)
+	}
+}
+
+// saveEvidenceFor stores one evidence row for a sender, which is what the
+// derived message count is built from.
+func saveEvidenceFor(t *testing.T, st *Store, merchantID, deviceID, provider, address string, receivedAt time.Time) {
+	t.Helper()
+	_, _, err := st.SaveEvidence(context.Background(), EvidenceInput{
+		ID: uuid.NewString(), MerchantID: merchantID, DeviceID: deviceID,
+		Provider: provider, SenderAddress: address, TrxID: "TRX" + uuid.NewString()[:8],
+		AmountPaisa: 10000, OccurredAt: receivedAt, ReceivedAt: receivedAt,
+		Fingerprint: "fp-" + uuid.NewString(), ConfigVersion: 1,
+		DeviceSignatureVerified: true, SenderTrusted: true, AddressProviderMatch: true,
+		ParseStatus: "parsed", Confidence: ConfidenceObserved, State: StateSMSReceived,
+		DeleteAfter: time.Now().Add(30 * 24 * time.Hour).UTC(),
+	})
+	if err != nil {
+		t.Fatalf("save evidence for %s/%s: %v", provider, address, err)
+	}
+}
+
+// merchantWithSuffix creates a second account, so a count can be shown not to
+// include another merchant's rows.
+func merchantWithSuffix(t *testing.T, st *Store, suffix string) Merchant {
+	t.Helper()
+	merchant, err := st.CreateMerchant(context.Background(),
+		fmt.Sprintf("%s-%s@example.test", suffix, uuid.NewString()), "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return merchant
+}
+
 func TestDeviceConfigVersionAndHeartbeat(t *testing.T) {
 	st, merchant := newTestStore(t)
 	ctx := context.Background()

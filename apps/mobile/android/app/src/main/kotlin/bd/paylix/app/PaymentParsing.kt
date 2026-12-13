@@ -36,4 +36,17 @@ object PaymentParsing {
     }
 
     val TRUSTED_PROVIDERS = listOf("bkash", "nagad", "rocket")
+
+    /**
+     * A message that looks like a credential is dropped before anything else
+     * looks at it: an OTP, a PIN or a password is never a payment, and it is
+     * never stored, shown or uploaded.
+     *
+     * Both paths that handle a message body use this one pattern — the live SMS
+     * receiver and the inbox import — so neither can drift from the other.
+     */
+    val SENSITIVE = Regex(
+        "\\b(otp|pin|one[- ]time|verification code|passcode|password)\\b",
+        RegexOption.IGNORE_CASE,
+    )
 }

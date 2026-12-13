@@ -229,6 +229,12 @@ Read-only. The site can no longer change the sender list; see `docs/monitoring.m
 
 `allowed_senders` is the read-only legacy list kept for one release.
 
+`message_count` and `last_seen_at` are derived from the sender's `sms_evidence` rows rather than read
+from the counters stored on the row: a counter has to be incremented on every path that stores a
+message, so it drifts, and the evidence table is the record. They are what the dashboard's Trusted
+senders page renders, and the page only opens a sender's history when the count is above zero. Both
+fall back to `0` and `null` once retention has removed the evidence, which is the honest answer.
+
 ### POST /v1/allowed-senders
 
 **403.** Sender configuration is managed from the Paylix Android app; the refusal is audited.
@@ -753,8 +759,14 @@ Signed device request.
 }
 ```
 
-`received_at` must be RFC3339, not more than 5 minutes in the future, and not older than 30 days.
+`received_at` must be RFC3339, not more than 5 minutes in the future, and not older than
+`PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31). The past bound exists because the app imports the
+messages a sender already sent when it is trusted, and those carry their original timestamp; an
+import lookback longer than this window is refused on arrival, so keep the two in step.
 `config_version` and `app_version` are optional and are recorded with the evidence.
+
+A message that is uploaded twice keeps one row: evidence is unique on
+`(merchant_id, fingerprint)`, so a retry after a timeout is idempotent.
 
 201:
 
