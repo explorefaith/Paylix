@@ -153,6 +153,7 @@ export const ur: Dict = {
   "auth.password": "پاس ورڈ",
   "auth.hint": "کم از کم 12 حروف لکھیں۔ لکھا ہوا دوبارہ نہیں دکھایا جاتا۔",
   "auth.networkError": "سرور تک نہیں پہنچے۔ دوبارہ کوشش کریں۔",
+  "auth.waking": "سرور شروع ہو رہا ہے…",
   "auth.working": "جاری ہے...",
   "auth.create": "اکاؤنٹ بنائیں",
   "auth.signin": "سائن اِن",

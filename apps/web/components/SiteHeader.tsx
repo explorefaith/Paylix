@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { warmOnIntent } from "@/lib/warm";
 import { Brand } from "./Brand";
 import { LanguageMenu } from "./LanguageMenu";
 import { useT } from "./LanguageProvider";
@@ -44,6 +45,7 @@ export function SiteHeader() {
           <Link
             className="site-nav-link"
             href="/login"
+            {...warmOnIntent()}
             aria-current={pathname === "/login" ? "page" : undefined}
           >
             {t("nav.signin")}
@@ -51,6 +53,7 @@ export function SiteHeader() {
           <Link
             className="button button-small nav-start"
             href="/register"
+            {...warmOnIntent()}
             aria-current={pathname === "/register" ? "page" : undefined}
           >
             {t("nav.start")}

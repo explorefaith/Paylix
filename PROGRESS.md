@@ -414,6 +414,39 @@ The one step left is the phone test from the plan, which needs a real publishabl
 the dashboard's **API keys** panel, put it in `~/Desktop/paylix-checkout/.paylix-publishable-key`, and
 open `/hosted` on the phone against the live site.
 
+## Sign-in and sign-up without the wait
+
+Signing in could take close to a minute, and almost none of it was the sign-in. The API runs on a
+free host that sleeps when idle, so the first request after a quiet period paid for the host to wake
+— up to a minute in the proxy's own `maxDuration` — while the password check itself is about a second
+(Argon2id at m=64MiB, t=2). Two smaller waits sat behind it: the dashboard asked "who am I?" again
+after login had just answered it, and the submit button sat silent, showing only "Working...", while
+either of those ran.
+
+- `lib/warm.ts` pings `/backend/health` once per page load, fire-and-forget, from `ApiWarmup` in the
+  root layout. A visitor spends far longer reading the landing page and typing than the server takes
+  to wake, so the cold start is now paid in the background, before the click.
+- Intent warms harder: hovering, focusing or touching a sign-in / create-account link (`WarmLink`,
+  `SiteHeader`), opening an auth form, and typing (`warmOnIntent` on the form) all start the same
+  ping. The auth submit also calls it, with `keepalive` so the ping survives the navigation that
+  follows a successful sign-in.
+- If a request still runs longer than 1.2 seconds, the button says "Starting the server…" instead of
+  spinning silently. It clears the moment the request settles, success or failure.
+- Login and register return the signed-in account. `seedApiCache("/v1/auth/me", ...)` stores it, and
+  the dashboard reads merchant, role and error from that shared cache during render — so the shell
+  paints instantly and only refreshes in the background. The three overview requests are prefetched
+  while the navigation is in flight.
+- The register wizard warms the API on the last steps and prefetches `/v1/auth/me`, which is the
+  moment a visitor is about to create the account.
+
+### Verification performed
+
+- `tsc --noEmit`, `eslint` and `next build` pass.
+- Real Chromium, warm API: submit to a visible dashboard is **638 ms**, and the network log shows
+  **zero** `/v1/auth/me` requests during sign-in — the account came from the login response.
+- A cold API is still slow on the very first hit (that is the host waking, not the code), but the
+  warm-up starts that wake on page open and on link intent, before the visitor has typed anything.
+
 ## Error pages
 
 A mistyped address or an old bookmark used to land on Next's unstyled default, which on a payments

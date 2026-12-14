@@ -154,6 +154,7 @@ export const es: Dict = {
   "auth.password": "Contraseña",
   "auth.hint": "Usa al menos 12 caracteres. No se muestra nada dos veces.",
   "auth.networkError": "No se pudo llegar al servidor. Inténtalo otra vez.",
+  "auth.waking": "Iniciando el servidor…",
   "auth.working": "Procesando...",
   "auth.create": "Crear cuenta",
   "auth.signin": "Entrar",

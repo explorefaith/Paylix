@@ -153,6 +153,7 @@ export const en = {
   "auth.hint": "Use at least 12 characters. Nothing is shown twice.",
   "auth.networkError": "Could not reach the server. Try again.",
   "auth.working": "Working...",
+  "auth.waking": "Starting the server…",
   "auth.create": "Create account",
   "auth.signin": "Sign in",
   "auth.haveAccount": "Already have an account? ",

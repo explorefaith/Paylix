@@ -14,6 +14,28 @@ export function clearApiCache() {
   cache.clear();
 }
 
+/**
+ * Seed the cache with an answer the caller already has.
+ *
+ * Login and register return the signed-in account, and the dashboard's first
+ * act used to be asking for that same account again over the network. Seeding
+ * it here means the dashboard paints immediately and only refreshes in the
+ * background, which is the difference between instant and a second wait.
+ */
+export function seedApiCache<T>(path: string, data: T) {
+  cache.set(path, { data, at: Date.now() });
+}
+
+/** Warm the cache for a path without showing anything. Used to prefetch the
+    dashboard's first section while the visitor is still on the auth form. */
+export function prefetchApi(path: string) {
+  const fresh = cache.get(path);
+  if (fresh && Date.now() - fresh.at < CACHE_STALE_MS) return;
+  void api(path)
+    .then((data) => cache.set(path, { data, at: Date.now() }))
+    .catch(() => undefined);
+}
+
 type Settled<T> = { path: string; data: T | null; error: string; errorStatus: number };
 
 export type ApiState<T> = {

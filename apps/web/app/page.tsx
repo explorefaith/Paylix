@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getServerT } from "@/lib/i18n/server";
+import { WarmLink } from "@/components/WarmLink";
 import "./landing.css";
 
 function Plus() {
@@ -81,9 +81,9 @@ export default async function Home() {
               <h1>{t("hero.title")}</h1>
               <p className="hero-lede">{t("hero.lede")}</p>
               <div className="hero-actions">
-                <Link className="button" href="/register">
+                <WarmLink className="button" href="/register">
                   {t("hero.ctaPrimary")}
-                </Link>
+                </WarmLink>
                 <a className="button button-secondary" href="#how-it-works">
                   {t("hero.ctaSecondary")}
                 </a>
@@ -154,9 +154,9 @@ export default async function Home() {
                 <li><Check /> {t("showcase.4")}</li>
               </ul>
               <div className="showcase-actions">
-                <Link className="button" href="/register">
+                <WarmLink className="button" href="/register">
                   {t("showcase.ctaPrimary")}
-                </Link>
+                </WarmLink>
                 <a className="button button-secondary" href="#how-it-works">
                   {t("showcase.ctaSecondary")}
                 </a>
@@ -296,12 +296,12 @@ export default async function Home() {
               <p>{t("cta.body")}</p>
             </div>
             <div className="cta-actions">
-              <Link className="button" href="/register">
+              <WarmLink className="button" href="/register">
                 {t("cta.primary")}
-              </Link>
-              <Link className="button button-secondary" href="/login">
+              </WarmLink>
+              <WarmLink className="button button-secondary" href="/login">
                 {t("cta.secondary")}
-              </Link>
+              </WarmLink>
             </div>
             <ul className="check-list cta-proof">
               <li><Check /> {t("hero.proof1")}</li>

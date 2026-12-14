@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { prefetchApi, seedApiCache } from "@/lib/useApi";
+import { warmApi, warmOnIntent } from "@/lib/warm";
 import { useT } from "./LanguageProvider";
 
 const businessTypes = [
@@ -95,6 +97,10 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const [error, setError] = useState("");
   const [stepError, setStepError] = useState("");
   const [busy, setBusy] = useState(false);
+  // True only while the first request is still waiting for a sleeping server to
+  // wake. The button says so plainly instead of spinning silently, and the form
+  // is already warm by the time most visitors submit.
+  const [waking, setWaking] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const [showPassword, setShowPassword] = useState(false);
@@ -109,6 +115,19 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       if (el) el.focus({ preventScroll: true });
     }
   }, [step, registering]);
+
+  // Wake the API the moment this page opens, and again on any intent to submit.
+  // The visitor spends far longer typing than the server takes to wake, so the
+  // cold start is paid here, in the background, not after the click.
+  useEffect(() => {
+    void warmApi();
+  }, []);
+
+  useEffect(() => {
+    if (!registering || step < TOTAL_STEPS - 3) return;
+    void warmApi();
+    prefetchApi("/v1/auth/me");
+  }, [registering, step]);
 
   function validateStep(current: number): string {
     switch (current) {
@@ -170,6 +189,10 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     }
     setBusy(true);
     setError("");
+    void warmApi();
+    // If the server is still asleep after a moment, say so on the button rather
+    // than holding a silent spinner. Cleared as soon as the request settles.
+    const wakingTimer = window.setTimeout(() => setWaking(true), 1200);
     try {
       const body: Record<string, string> = { email, password };
       if (registering) {
@@ -189,13 +212,27 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         body.legal_document_type = legalDocType;
         body.legal_document_name = legalDoc.trim();
       }
-      await api<{ csrf_token: string }>(registering ? "/v1/auth/register" : "/v1/auth/login", {
-        method: "POST",
-        body,
-      });
+      const account = await api<{ merchant?: unknown; role?: string; csrf_token?: string }>(
+        registering ? "/v1/auth/register" : "/v1/auth/login",
+        { method: "POST", body },
+      );
+      window.clearTimeout(wakingTimer);
+      setWaking(false);
+      // The dashboard's first question is "who am I?", and the answer is already
+      // in this response. Seeding it means the shell paints at once and only
+      // refreshes in the background.
+      if (account && typeof account === "object" && "merchant" in account) {
+        seedApiCache("/v1/auth/me", account);
+      }
+      // Start fetching the overview now, while the navigation is in flight.
+      prefetchApi("/v1/dashboard/summary");
+      prefetchApi("/v1/dashboard/metrics");
+      prefetchApi("/v1/devices");
       router.replace("/dashboard");
       router.refresh();
     } catch (cause) {
+      window.clearTimeout(wakingTimer);
+      setWaking(false);
       setError(cause instanceof ApiError ? cause.message : t("auth.networkError"));
       setBusy(false);
     }
@@ -203,7 +240,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
 
   if (!registering) {
     return (
-      <form className="auth-form auth-login" onSubmit={submit}>
+      <form className="auth-form auth-login" onSubmit={submit} {...warmOnIntent()}>
         <div className="field-group field-line">
           <label htmlFor="email">{t("auth.email")}</label>
           <input
@@ -248,7 +285,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
           </p>
         ) : null}
         <button className="button button-auth" type="submit" disabled={busy}>
-          {busy ? t("auth.working") : t("auth.signin")}
+          {waking ? t("auth.waking") : busy ? t("auth.working") : t("auth.signin")}
           {!busy ? <ArrowRightIcon /> : null}
         </button>
         <p className="auth-switch">
@@ -298,7 +335,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   ] as Array<[string, string]>).filter(([, value]) => value !== "");
 
   return (
-    <form className="auth-form auth-steps" onSubmit={submit} noValidate={step !== 4 && step !== 5}>
+    <form className="auth-form auth-steps" onSubmit={submit} noValidate={step !== 4 && step !== 5} {...warmOnIntent()}>
       <div className="step-meta">
         <p className="step-count">
           {t("auth.stepOf", { current: step + 1, total: TOTAL_STEPS })}
@@ -680,7 +717,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         ) : null}
         {isLast ? (
           <button className="button button-auth" type="submit" disabled={busy}>
-            {busy ? t("auth.working") : t("auth.create")}
+            {waking ? t("auth.waking") : busy ? t("auth.working") : t("auth.create")}
             {!busy ? <CheckMiniIcon /> : null}
           </button>
         ) : (

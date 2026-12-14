@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 
+import { ApiWarmup } from "@/components/ApiWarmup";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { isRtl } from "@/lib/i18n/core";
 import { getServerLocale } from "@/lib/i18n/server";
@@ -74,7 +75,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fonts}>
       <body>
-        <LanguageProvider locale={locale}>{children}</LanguageProvider>
+        <LanguageProvider locale={locale}>
+          <ApiWarmup />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

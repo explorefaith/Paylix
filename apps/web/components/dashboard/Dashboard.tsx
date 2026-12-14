@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brand } from "@/components/Brand";
-import { clearApiCache } from "@/lib/useApi";
-import { api, ApiError } from "@/lib/api";
+import { clearApiCache, useApi } from "@/lib/useApi";
+import { api } from "@/lib/api";
 import { useDashboardT, type DashboardKey } from "@/lib/i18n/dashboard";
 import type { Merchant } from "@/lib/types";
 import { Button, Notice, PageHeader, Skeleton } from "@/components/ui/Primitives";
@@ -147,9 +147,7 @@ const GROUPS: DashboardKey[] = [
 ];
 
 export function Dashboard() {
-  const [merchant, setMerchant] = useState<Merchant | null>(null);
-  const [role, setRole] = useState("");
-  const [error, setError] = useState("");
+
   const [section, setSection] = useState<Section>("overview");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navQuery, setNavQuery] = useState("");
@@ -180,21 +178,16 @@ export function Dashboard() {
     }
   }, []);
 
-  // The account is the shell's only own request.
+  // The account is the shell's only own request. It goes through the shared
+  // cache so a login that just seeded it paints instantly, then refreshes.
+  // Merchant, role and error are derived from that state during render.
+  const meState = useApi<{ merchant: Merchant; role: string }>("/v1/auth/me", "Could not load your account.");
+  const merchant = meState.data?.merchant ?? null;
+  const role = meState.data?.role ?? "";
+  const error = meState.error;
   useEffect(() => {
-    api<{ merchant: Merchant; role: string }>("/v1/auth/me")
-      .then((data) => {
-        setMerchant(data.merchant);
-        setRole(data.role ?? "");
-      })
-      .catch((cause) => {
-        if (cause instanceof ApiError && cause.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        setError(cause instanceof Error ? cause.message : "Could not load your account.");
-      });
-  }, [router]);
+    if (meState.errorStatus === 401) router.replace("/login");
+  }, [meState.errorStatus, router]);
 
   // A session that expires mid-visit sends the visitor back to sign in, wherever
   // the request came from.
