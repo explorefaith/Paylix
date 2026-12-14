@@ -1218,45 +1218,12 @@ details[open] .faq-plus {
 }
 
 .cta {
-  padding-block: 24px 96px;
+  padding-block: 32px 120px;
 }
 
-.cta-card {
-  position: relative;
-  border-radius: 32px;
-  overflow: hidden;
-  background:
-    radial-gradient(70% 120% at 15% 0%, rgba(138, 92, 51, 0.5), transparent 60%),
-    radial-gradient(60% 100% at 85% 100%, rgba(120, 96, 66, 0.35), transparent 60%),
-    #211d17;
-  color: #f4eee2;
-  padding: 80px 32px;
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  text-align: center;
-}
-
-.cta-card .eyebrow {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #e6dccb;
-}
-
-.cta-card .eyebrow::before {
-  background: #e0b98c;
-}
-
-.cta-card h2 {
-  font-size: clamp(2rem, 4vw, 3.2rem);
-  max-width: 18ch;
-  text-wrap: balance;
-}
-
-.cta-card p {
-  color: #cdc2b1;
-  max-width: 48ch;
-  font-size: 0.98rem;
+.cta-head {
+  /* Same centered head as .section-head, but a little room here. */
+  margin-inline: auto;
 }
 
 .cta-actions {
@@ -1264,29 +1231,17 @@ details[open] .faq-plus {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 28px;
 }
 
-.cta-card .button {
-  background: #f4eee2;
-  border-color: #f4eee2;
-  color: #211d17;
+.cta-proof {
+  margin-top: 18px;
+  justify-items: center;
+  justify-content: center;
 }
 
-.cta-card .button:hover {
-  background: transparent;
-  color: #f4eee2;
-}
-
-.cta-card .button-secondary {
-  background: transparent;
-  border-color: rgba(244, 238, 226, 0.4);
-  color: #f4eee2;
-}
-
-.cta-card .button-secondary:hover {
-  background: #f4eee2;
-  color: #211d17;
+.cta-proof li {
+  justify-content: center;
 }
 
 @media (max-width: 1024px) {
@@ -1332,10 +1287,6 @@ details[open] .faq-plus {
     width: 240px;
   }
 
-  .cta-card {
-    padding: 56px 22px;
-    border-radius: 24px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -1346,6 +1297,11 @@ details[open] .faq-plus {
   .hero-actions .button,
   .cta-actions .button {
     width: 100%;
+  }
+
+  .cta-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .hero {

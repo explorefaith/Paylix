@@ -291,19 +291,22 @@ export default async function Home() {
 
         <section className="cta">
           <div className="shell">
-            <div className="cta-card">
-              <span className="eyebrow">{t("cta.eyebrow")}</span>
+            <div className="section-head cta-head">
               <h2>{t("cta.title")}</h2>
               <p>{t("cta.body")}</p>
-              <div className="cta-actions">
-                <Link className="button" href="/register">
-                  {t("cta.primary")}
-                </Link>
-                <Link className="button button-secondary" href="/login">
-                  {t("cta.secondary")}
-                </Link>
-              </div>
             </div>
+            <div className="cta-actions">
+              <Link className="button" href="/register">
+                {t("cta.primary")}
+              </Link>
+              <Link className="button button-secondary" href="/login">
+                {t("cta.secondary")}
+              </Link>
+            </div>
+            <ul className="check-list cta-proof">
+              <li><Check /> {t("hero.proof1")}</li>
+              <li><Check /> {t("hero.proof2")}</li>
+            </ul>
           </div>
         </section>
       </main>
