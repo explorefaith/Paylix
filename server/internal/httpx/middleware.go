@@ -169,6 +169,11 @@ func (s *Server) webReview(next http.Handler) http.Handler {
 	}))
 }
 
+// apiKeyPrefixes are the two key families the API accepts. They are told apart
+// by the token itself rather than by a column, because the prefix is what the
+// caller and the dashboard both already show.
+var apiKeyPrefixes = []string{"plx_", "pk_"}
+
 func (s *Server) apiKey(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get("Authorization")
@@ -177,7 +182,7 @@ func (s *Server) apiKey(next http.Handler) http.Handler {
 			return
 		}
 		raw := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
-		if !strings.HasPrefix(raw, "plx_") || len(raw) < 30 {
+		if len(raw) < 30 || !hasAPIKeyPrefix(raw) {
 			writeError(w, http.StatusUnauthorized, "API key required")
 			return
 		}
@@ -196,6 +201,31 @@ func (s *Server) apiKey(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(withAPIKey(r.Context(), key)))
 	})
+}
+
+func hasAPIKeyPrefix(raw string) bool {
+	for _, prefix := range apiKeyPrefixes {
+		if strings.HasPrefix(raw, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// apiKeyScope is apiKey plus the one scope this route needs. A key that is real
+// but carries the wrong purpose is refused with 403 rather than 401: the caller
+// has a valid key and needs to be told it is the wrong kind, not that it is
+// invalid. That is exactly the mistake a shop makes when it puts a `plx_` key in
+// a page, or when a server is handed a `pk_` one.
+func (s *Server) apiKeyScope(scope string, next http.Handler) http.Handler {
+	return s.apiKey(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key, _ := apiKeyFrom(r.Context())
+		if !key.HasScope(scope) {
+			writeError(w, http.StatusForbidden, "this API key is not allowed to use this endpoint")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
 }
 
 func (s *Server) device(next http.Handler) http.Handler {

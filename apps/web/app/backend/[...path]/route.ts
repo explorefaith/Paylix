@@ -17,6 +17,40 @@ const requestHeaders = [
   "cookie",
 ];
 
+/**
+ * The only API call a shop's own page makes. The embed snippet runs on the
+ * merchant's site, so this one path has to be readable from any origin. That is
+ * safe because it is authenticated by a publishable key — which is public by
+ * design and can do nothing but open a checkout — and because the answer carries
+ * no cookie and no secret, only a checkout link. Everything else stays closed.
+ *
+ * The preflight is answered from the same helper as the POST, because the browser
+ * will not send the POST at all until the OPTIONS request has been allowed.
+ */
+const OPEN_ORIGIN_PATH = "v1/checkout/sessions";
+
+function openOriginCors(request: NextRequest, path: string[]) {
+  if (request.method !== "POST" && request.method !== "OPTIONS") return null;
+  if (path.join("/") !== OPEN_ORIGIN_PATH) return null;
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Max-Age": "600",
+    Vary: "Origin",
+  };
+}
+
+/** The preflight for that one call. Nothing else answers an OPTIONS request. */
+export async function OPTIONS(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { path } = await context.params;
+  const cors = openOriginCors(request, path);
+  if (!cors) return new Response(null, { status: 405 });
+  return new Response(null, { status: 204, headers: cors });
+}
+
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const base = (process.env.INTERNAL_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
@@ -39,6 +73,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   for (const name of ["content-type", "retry-after"]) {
     const value = response.headers.get(name);
     if (value) responseHeaders.set(name, value);
+  }
+  for (const [name, value] of Object.entries(openOriginCors(request, path) ?? {})) {
+    responseHeaders.set(name, value);
   }
   const setCookies = (response.headers as Headers & { getSetCookie(): string[] }).getSetCookie();
   for (const cookie of setCookies ?? []) {

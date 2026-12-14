@@ -14,23 +14,37 @@ const (
 	ResultAlreadyUsed    = "already_used"
 )
 
+// ProvisionalResult is the one result an order may move on from. A payment that
+// has not arrived yet is not a verdict: the merchant's checkout asks again a few
+// seconds later, by which time the phone may have uploaded the SMS. Every other
+// stored result is a decision and is never replaced.
+const ProvisionalResult = ResultNotFound
+
 // RecordVerification stores the result for an order. A repeat keeps the first
-// result, so an order that has been decided cannot be decided again.
+// decision, so an order that has been decided cannot be decided again. The one
+// exception is a provisional `not_found`, which a real outcome replaces — that is
+// what lets an order verify on a later attempt once the payment is known.
 func (s *Store) RecordVerification(ctx context.Context, merchantID, orderID, provider, trxID string, amountPaisa int64, result string) error {
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO verifications (merchant_id, order_id, provider, trx_id, amount_paisa, result)
 		 VALUES ($1, $2, $3, $4, $5, $6)
-		 ON CONFLICT (merchant_id, order_id) DO NOTHING`,
-		merchantID, orderID, provider, trxID, amountPaisa, result)
+		 ON CONFLICT (merchant_id, order_id) DO UPDATE
+		   SET provider = EXCLUDED.provider, trx_id = EXCLUDED.trx_id,
+		       amount_paisa = EXCLUDED.amount_paisa, result = EXCLUDED.result
+		   WHERE verifications.result = $7 AND EXCLUDED.result <> $7`,
+		merchantID, orderID, provider, trxID, amountPaisa, result, ProvisionalResult)
 	return err
 }
 
-// VerificationResult returns the stored result for an order, if one exists.
+// VerificationResult returns the decision stored for an order, if one exists. A
+// provisional `not_found` is not a decision, so it reads as absent and the caller
+// falls back to the order's own state.
 func (s *Store) VerificationResult(ctx context.Context, merchantID, orderID string) (string, error) {
 	var result string
 	err := s.pool.QueryRow(ctx,
-		`SELECT result FROM verifications WHERE merchant_id = $1 AND order_id = $2`,
-		merchantID, orderID).Scan(&result)
+		`SELECT result FROM verifications
+		 WHERE merchant_id = $1 AND order_id = $2 AND result <> $3`,
+		merchantID, orderID, ProvisionalResult).Scan(&result)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
@@ -51,8 +65,9 @@ func (s *Store) ClaimVerification(ctx context.Context, merchantID, provider, trx
 	}
 	var existing string
 	err = tx.QueryRow(ctx,
-		`SELECT result FROM verifications WHERE merchant_id = $1 AND order_id = $2`,
-		merchantID, orderID).Scan(&existing)
+		`SELECT result FROM verifications
+		 WHERE merchant_id = $1 AND order_id = $2 AND result <> $3`,
+		merchantID, orderID, ProvisionalResult).Scan(&existing)
 	if err == nil {
 		if err := tx.Commit(ctx); err != nil {
 			return "", err
@@ -96,8 +111,12 @@ func (s *Store) ClaimVerification(ctx context.Context, merchantID, provider, trx
 
 	_, err = tx.Exec(ctx,
 		`INSERT INTO verifications (merchant_id, order_id, provider, trx_id, amount_paisa, result)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		merchantID, orderID, provider, trxID, amountPaisa, result)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 ON CONFLICT (merchant_id, order_id) DO UPDATE
+		   SET provider = EXCLUDED.provider, trx_id = EXCLUDED.trx_id,
+		       amount_paisa = EXCLUDED.amount_paisa, result = EXCLUDED.result
+		   WHERE verifications.result = $7 AND EXCLUDED.result <> $7`,
+		merchantID, orderID, provider, trxID, amountPaisa, result, ProvisionalResult)
 	if err != nil {
 		return "", err
 	}

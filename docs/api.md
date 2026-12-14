@@ -52,7 +52,21 @@ Send the key exactly as returned by `POST /v1/api-keys`:
 Authorization: Bearer plx_...
 ```
 
-The full key is shown once. The server stores only its SHA-256 hash. A revoked key returns 401.
+The full key is shown once. The server stores only its SHA-256 hash. A revoked or expired key
+returns 401.
+
+There are two kinds of key, and each is refused at the other one's endpoint with 403:
+
+| Prefix | Type | Scope | May do |
+|---|---|---|---|
+| `plx_` | secret | `verify` | `POST /v1/verify` from your own server |
+| `pk_` | publishable | `checkout` | `POST /v1/checkout/sessions` from a page a buyer can read |
+
+A publishable key is not a secret: it is designed to sit in a shop's HTML. It cannot verify a
+payment, read a setting, touch a device or revoke anything. A leaked page key is worth exactly one
+thing — the ability to open a checkout window with an amount of the leaker's choosing — and that
+amount is stored against the order and compared with the payment that actually arrived, so a
+doctored amount fails instead of settling.
 
 ### Paired device signature
 
@@ -256,6 +270,7 @@ fall back to `0` and `null` once retention has removed the evidence, which is th
       "id": "uuid",
       "name": "Main store",
       "prefix": "plx_AbCdEf",
+      "scopes": ["verify"],
       "last_used_at": null,
       "created_at": "..."
     }
@@ -266,16 +281,23 @@ fall back to `0` and `null` once retention has removed the evidence, which is th
 ### POST /v1/api-keys
 
 ```json
-{ "name": "Main store" }
+{ "name": "Main store", "type": "secret" }
 ```
+
+`type` is `secret` (the default, and what every key was before publishable keys existed) or
+`publishable`. A secret key gets the `verify` scope; a publishable key gets `checkout` and nothing
+else. An unknown type is a 400.
 
 201:
 
 ```json
-{ "api_key": { "id": "uuid", "name": "Main store", "prefix": "plx_AbCdEf", "...": "..." }, "key": "plx_..." }
+{
+  "api_key": { "id": "uuid", "name": "Main store", "prefix": "plx_AbCdEf", "scopes": ["verify"], "...": "..." },
+  "key": "plx_..."
+}
 ```
 
-The `key` value is shown only in this response.
+The `key` value is shown only in this response. A publishable key's value starts with `pk_`.
 
 ### DELETE /v1/api-keys/{id}
 
@@ -874,8 +896,97 @@ needs `POST /v1/orders/{id}/review` with an independent verification reference. 
 `docs/monitoring.md`.
 
 An order ID is idempotent. A repeat request with the same `order_id` returns the first stored
-result, even if the body changed. `not_found` is also stored, so use a new order ID only when it is
-a new business attempt.
+decision, even if the body changed. `not_found` is the one exception: it is provisional, not a
+decision, so an order that was asked about before its payment arrived verifies normally on a later
+attempt. That is the path a real buyer takes — the merchant's page asks once as soon as the buyer
+types the TrxID, and the phone may not have uploaded the SMS yet. A refusal such as
+`amount_mismatch` or `already_used` is a decision and is never replaced.
+
+## Hosted checkout
+
+A checkout session is the server-side answer to "this merchant expects this amount for this order".
+It exists so that a buyer's browser never states the amount: the browser holds a token that stands
+for one amount and one order, and the only thing it can send back is a TrxID.
+
+### POST /v1/checkout/sessions
+
+Requires a publishable key (`Authorization: Bearer pk_...`). The amount and the order come from
+your server, never from the browser.
+
+```json
+{ "order_id": "A-1021", "amount": 125000 }
+```
+
+`amount` is in paisa, like everywhere else (৳1,250.00 is `125000`). Both fields are validated with
+the same rules `POST /v1/verify` uses.
+
+201:
+
+```json
+{
+  "session": {
+    "reference": "PLX-A45C1F8D",
+    "order_id": "A-1021",
+    "amount_paisa": 125000,
+    "state": "OPEN",
+    "merchant": "Dhaka Threads",
+    "merchant_phone": "01711000000",
+    "created_at": "...",
+    "expires_at": "..."
+  },
+  "token": "…",
+  "checkout_url": "https://paylix.example/checkout/…",
+  "expires_at": "..."
+}
+```
+
+The link stays usable for `PAYLIX_CHECKOUT_TTL_MINUTES` (default 30). Only a hash of the token is
+stored, so a database read cannot replay a live checkout.
+
+### GET /v1/checkout/sessions/{token}
+
+Public: no key and no cookie. The token is the credential. Returns the same `session` shape plus
+the providers a buyer may choose from:
+
+```json
+{
+  "session": { "order_id": "A-1021", "amount_paisa": 125000, "state": "OPEN", "merchant": "Dhaka Threads", "...": "..." },
+  "providers": [
+    { "provider": "bkash", "display_name": "bKash" },
+    { "provider": "nagad", "display_name": "Nagad" },
+    { "provider": "rocket", "display_name": "Rocket (DBBL)" }
+  ]
+}
+```
+
+A decided session still reads back, so reloading the page shows the receipt: it carries `state`,
+`result`, `provider`, `provider_name`, `trx_id`, `payer` (masked), `completed_at` and the
+`reference` a buyer and a merchant can both quote.
+
+404 for an unknown token, 410 once the link has expired.
+
+### POST /v1/checkout/sessions/{token}/verify
+
+Public: the buyer sends the two things they know.
+
+```json
+{ "provider": "bkash", "trx_id": "FAKE12345A" }
+```
+
+This runs the same decision as `POST /v1/verify` — there is no second verification path — with the
+session's order and amount. The session's `state` then says what happened:
+
+| State | Meaning | Retryable |
+|---|---|---|
+| `OPEN` | Waiting for the buyer (`result: not_found` means the payment has not arrived yet) | yes |
+| `VERIFIED` | The payment was approved; `transaction_id` names it | no |
+| `REVIEW` | Real, but held for a merchant review | no |
+| `FAILED` | A terminal refusal: wrong amount, an already-used TrxID, or a rejected payment | no |
+| `EXPIRED` | The window closed before a decision | no |
+
+200 with the decision, or with `result: not_found` and the session still `OPEN`. 409 once the
+session has been decided: the body names the decision instead of letting the request change it.
+410 when the link expired, in the same words the read uses.
 
 ## Webhooks
 

@@ -14,6 +14,8 @@
 //   verify, idempotent replay, concurrent claims and one-transaction-one-order
 //   amount mismatch, a differing reference that no longer blocks, not found and
 //   merchant isolation
+//   the hosted checkout: a publishable key, a session, the buyer's TrxID and the
+//   receipt it produces
 //   untrusted lookalike senders, provider-from-address, duplicates and OTP
 //   restricted payers, merchant review and restriction lifting
 //   cross-merchant fingerprint reuse
@@ -259,6 +261,8 @@ const state = {
   password: "paylix-e2e-password",
   csrf: "",
   apiKey: "",
+  publishableKey: "",
+  checkout: null,
   device: null,
   // A second account, created for the isolation scenario and then reused for the
   // password scenario so the suite does not spend another registration.
@@ -600,7 +604,10 @@ await scenario("Nagad and Rocket messages parse and verify with their own wordin
   });
   assert.equal(nagadVerified.result, "verified", `nagad result ${nagadVerified.result}`);
 
-  const rocketTrx = "1234ABCD";
+  // A unique TrxID per run, like the Nagad message above. A fixed one would be
+  // the same payment every run, and a second account claiming it is exactly what
+  // the cross-merchant reuse signal is for.
+  const rocketTrx = trxID("RCK");
   const rocket = await uploadOk(state.device, {
     provider: "rocket",
     sender: "Rocket",
@@ -720,6 +727,140 @@ await scenario("a different reference no longer holds the payment", async () => 
     "a reference difference restricted the payer",
   );
   return `${response.result}, no event, no restriction`;
+});
+
+// The hosted checkout has its own key: a publishable one, which is meant to be
+// readable in a shop's page. It may open a session and nothing else, and the
+// secret key may not open one — the two are refused at each other's endpoint.
+await scenario("a publishable key opens a checkout session and cannot verify", async () => {
+  // A merchant that has filled in its profile is what a buyer sees on the
+  // receipt, so the name is set here before any checkout is opened.
+  const profile = await ok("/v1/merchant/profile", {
+    method: "PUT",
+    csrf: state.csrf,
+    body: { full_name: "E2E Seller", business_name: "E2E Threads", phone_number: "01711000000" },
+  });
+  assert.equal(profile.merchant.business_name, "E2E Threads", "the profile did not save");
+
+  const publishable = await ok("/v1/api-keys", {
+    method: "POST",
+    csrf: state.csrf,
+    body: { name: "Shop page", type: "publishable" },
+  });
+  assert.ok(publishable.key.startsWith("pk_"), `publishable key ${publishable.key.slice(0, 8)}…`);
+  assert.deepEqual(
+    publishable.api_key.scopes,
+    ["checkout"],
+    `scopes ${JSON.stringify(publishable.api_key.scopes)}`,
+  );
+  state.publishableKey = publishable.key;
+
+  // A publishable key is not a way to verify a payment.
+  await expectStatus("/v1/verify", 403, {
+    method: "POST",
+    bearer: state.publishableKey,
+    body: { provider: "bkash", trx_id: "SCOPE00001", amount: 100, order_id: "order-scope" },
+  });
+  // A secret key is not a way to open a checkout.
+  await expectStatus("/v1/checkout/sessions", 403, {
+    method: "POST",
+    bearer: state.apiKey,
+    body: { order_id: "order-scope", amount: 100 },
+  });
+
+  const created = await ok("/v1/checkout/sessions", {
+    method: "POST",
+    bearer: state.publishableKey,
+    body: { order_id: "A-7001", amount: 30000 },
+  });
+  assert.ok(created.token, "no checkout token");
+  assert.ok(created.checkout_url.endsWith(`/checkout/${created.token}`), `checkout url ${created.checkout_url}`);
+  assert.equal(created.session.state, "OPEN", `state ${created.session.state}`);
+  assert.equal(created.session.amount_paisa, 30000, `amount ${created.session.amount_paisa}`);
+  assert.ok(/^PLX-[0-9A-F]{8}$/.test(created.session.reference), `reference ${created.session.reference}`);
+  state.checkout = created;
+
+  // The buyer's page reads the session with no key at all.
+  const read = await ok(`/v1/checkout/sessions/${created.token}`);
+  assert.equal(read.session.order_id, "A-7001", `order ${read.session.order_id}`);
+  assert.equal(read.session.merchant, "E2E Threads", `the buyer sees the payee as ${read.session.merchant}`);
+  assert.equal(read.session.merchant_phone, "01711000000", `contact ${read.session.merchant_phone}`);
+  assert.ok(read.providers.length >= 3, `providers ${read.providers.length}`);
+  assert.ok(
+    read.providers.every((provider) => provider.display_name.length > 0),
+    "a provider has no display name",
+  );
+  assert.ok(!JSON.stringify(read).includes("merchant_id"), "the public session leaks the merchant id");
+
+  await expectStatus("/v1/checkout/sessions/not-a-real-token-at-all", 404);
+  return `pk_ opens the session, plx_ is refused there, and vice versa`;
+});
+
+// The buyer's path: a payment the server has not seen yet is retryable, the same
+// TrxID then verifies, and the receipt names the payment.
+await scenario("a buyer's checkout verifies the payment and produces a receipt", async () => {
+  const { token, session } = state.checkout;
+  const trx = trxID("CHK");
+
+  // The buyer types a TrxID the server has not received: not a failure.
+  const early = await ok(`/v1/checkout/sessions/${token}/verify`, {
+    method: "POST",
+    body: { provider: "bkash", trx_id: trx },
+  });
+  assert.equal(early.result, "not_found", `result ${early.result}`);
+  assert.equal(early.session.state, "OPEN", `state ${early.session.state}`);
+  assert.ok(early.message, "a retryable miss does not explain itself");
+
+  // The phone uploads the payment, and the buyer tries again.
+  await uploadOk(state.device, {
+    provider: "bkash",
+    sender: "bKash",
+    body: bkashBody(trx, "300.00", session.order_id, payer()),
+  });
+  const verified = await ok(`/v1/checkout/sessions/${token}/verify`, {
+    method: "POST",
+    body: { provider: "bkash", trx_id: trx },
+  });
+  assert.equal(verified.result, "verified", `result ${verified.result}`);
+  assert.equal(verified.session.state, "VERIFIED", `state ${verified.session.state}`);
+  assert.equal(verified.session.trx_id, trx, `trx ${verified.session.trx_id}`);
+  assert.equal(verified.session.amount_paisa, 30000, `amount ${verified.session.amount_paisa}`);
+  assert.equal(verified.session.provider_name, "bKash", `provider name ${verified.session.provider_name}`);
+  assert.ok(verified.session.completed_at, "a verified session has no completion time");
+  // The receipt shows the payer masked, and never in full.
+  assert.ok(
+    /^\d{4}\*+\d{2}$/.test(verified.session.payer ?? ""),
+    `payer is not masked: ${verified.session.payer}`,
+  );
+
+  // A decided session cannot be decided again, and a reload still shows it.
+  await expectStatus(`/v1/checkout/sessions/${token}/verify`, 409, {
+    method: "POST",
+    body: { provider: "bkash", trx_id: trx },
+  });
+  const reloaded = await ok(`/v1/checkout/sessions/${token}`);
+  assert.equal(reloaded.session.state, "VERIFIED", `state after reload ${reloaded.session.state}`);
+  assert.equal(reloaded.session.trx_id, trx, "the receipt lost the payment after a reload");
+
+  // A real payment for the wrong amount closes the session as failed.
+  const other = await ok("/v1/checkout/sessions", {
+    method: "POST",
+    bearer: state.publishableKey,
+    body: { order_id: "A-7002", amount: 500000 },
+  });
+  const smallTrx = trxID("SMALL");
+  await uploadOk(state.device, {
+    provider: "bkash",
+    sender: "bKash",
+    body: bkashBody(smallTrx, "5.00", "A-7002", payer()),
+  });
+  const mismatch = await ok(`/v1/checkout/sessions/${other.token}/verify`, {
+    method: "POST",
+    body: { provider: "bkash", trx_id: smallTrx },
+  });
+  assert.equal(mismatch.result, "amount_mismatch", `result ${mismatch.result}`);
+  assert.equal(mismatch.session.state, "FAILED", `state ${mismatch.session.state}`);
+  return `not_found → verified → receipt, then a wrong amount fails`;
 });
 
 // Three payments that do not match their order raise three events for the payer,

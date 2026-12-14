@@ -1,0 +1,117 @@
+# Hosted checkout
+
+The hosted checkout puts a Paylix payment window in front of a buyer without the merchant handling
+a TrxID themselves. The buyer pays with bKash, Nagad or Rocket, reads the TrxID out of the SMS, and
+types it into the window; Paylix matches it against the payment message the merchant's phone
+received and either settles the order or says why not.
+
+Two things make it safe to embed:
+
+- **The browser never states the amount.** A checkout session is created on the server with one
+  order and one amount. The page holds a token that stands for exactly that, so editing the page —
+  or typing into the console — cannot ask for a cheaper payment than the shop quoted. A payment for
+  a different amount fails (`amount_mismatch`) instead of settling.
+- **The page key can only open a window.** A publishable key (`pk_`) carries the `checkout` scope
+  alone. It cannot verify a payment, read a setting or touch a device. A secret key (`plx_`) is
+  refused at the checkout endpoint, so a server key that ends up in HTML does not silently work.
+
+## Two ways to put it on a page
+
+### The snippet (a publishable key in the page)
+
+```html
+<script src="https://paylix.example/paylix.js"></script>
+<button id="pay">Pay ৳1,250.00</button>
+<script>
+  document.getElementById("pay").addEventListener("click", function () {
+    PaylixCheckout.open({
+      key: "pk_...",            // publishable key from Settings → API keys
+      amount: 125000,           // paisa: ৳1,250.00 is 125000
+      orderId: "A-1021",        // your own reference, shown to the buyer
+      onResult: function (result) {
+        if (result.status === "verified") location.href = "/thank-you";
+      },
+    });
+  });
+</script>
+```
+
+`open()` creates the session, then shows the checkout in a modal (the default) or a popup
+(`mode: "popup"`). Options:
+
+| Option | Meaning |
+|---|---|
+| `key` | Publishable key. Required unless `url` is given. |
+| `amount` | Whole number of **paisa**. Required unless `url` is given. |
+| `orderId` | Your order reference, 1–64 characters. Required unless `url` is given. |
+| `url` | A checkout link your server already created. Skips session creation, so the key stays off the page. |
+| `mode` | `"modal"` (default) or `"popup"`. A blocked popup falls back to the modal. |
+| `onOpen` | Called with `{ url, token }` once the window is up. |
+| `onResult` | Called with `{ status, result, token, reference, order_id, amount_paisa, state }`. |
+| `onError` | Called with `{ message }` if the session could not be created. |
+| `autoClose` | `false` keeps the window open after the result. Default closes it after 3.5 s. |
+
+It returns a handle with `close()`.
+
+The page needs to allow the script and the frame:
+
+```
+Content-Security-Policy: script-src ... https://paylix.example; frame-src https://paylix.example;
+```
+
+### Server-side creation (no key in the page)
+
+Create the session from your own server with the publishable key, then open the link it returns:
+
+```http
+POST /v1/checkout/sessions
+Authorization: Bearer pk_...
+Content-Type: application/json
+
+{ "order_id": "A-1021", "amount": 125000 }
+```
+
+```js
+PaylixCheckout.open({ url: session.checkout_url, orderId: "A-1021" });
+```
+
+This keeps even the publishable key out of the browser. It is the better choice when the page is
+public and long-lived, and it is the only choice if your shop already creates orders server-side.
+
+## What the buyer sees
+
+1. The amount, the merchant's name and phone, and the order reference.
+2. A provider choice (only the providers the platform has enabled) and one TrxID field.
+3. A live answer: verified, still waiting for the payment, wrong amount, already used, or held for
+   review.
+4. On success, a receipt with the merchant, order, amount, provider, TrxID, the payer's number
+   masked, and the verification time.
+
+**Print / Save as PDF** prints the receipt only — no buttons, no form, no site chrome — using the
+browser's own print-to-PDF. No PDF library is involved, so the buyer's page setup and scale are
+respected.
+
+## States
+
+| State | Meaning |
+|---|---|
+| `OPEN` | Waiting for the buyer. `not_found` means the SMS has not reached Paylix yet, and the buyer can try again. |
+| `VERIFIED` | The payment was approved; the order is settled. |
+| `REVIEW` | A real payment held for a merchant review; it can still be approved from the dashboard. |
+| `FAILED` | A terminal refusal: wrong amount, an already-used TrxID, or a rejected payment. |
+| `EXPIRED` | The link ran out of time (`PAYLIX_CHECKOUT_TTL_MINUTES`, default 30). |
+
+One session gets one decision. A second `verify` on a decided session answers 409 with the
+decision instead of changing it, and the order state machine underneath is idempotent as well, so
+a double click cannot settle twice.
+
+## Notes and limits
+
+- The buyer-facing copy is English only. The dashboard and the marketing site are translated; the
+  checkout window is not yet.
+- A session is one payment attempt. A buyer who abandoned the window needs a new link; the token
+  cannot be reused after a decision.
+- The link carries the merchant's order reference, the amount and the masked payer, and nothing
+  else — no merchant id, no key, no device.
+- Sessions are deleted 30 days after they expire. The order, the transaction and the evidence rows
+  are the real record and are kept under the normal retention rules.

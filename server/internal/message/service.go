@@ -144,8 +144,19 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 
 	fingerprint := ""
 	if input != nil {
+		// The fingerprint identifies the payment, not the upload. When the message
+		// carried no date of its own, occurred_at is the moment the device reported
+		// it, which differs on every retry; the phone retrying an upload is normal
+		// operation, so leaving that clock in the fingerprint made an identical
+		// retry look like a second, different payment whenever it crossed a second
+		// boundary. The time is part of the identity only when the message itself
+		// stated it, in which case the same text always gives the same instant.
+		fingerprintAt := input.OccurredAt
+		if extracted.TimestampSource != parser.TimestampFromMessage {
+			fingerprintAt = time.Time{}
+		}
 		fingerprint = fraud.Fingerprint(input.Provider, senderAddress, input.TrxID, input.AmountPaisa,
-			input.SenderNumber, input.OccurredAt, input.Reference)
+			input.SenderNumber, fingerprintAt, input.Reference)
 		input.Fingerprint = fingerprint
 	}
 

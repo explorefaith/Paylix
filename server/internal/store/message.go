@@ -124,6 +124,7 @@ type CleanupResult struct {
 	Sessions int64
 	Evidence int64
 	Audit    int64
+	Checkout int64
 }
 
 func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
@@ -156,6 +157,14 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err != nil {
 		return result, err
 	}
+	// A decided checkout session is a receipt the merchant may still want, so it
+	// is kept for longer than it was usable: expired by a month, then gone. The
+	// order and the transaction, which are the real record, are not touched.
+	checkoutTag, err := tx.Exec(ctx,
+		`DELETE FROM checkout_sessions WHERE expires_at < now() - interval '30 days'`)
+	if err != nil {
+		return result, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return result, err
 	}
@@ -164,6 +173,7 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	result.Nonces = nonceTag.RowsAffected()
 	result.Sessions = sessionTag.RowsAffected()
 	result.Audit = auditTag.RowsAffected()
+	result.Checkout = checkoutTag.RowsAffected()
 	return result, nil
 }
 

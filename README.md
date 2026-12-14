@@ -98,6 +98,21 @@ curl -X POST http://localhost:8080/v1/verify \
 `amount` is an integer in paisa. Results: `verified`, `not_found`, `amount_mismatch`,
 `already_used`. The full API is documented in [docs/api.md](docs/api.md).
 
+## Hosted checkout
+
+A shop can put the payment window on its own page instead of handling the TrxID itself:
+
+```html
+<script src="https://paylix.example/paylix.js"></script>
+<button onclick="PaylixCheckout.open({ key: 'pk_YOUR_KEY', amount: 125000, orderId: 'A-1021' })">
+  Pay ৳1,250.00
+</button>
+```
+
+The buyer pays, types the TrxID from the SMS, and gets a verified receipt they can print. The
+publishable key (`pk_`) can only open a checkout window, and the amount is decided on the server, so
+a page cannot ask for a cheaper payment. See [docs/checkout.md](docs/checkout.md).
+
 ## Android app
 
 ```bash

@@ -14,7 +14,9 @@ export function KeysPanel() {
   );
   const keys = data?.api_keys ?? [];
   const [name, setName] = useState("");
+  const [kind, setKind] = useState<KeyKind>("secret");
   const [secret, setSecret] = useState("");
+  const [revealedKind, setRevealedKind] = useState<KeyKind>("secret");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<APIKeySummary | null>(null);
@@ -26,8 +28,12 @@ export function KeysPanel() {
     setError("");
     setCopied(false);
     try {
-      const result = await api<{ key: string }>("/v1/api-keys", { method: "POST", body: { name } });
+      const result = await api<{ key: string }>("/v1/api-keys", {
+        method: "POST",
+        body: { name, type: kind },
+      });
       setSecret(result.key);
+      setRevealedKind(kind);
       setName("");
       reload();
     } catch (cause) {
@@ -66,7 +72,7 @@ export function KeysPanel() {
     <div className="stack">
       <Panel
         title="Create a key"
-        description="Your checkout uses this key to call the verify API. A key can be revoked at any time."
+        description="Two kinds of key, for two different places. A secret key stays on your server and calls the verify API. A publishable key goes in your shop's page and can only open a checkout window."
       >
         <form className="inline-form" onSubmit={create}>
           <label className="field-group">
@@ -80,15 +86,50 @@ export function KeysPanel() {
               required
             />
           </label>
+          <fieldset className="key-kind">
+            <legend>Key type</legend>
+            <label>
+              <input
+                type="radio"
+                name="key-kind"
+                checked={kind === "secret"}
+                onChange={() => setKind("secret")}
+              />
+              <span>
+                <strong>Secret key</strong>
+                <small>
+                  For <code>POST /v1/verify</code> from your own server. Never put it in a page.
+                </small>
+              </span>
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="key-kind"
+                checked={kind === "publishable"}
+                onChange={() => setKind("publishable")}
+              />
+              <span>
+                <strong>Publishable key</strong>
+                <small>
+                  For the hosted checkout. Safe in front of a buyer: it can open a checkout window and
+                  nothing else.
+                </small>
+              </span>
+            </label>
+          </fieldset>
           <button className="button button-quiet" type="submit" disabled={busy}>
-            {busy ? "Creating..." : "Create API key"}
+            {busy ? "Creating..." : kind === "publishable" ? "Create publishable key" : "Create secret key"}
           </button>
         </form>
 
         {secret ? (
           <div className="secret-reveal">
             <p>
-              <strong>Copy this key now.</strong> It will not be shown again.
+              <strong>Copy this key now.</strong> It will not be shown again.{" "}
+              {revealedKind === "publishable"
+                ? "This one is meant to be readable in your page — it is not a secret."
+                : "Keep this one on your server only."}
             </p>
             <code>{secret}</code>
             <div className="actions-row">
@@ -101,8 +142,10 @@ export function KeysPanel() {
 
         <ErrorLine message={error} />
         <Notice>
-          Send it as <code>Authorization: Bearer plx_...</code> to <code>POST /v1/verify</code>. Never put an API key in
-          client-side store code.
+          A secret key goes to <code>POST /v1/verify</code> as{" "}
+          <code>Authorization: Bearer plx_...</code>. A publishable key goes into your page for the
+          checkout snippet and starts with <code>pk_</code>. Each key is refused at the other one&apos;s
+          endpoint, so a leaked page key cannot verify a payment.
         </Notice>
       </Panel>
 
@@ -122,6 +165,7 @@ export function KeysPanel() {
                   <p className="data-meta mono">{key.prefix}...</p>
                 </div>
                 <div className="data-meta">
+                  <p>{keyKindLabel(key.scopes)}</p>
                   <p>Last used: {formatDate(key.last_used_at)}</p>
                   <p>Created: {formatDate(key.created_at)}</p>
                 </div>
@@ -152,12 +196,25 @@ export function KeysPanel() {
         }
       >
         <p>
-          {revokeTarget?.name} will stop working straight away and the store calling the verify API with it will start
-          receiving 401 responses.
+          {revokeTarget?.name} will stop working straight away: a server calling the verify API with it,
+          or a shop page opening a checkout window with it, will start receiving 401 responses.
         </p>
       </Dialog>
 
       {toast ? <Toast message={toast} tone="success" /> : null}
     </div>
   );
+}
+
+type KeyKind = "secret" | "publishable";
+
+/**
+ * What a key can do, in words. The scope is what the API actually enforces; this
+ * only names it, so an operator can tell a page key from a server key at a
+ * glance and never has to guess which one a row is.
+ */
+function keyKindLabel(scopes: string[]) {
+  if (scopes.includes("checkout")) return "Publishable — hosted checkout only";
+  if (scopes.includes("verify")) return "Secret — verify API";
+  return scopes.join(", ") || "No purpose set";
 }

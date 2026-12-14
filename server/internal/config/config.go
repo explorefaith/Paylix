@@ -26,7 +26,11 @@ type Config struct {
 	// retention window so a message at the very edge is never refused by a
 	// few seconds of clock drift.
 	MessageMaxAgeDays int
-	SkipMigrate       bool
+	// CheckoutTTL is how long a hosted checkout link stays usable. It is short on
+	// purpose: the link stands for one amount and one order, and a stale link is a
+	// stale promise about a price.
+	CheckoutTTL time.Duration
+	SkipMigrate bool
 }
 
 func Load() (Config, error) {
@@ -42,6 +46,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	checkoutMinutes, err := envInt("PAYLIX_CHECKOUT_TTL_MINUTES", 30)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:              env("PAYLIX_ADDR", ":8080"),
 		Env:               env("PAYLIX_ENV", "development"),
@@ -51,6 +59,7 @@ func Load() (Config, error) {
 		SessionTTL:        time.Duration(sessionHours) * time.Hour,
 		RetentionDays:     retentionDays,
 		MessageMaxAgeDays: messageMaxAgeDays,
+		CheckoutTTL:       time.Duration(checkoutMinutes) * time.Minute,
 	}
 	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
 	if err != nil {
@@ -75,6 +84,9 @@ func Load() (Config, error) {
 	}
 	if cfg.MessageMaxAgeDays < 1 || cfg.MessageMaxAgeDays > 365 {
 		return Config{}, errors.New("PAYLIX_MESSAGE_MAX_AGE_DAYS must be between 1 and 365")
+	}
+	if cfg.CheckoutTTL < time.Minute || cfg.CheckoutTTL > 24*time.Hour {
+		return Config{}, errors.New("PAYLIX_CHECKOUT_TTL_MINUTES must be between 1 and 1440")
 	}
 	if cfg.Env == "production" {
 		if string(cfg.MasterKey) == "dev-only-32-byte-key-do-not-use-" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -126,6 +127,7 @@ type APIKey struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Prefix     string     `json:"prefix"`
+	Scopes     []string   `json:"scopes"`
 	LastUsedAt *time.Time `json:"last_used_at"`
 	CreatedAt  time.Time  `json:"created_at"`
 }
@@ -133,6 +135,65 @@ type APIKey struct {
 type APIKeyAuth struct {
 	ID         string
 	MerchantID string
+	Scopes     []string
+}
+
+// The scopes an API key can carry. `secret` keys get ScopeVerify: they call the
+// verify API from the merchant's own server. `publishable` keys get
+// ScopeCheckout and nothing else, because they are meant to be readable in a
+// shop's page. ScopeRead is reserved for read-only admin keys and is not issued
+// by the dashboard today.
+const (
+	ScopeVerify   = "verify"
+	ScopeRead     = "read"
+	ScopeCheckout = "checkout"
+)
+
+// HasScope reports whether the key may use one scope. A key whose scopes were
+// somehow read as empty is refused everywhere rather than allowed everywhere.
+func (k APIKeyAuth) HasScope(scope string) bool {
+	return slices.Contains(k.Scopes, scope)
+}
+
+// Checkout session states. Only CheckoutOpen is retryable; everything else is a
+// decision the buyer cannot change by sending the request again.
+const (
+	CheckoutOpen     = "OPEN"
+	CheckoutVerified = "VERIFIED"
+	CheckoutFailed   = "FAILED"
+	CheckoutReview   = "REVIEW"
+	CheckoutExpired  = "EXPIRED"
+)
+
+// CheckoutSession is one buyer-facing payment window. The amount and the order
+// are decided by the merchant's API call, never by the browser.
+type CheckoutSession struct {
+	ID                  string
+	MerchantID          string
+	OrderID             string
+	ExpectedAmountPaisa int64
+	State               string
+	Provider            string
+	TrxID               string
+	Result              string
+	TransactionID       *string
+	CreatedAt           time.Time
+	ExpiresAt           time.Time
+	CompletedAt         *time.Time
+	// Display fields for the public checkout page and its invoice, joined from
+	// the merchant's own profile.
+	MerchantBusinessName string
+	MerchantFullName     string
+	MerchantPhone        string
+}
+
+// MerchantDisplayName is what a buyer should see as the payee: the business name
+// when the merchant gave one, otherwise the account holder's name.
+func (c CheckoutSession) MerchantDisplayName() string {
+	if c.MerchantBusinessName != "" {
+		return c.MerchantBusinessName
+	}
+	return c.MerchantFullName
 }
 
 type MessageRecord struct {

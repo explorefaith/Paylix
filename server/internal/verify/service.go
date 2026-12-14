@@ -480,17 +480,41 @@ func strongestKind(assessment fraud.Assessment) string {
 	return fraud.KindUnusualPattern
 }
 
+// Validate checks a whole verify request. The parts are exported separately too,
+// because the checkout API decides the amount and the order itself and needs to
+// apply exactly the same rules to values no buyer ever supplied.
 func Validate(request Request) error {
-	if request.Provider != "bkash" && request.Provider != "nagad" && request.Provider != "rocket" {
-		return RequestError{Message: "provider must be bkash, nagad or rocket"}
+	if err := ValidateProvider(request.Provider); err != nil {
+		return err
 	}
 	if !trxPattern.MatchString(request.TrxID) {
 		return RequestError{Message: "trx_id must be 6 to 24 letters or digits"}
 	}
-	if request.Amount <= 0 || request.Amount > 10_000_000_000 {
+	if err := ValidateAmount(request.Amount); err != nil {
+		return err
+	}
+	return ValidateOrderID(request.OrderID)
+}
+
+// ValidateProvider accepts only the providers the parser knows.
+func ValidateProvider(provider string) error {
+	if provider != "bkash" && provider != "nagad" && provider != "rocket" {
+		return RequestError{Message: "provider must be bkash, nagad or rocket"}
+	}
+	return nil
+}
+
+// ValidateAmount accepts a positive amount in paisa within the documented cap.
+func ValidateAmount(amount int64) error {
+	if amount <= 0 || amount > 10_000_000_000 {
 		return RequestError{Message: "amount must be a positive integer in paisa"}
 	}
-	if !orderPattern.MatchString(request.OrderID) {
+	return nil
+}
+
+// ValidateOrderID accepts the merchant's own order reference.
+func ValidateOrderID(orderID string) error {
+	if !orderPattern.MatchString(orderID) {
 		return RequestError{Message: "order_id must be 1 to 64 URL-safe characters"}
 	}
 	return nil

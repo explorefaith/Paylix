@@ -2748,3 +2748,392 @@ textarea::placeholder {
 .provider-mark[data-provider="rocket"] {
   background: #8b2f97;
 }
+
+/* ---------------------------------------------------------------------------
+   Hosted checkout. This is the one page a buyer sees, and it may be running in
+   a merchant's frame rather than on paylix's own page, so it is laid out to
+   stand alone: one narrow card, no site chrome, and a receipt that prints.
+   --------------------------------------------------------------------------- */
+
+.checkout {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 16px;
+  background: var(--paper);
+}
+
+.checkout-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px 22px 24px;
+  display: grid;
+  gap: 18px;
+}
+
+.checkout-card.is-success {
+  border-color: var(--verified);
+}
+
+.checkout-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-brand {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  letter-spacing: -0.01em;
+  color: var(--pen);
+}
+
+.checkout-ref {
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.checkout-loading {
+  color: var(--muted);
+}
+
+.checkout-amount {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: var(--radius-small);
+  background: var(--panel);
+}
+
+.checkout-due {
+  font-size: var(--step-0);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.checkout-figure {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.checkout-to,
+.checkout-order {
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.checkout-phone {
+  color: var(--muted);
+}
+
+.checkout-form {
+  display: grid;
+  gap: 16px;
+}
+
+.provider-choice {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.provider-choice legend {
+  font-size: var(--step-0);
+  color: var(--muted);
+  padding: 0;
+}
+
+.provider-choice-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.provider-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: var(--step-0);
+}
+
+.provider-option input {
+  /* The label itself is the control; the radio stays reachable for the keyboard. */
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.provider-option.is-selected {
+  border-color: var(--pen);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--pen);
+}
+
+.provider-option:focus-within {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.checkout-submit {
+  width: 100%;
+  justify-content: center;
+}
+
+.checkout-notice {
+  font-size: var(--step-0);
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--soft);
+  border: 1px solid var(--field);
+  color: var(--ink);
+}
+
+.checkout-notice.is-error {
+  border-color: var(--state-rejected);
+  color: var(--state-rejected);
+}
+
+.checkout-fineprint,
+.checkout-footnote {
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.checkout-footnote {
+  max-width: 460px;
+  text-align: center;
+}
+
+.checkout-result {
+  display: grid;
+  gap: 10px;
+}
+
+.checkout-verdict {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: 1.2;
+}
+
+.verdict-verified {
+  color: var(--verified);
+}
+
+.verdict-review {
+  color: var(--state-review);
+}
+
+.verdict-failed {
+  color: var(--state-rejected);
+}
+
+.verdict-pending {
+  color: var(--state-pending);
+}
+
+.checkout-lead {
+  font-size: var(--step-1);
+  color: var(--ink);
+}
+
+.checkout-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* --- the receipt ---------------------------------------------------------- */
+
+.invoice {
+  margin-top: 6px;
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: var(--surface);
+}
+
+.invoice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--ruled);
+  padding-bottom: 8px;
+}
+
+.invoice-head h2 {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+}
+
+.invoice-head p {
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
+.invoice-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.invoice-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--step-0);
+}
+
+.invoice-rows dt {
+  color: var(--muted);
+}
+
+.invoice-rows dd {
+  color: var(--ink);
+  text-align: right;
+}
+
+.invoice-note {
+  font-size: var(--step-0);
+  color: var(--muted);
+  border-top: 1px solid var(--ruled);
+  padding-top: 8px;
+}
+
+/* --- printing the receipt -------------------------------------------------
+   Print-to-PDF is the whole mechanism: no PDF library, and the buyer gets the
+   browser's own date, scale and page choices. Only the receipt is printed, so
+   the buttons and the form never end up on paper.
+   -------------------------------------------------------------------------- */
+
+@media print {
+  .checkout {
+    background: #fff;
+    padding: 0;
+    min-height: 0;
+    display: block;
+  }
+
+  .checkout-card {
+    border: 0;
+    box-shadow: none;
+    max-width: none;
+    padding: 0;
+    /* The card's off-white surface prints as a faint block around the receipt.
+       On paper the receipt is the page. */
+    background: transparent;
+  }
+
+  .checkout-form,
+  .checkout-actions,
+  .checkout-footnote,
+  .checkout-fineprint,
+  .checkout-head,
+  .checkout-amount {
+    display: none !important;
+  }
+
+  .invoice {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+  }
+
+  .invoice-rows > div {
+    font-size: 12pt;
+  }
+
+  .checkout-verdict {
+    font-size: 16pt;
+  }
+
+  .checkout-lead {
+    font-size: 11pt;
+  }
+}
+
+@media (max-width: 480px) {
+  .checkout {
+    padding: 12px 10px;
+    align-content: start;
+  }
+
+  .checkout-card {
+    padding: 18px 16px 20px;
+    border-radius: var(--radius-small);
+  }
+
+  .checkout-figure {
+    font-size: var(--step-3);
+  }
+
+  .provider-choice-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+}
+
+/* Choosing between a secret and a publishable key. The two differ in where they
+   are allowed to live, so the choice is spelled out rather than left to a label. */
+.key-kind {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.key-kind legend {
+  font-size: var(--step-0);
+  color: var(--muted);
+  padding: 0;
+}
+
+.key-kind label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.key-kind label:has(input:checked) {
+  border-color: var(--pen);
+  background: var(--soft);
+}
+
+.key-kind input {
+  margin-top: 3px;
+}
+
+.key-kind strong {
+  display: block;
+  font-weight: 600;
+}
+
+.key-kind small {
+  display: block;
+  color: var(--muted);
+}

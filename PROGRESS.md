@@ -29,6 +29,9 @@
   is trusted, and the real provider marks are installed. See the 0.3.3 section.
 - Phase 11: complete. Payment verification no longer compares the order reference with the one in the SMS, so a correct
   payment is no longer held for review. See the section below it.
+- Phase 12: complete. The hosted checkout: a publishable key, a server-decided amount, a buyer-facing window and a
+  printable receipt, embedded with one script tag. Two verification bugs on that path were found and fixed. See
+  "Hosted checkout and printable receipt".
 
 ## Monitoring, verification and fraud prevention (0.3.0)
 
@@ -316,6 +319,87 @@ Tk 10,000 order.
   the restriction is lifted after the approval.
 - The checkout demo no longer sends the first twelve characters of the live API key to the browser
   through `/api/config`; it was never used by the page and contradicted the file's own header.
+
+## Hosted checkout and printable receipt
+
+The second half of the checkout work: a shop can now put Paylix's own payment window on its page,
+instead of collecting the TrxID itself. The buyer pays, types the TrxID from the SMS into Paylix's
+window, and gets a receipt they can print or save as a PDF.
+
+The security model is one new idea: **a publishable key**. Until now every `plx_` key was
+effectively full-power because `api_keys.scopes` existed but nothing read it (`000007`). A
+publishable key (`pk_`) carries `checkout` and nothing else, so the key a merchant embeds in their
+shop can open a checkout window and cannot verify a payment, read a setting or touch a device. A
+secret key is refused at the checkout endpoint with 403, so a server key that ends up in HTML does
+not silently work.
+
+The second idea is that the **browser never states the amount**. `POST /v1/checkout/sessions` takes
+the order and the amount from the merchant's server, stores them, and answers with a token that
+stands for exactly that pair. The popup only ever sends a TrxID back. Editing the page, or typing
+into the console, cannot ask for a cheaper payment: the amount is compared with the payment that
+actually arrived, and a mismatch closes the session as `FAILED`.
+
+- `000009_checkout` (mirrored into `supabase/`) adds `checkout` to the scope vocabulary and the
+  `checkout_sessions` table. Only the SHA-256 of a token is stored, so a database read cannot replay
+  a live checkout link.
+- `middleware.go` now enforces scopes: `plx_` needs `verify` on `POST /v1/verify`, `pk_` needs
+  `checkout` on `POST /v1/checkout/sessions`. Both are refused at the other's endpoint.
+- `store/checkout.go` and `httpx/checkout_handlers.go` implement create, public read and the buyer's
+  verify. The verify reuses `verify.Service` — there is no second decision path — so the amount and
+  the TrxID rules apply unchanged.
+- `apps/web/app/checkout/[token]` is the public page: amount, provider choice, one TrxID field, then
+  the outcome and the receipt. `@media print` prints the receipt alone, through the browser's own
+  print-to-PDF, with no PDF library.
+- `apps/web/public/paylix.js` is the embed snippet: `PaylixCheckout.open({ key, amount, orderId })`,
+  a modal by default or a popup, with `onResult`, `onOpen`, `onError`, `autoClose` and a `close()`
+  handle. A blocked popup falls back to the modal.
+- `next.config.ts` overrides two headers for `/checkout/*` only: `frame-ancestors *` and
+  `Cross-Origin-Opener-Policy: unsafe-none`. `X-Frame-Options` left the site-wide list because it
+  cannot be overridden per route and CSP's `frame-ancestors` supersedes it; `frame-ancestors 'none'`
+  remains for every other page.
+- `app/backend/[...path]/route.ts` answers the one cross-origin preflight a shop's page needs. Only
+  `POST /v1/checkout/sessions` is open to any origin, it sends no credentials, and every other path
+  still refuses an OPTIONS request.
+- The dashboard's **API keys** panel creates either kind of key and names what each one may do.
+
+### Two verification bugs found on the way
+
+Both sat directly on the checkout's path, and both were found by writing the test that should have
+passed and watching it fail.
+
+1. **A `not_found` order could never verify afterwards.** The first ask before the SMS arrived stored
+   a `not_found` result, and `ClaimVerification` then short-circuited on it for ever — returning
+   `not_found` while setting the order to `REJECTED`. A real buyer reaches this constantly: they type
+   the TrxID as soon as they have paid, and the phone may not have uploaded the SMS yet.
+   `not_found` is now provisional: `RecordVerification` lets the first real outcome replace it,
+   `VerificationResult` treats it as absent, and `ClaimVerification` ignores it under its lock.
+2. **An identical retry that crossed a second boundary looked like a new payment.** The fingerprint
+   included `occurred_at`, which falls back to the moment of receipt when the message has no date of
+   its own — so the phone's ordinary retry stored a second evidence row, and cross-merchant reuse
+   could never fire for exactly the messages that lack a timestamp. The receive time is no longer
+   part of the identity; a timestamp the message itself states still is. The e2e suite caught the
+   flip side too: it hard-coded one Rocket TrxID (`1234ABCD`), so a second run was legitimately the
+   same payment claimed by another account. The test now uses a unique TrxID, which is what it meant.
+
+### Verification performed
+
+- `gofmt -l`, `go vet ./...`, `go test ./...` pass against PostgreSQL 16.4, including the new
+  `TestCheckoutScopesAreEnforced`, `TestCheckoutSessionLifecycle`,
+  `TestCheckoutAmountMismatchFailsTheSession`, `TestExpiredCheckoutSessionIsRefused`,
+  `TestUnknownCheckoutTokenIsNotFound`, `TestOrderVerifiesAfterTheMessageArrives`,
+  `TestAmountMismatchReplacesAnEarlierNotFound` and `TestIdenticalRetryIsIdempotentAcrossTime`.
+- `scripts/e2e.mjs` passes **39/39**, adding two scenarios: a publishable key opens a session while
+  both keys are refused at each other's endpoint, and a buyer's TrxID goes `not_found` → `verified`
+  → receipt, with a replay answered 409 and a wrong amount closed as `FAILED`.
+- The web app passes `tsc --noEmit`, `eslint` and `next build`.
+- Real Chromium, driven over CDP: the wrong TrxID shows "we have not received a payment yet" and
+  leaves the session open; the right one shows `Payment verified` with the receipt (payer masked);
+  a reload still shows the receipt; at 390×844 the form and the receipt lay out for a phone; with
+  print media emulated only the receipt is printed; and on a page served from a second origin the
+  snippet opened the modal in an iframe, the buyer verified inside it, the parent page received
+  `status: "verified"` through `postMessage`, and the modal closed itself.
+- `~/Desktop/paylix-checkout` gained a `/hosted` page that drives the same snippet, so the phone test
+  can use the hosted path once the site deployment carries it.
 
 ## Verification performed
 

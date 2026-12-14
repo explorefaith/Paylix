@@ -98,13 +98,23 @@ Before any status is decided, an `sms_evidence` row records what was actually cl
 address/provider-match decisions, the fingerprint, and the parse result.
 
 The fingerprint is a SHA-256 over: provider, normalized sender address, upper-cased TrxID, amount in
-paisa, payer digits, `occurred_at` (UTC, RFC3339) and normalized reference. It is unique per merchant,
+paisa, payer digits, the message's own timestamp and normalized reference. It is unique per merchant,
 so:
 
-- an **identical retry** (same body and received time) is idempotent — no second evidence row, no
-  second transaction, no fraud event;
+- an **identical retry** is idempotent — no second evidence row, no second transaction, no fraud
+  event, however long the phone waited before retrying (the upload's receive time is not part of the
+  identity);
 - a **changed claim** for the same TrxID is a duplicate and is quarantined;
 - the **same fingerprint under a second merchant** is flagged as cross-merchant reuse.
+
+The time in the fingerprint is the one the message itself carried. A message with no date of its own
+is fingerprinted without one: using the moment it arrived made every retry a different payment, so
+an identical retry that crossed a second boundary stored a second evidence row, and cross-merchant
+reuse could never fire for the messages that most often lack a date.
+
+A `not_found` verification is provisional in the same spirit. The order keeps waiting, and the
+first real outcome — `verified`, `amount_mismatch` or `already_used` — replaces it. Without that, a
+merchant or a checkout that asked once before the SMS arrived could never settle the order at all.
 
 ## Risk signals
 

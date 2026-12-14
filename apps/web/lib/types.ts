@@ -57,8 +57,33 @@ export type APIKeySummary = {
   id: string;
   name: string;
   prefix: string;
+  /** What the key may do: `verify` for a secret key, `checkout` for a publishable one. */
+  scopes: string[];
   last_used_at: string | null;
   created_at: string;
+};
+
+/** The public checkout session the popup and the invoice are built from. */
+export type CheckoutSession = {
+  reference: string;
+  order_id: string;
+  amount_paisa: number;
+  state: "OPEN" | "VERIFIED" | "FAILED" | "REVIEW" | "EXPIRED";
+  result?: string;
+  provider?: string;
+  provider_name?: string;
+  trx_id?: string;
+  payer?: string;
+  merchant: string;
+  merchant_phone?: string;
+  created_at: string;
+  expires_at: string;
+  completed_at?: string;
+};
+
+export type CheckoutProvider = {
+  provider: Provider | string;
+  display_name: string;
 };
 
 export type PaymentTransaction = {
