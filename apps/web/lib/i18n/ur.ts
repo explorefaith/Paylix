@@ -218,4 +218,20 @@ export const ur: Dict = {
   "auth.stepLocationTitle": "ملک، شہر اور پتہ",
   "auth.stepWebsiteTitle": "ویب سائٹ اور ٹیکس آئی ڈی",
   "auth.stepLegalTitle": "قانونی دستاویز اور جائزہ",
+  "error.notFoundCode": "404",
+  "error.notFoundTitle": "یہ صفحہ کھاتے میں نہیں ہے۔",
+  "error.notFoundBody":
+    "پتہ پرانا ہو سکتا ہے، یا اس کا کوئی حرف رہ گیا ہے۔ کوئی رقم نہیں کٹی اور کچھ ضائع نہیں ہوا — صرف چیک آؤٹ لنک کی مدت ختم ہوتی ہے، اور وہ صفحہ یہ صاف بتا دیتا ہے۔",
+  "error.notFoundNote": "پتہ دیکھیں، یا پہلے صفحے سے دوبارہ شروع کریں۔",
+  "error.errorCode": "کچھ غلط ہو گیا",
+  "error.errorTitle": "یہ صفحہ بن نہیں سکا۔",
+  "error.errorBody":
+    "لوڈ ہوتے وقت مسئلہ ہوا، جو عام طور پر عارضی ہوتا ہے۔ دوبارہ کوشش کریں؛ بار بار ہو تو ڈیش بورڈ اور سائن اِن الگ صفحات ہیں اور کھلنے چاہئیں۔",
+  "error.errorNote": "شکایت کریں تو اوپر کا حوالہ ساتھ دیں۔",
+  "error.reference": "حوالہ",
+  "error.retry": "دوبارہ کوشش کریں",
+  "error.home": "پہلے صفحے پر واپس",
+  "error.dashboard": "ڈیش بورڈ کھولیں",
+  "error.policy": "پالیسی",
+
 };

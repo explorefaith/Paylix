@@ -217,4 +217,20 @@ export const en = {
   "auth.stepLocationTitle": "Country, city and address",
   "auth.stepWebsiteTitle": "Website and tax ID",
   "auth.stepLegalTitle": "Legal document and review",
+  "error.notFoundCode": "404",
+  "error.notFoundTitle": "This page is not in the ledger.",
+  "error.notFoundBody":
+    "The address may be old, or a character of it went missing. Nothing was charged and nothing was lost — only a checkout link expires, and that page says so plainly when it does.",
+  "error.notFoundNote": "Check the address, or start again from the front page.",
+  "error.errorCode": "Something went wrong",
+  "error.errorTitle": "This page could not be drawn.",
+  "error.errorBody":
+    "It failed while loading, which is usually temporary. Try again; if it keeps failing, the dashboard and the sign-in page are separate pages and should still open.",
+  "error.errorNote": "If you report this, quote the reference above.",
+  "error.reference": "Reference",
+  "error.retry": "Try again",
+  "error.home": "Back to the front page",
+  "error.dashboard": "Open the dashboard",
+  "error.policy": "Policy",
+
 } as const;

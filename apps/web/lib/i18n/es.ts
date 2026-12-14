@@ -219,4 +219,20 @@ export const es: Dict = {
   "auth.stepLocationTitle": "País, ciudad y dirección",
   "auth.stepWebsiteTitle": "Sitio web e ID fiscal",
   "auth.stepLegalTitle": "Documento legal y revisión",
+  "error.notFoundCode": "404",
+  "error.notFoundTitle": "Esta página no está en el libro.",
+  "error.notFoundBody":
+    "Puede que el enlace sea viejo o que le falte una letra. No se cobró nada y no se perdió nada: solo caduca un enlace de pago, y esa página lo dice con claridad cuando pasa.",
+  "error.notFoundNote": "Revisa la dirección o empieza otra vez desde la portada.",
+  "error.errorCode": "Algo salió mal",
+  "error.errorTitle": "Esta página no se pudo dibujar.",
+  "error.errorBody":
+    "Falló al cargar, algo que suele ser pasajero. Inténtalo de nuevo; si sigue igual, el panel y la página de acceso son páginas aparte y deberían abrirse.",
+  "error.errorNote": "Si lo reportas, cita la referencia de arriba.",
+  "error.reference": "Referencia",
+  "error.retry": "Intentar de nuevo",
+  "error.home": "Volver a la portada",
+  "error.dashboard": "Abrir el panel",
+  "error.policy": "Política",
+
 };

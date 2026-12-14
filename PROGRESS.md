@@ -414,6 +414,40 @@ The one step left is the phone test from the plan, which needs a real publishabl
 the dashboard's **API keys** panel, put it in `~/Desktop/paylix-checkout/.paylix-publishable-key`, and
 open `/hosted` on the phone against the live site.
 
+## Error pages
+
+A mistyped address or an old bookmark used to land on Next's unstyled default, which on a payments
+site is the worst place to leave someone: their first thought is that something happened to their
+money. There are now three boundaries, all drawing the same card:
+
+- `app/not-found.tsx` for a missing route. It is a Server Component, so the words arrive in the
+  visitor's own language without shipping a dictionary to the browser.
+- `app/error.tsx` for a page that throws while rendering. It shows the digest when Next provides one,
+  because that is the only thing that lets a report be matched to the server's log, and it offers
+  `retry`.
+- `app/global-error.tsx` for a failure in the root layout itself. It brings its own `<html>`, `<body>`
+  and inline styles, and stays in English, because the provider that would translate it is what
+  broke.
+
+The card says what did *not* happen — nothing was charged, nothing was lost — and carries its own
+navigation (front page, dashboard, sign in, policy), since the reader who typed the wrong address has
+no idea where else to go. It follows the site's paper metaphor: one red margin rule down the page, the
+code in the pen colour with a hand-drawn underline, and the aside in the handwriting face.
+
+The strings are in all five languages; `error.*` keys were added to every dictionary, and the type of
+`DictKey` makes a missing translation a compile error. Urdu is the RTL check: the margin rule, the
+alignment and the handwritten note's tilt all flip, which the stylesheet does with logical properties
+plus one `html[dir="rtl"]` rule for the rotation origin.
+
+### Verification performed
+
+- `tsc --noEmit`, `eslint` and a clean `next build` pass; `/nope` answers 404 with the new page.
+- Real Chromium at 1280×900 and 390×844, in English, Bangla and Urdu: the card lays out, stacks its
+  buttons on a phone, and mirrors in RTL.
+- A temporary throwing route proved the error boundary renders (it was removed before the commit).
+  The digest, the reference line and the note appear in the right order — the note used to say "quote
+  the reference above" while the reference sat below it.
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.

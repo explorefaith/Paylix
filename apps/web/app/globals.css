@@ -3137,3 +3137,210 @@ textarea::placeholder {
   display: block;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------------------
+   The page that could not be delivered: a 404 or a failed render.
+
+   It borrows the site's paper and ink rather than inventing a second visual
+   language, and it carries its own navigation, because a visitor who typed the
+   wrong address is exactly the person who has no idea where to go next.
+   --------------------------------------------------------------------------- */
+
+.oops {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+  background: var(--paper);
+}
+
+.oops-card {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 30px 34px 28px;
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The notebook margin: one red rule down the page, which is what makes the card
+   read as a sheet from the same pad as the rest of the site. Logical properties
+   keep it on the correct side in Urdu. */
+.oops-card::before {
+  content: "";
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: 22px;
+  width: 1px;
+  background: var(--margin);
+  opacity: 0.32;
+}
+
+.oops-card > * {
+  position: relative;
+}
+
+.oops-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline-start: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--ruled);
+}
+
+.oops-code {
+  display: inline-block;
+  margin-inline-start: 18px;
+  margin-top: 26px;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(64px, 15vw, 104px);
+  font-weight: 500;
+  line-height: 0.82;
+  letter-spacing: -0.05em;
+  color: var(--pen);
+}
+
+.oops-scribble {
+  display: block;
+  width: clamp(96px, 22vw, 150px);
+  height: 12px;
+  margin-top: 6px;
+  fill: none;
+  stroke: var(--margin);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.oops-eyebrow {
+  margin-inline-start: 18px;
+  margin-top: 28px;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.oops-title {
+  margin-inline-start: 18px;
+  margin-top: 12px;
+  font-size: var(--step-3);
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.oops-body {
+  margin-inline-start: 18px;
+  margin-top: 10px;
+  font-size: var(--step-0);
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+.oops-actions {
+  margin-inline-start: 18px;
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Quiet links under the two buttons: the reader who is not looking for the front
+   page or the dashboard usually wants one of these instead. */
+.oops-links {
+  margin-inline-start: 18px;
+  margin-top: 16px;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.oops-links a {
+  font-size: var(--step-0);
+  color: var(--muted);
+  text-decoration-color: var(--field);
+  text-underline-offset: 0.25em;
+}
+
+.oops-links a:hover {
+  color: var(--pen);
+  text-decoration-color: currentColor;
+}
+
+.oops-reference {
+  margin-inline-start: 18px;
+  margin-top: 16px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.oops-note {
+  margin-inline-start: 18px;
+  margin-top: 24px;
+  font-family: var(--font-hand), cursive;
+  font-size: var(--step-1);
+  color: var(--muted);
+  transform: rotate(-1.1deg);
+  transform-origin: left center;
+}
+
+html[dir="rtl"] .oops-note {
+  transform-origin: right center;
+}
+
+@media (max-width: 480px) {
+  .oops {
+    padding: 20px 12px;
+    place-items: start center;
+  }
+
+  .oops-card {
+    padding: 22px 18px 22px;
+    border-radius: var(--radius-small);
+  }
+
+  .oops-card::before {
+    inset-inline-start: 12px;
+  }
+
+  .oops-brand,
+  .oops-code,
+  .oops-eyebrow,
+  .oops-title,
+  .oops-body,
+  .oops-actions,
+  .oops-links,
+  .oops-reference,
+  .oops-note {
+    margin-inline-start: 10px;
+  }
+
+  .oops-title {
+    font-size: var(--step-2);
+  }
+
+  .oops-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .oops-actions .button {
+    width: 100%;
+  }
+
+  .oops-links {
+    justify-content: center;
+    gap: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oops-note {
+    transform: none;
+  }
+}

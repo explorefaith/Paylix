@@ -218,4 +218,20 @@ export const hi: Dict = {
   "auth.stepLocationTitle": "देश, शहर और पता",
   "auth.stepWebsiteTitle": "वेबसाइट और कर आईडी",
   "auth.stepLegalTitle": "कानूनी दस्तावेज़ और जांच",
+  "error.notFoundCode": "404",
+  "error.notFoundTitle": "यह पन्ना बही में नहीं है।",
+  "error.notFoundBody":
+    "पता पुराना हो सकता है, या उसका कोई अक्षर छूट गया है। कोई पैसा नहीं कटा और कुछ खोया नहीं — सिर्फ़ चेकआउट लिंक की अवधि ख़त्म होती है, और वह पन्ना यह साफ़ बता देता है।",
+  "error.notFoundNote": "पता जाँचें, या पहले पन्ने से फिर शुरू करें।",
+  "error.errorCode": "कुछ गड़बड़ हो गई",
+  "error.errorTitle": "यह पन्ना बन नहीं सका।",
+  "error.errorBody":
+    "लोड होते समय दिक्कत आई, जो आम तौर पर अस्थायी होती है। फिर कोशिश करें; बार-बार हो तो डैशबोर्ड और साइन-इन अलग पन्ने हैं और खुलने चाहिए।",
+  "error.errorNote": "शिकायत करें तो ऊपर का संदर्भ साथ दें।",
+  "error.reference": "संदर्भ",
+  "error.retry": "फिर कोशिश करें",
+  "error.home": "पहले पन्ने पर लौटें",
+  "error.dashboard": "डैशबोर्ड खोलें",
+  "error.policy": "नीति",
+
 };
