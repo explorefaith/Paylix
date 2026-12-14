@@ -401,6 +401,19 @@ passed and watching it fail.
 - `~/Desktop/paylix-checkout` gained a `/hosted` page that drives the same snippet, so the phone test
   can use the hosted path once the site deployment carries it.
 
+### Deployed
+
+Pushed to `main` and both hosts rebuilt. Checked on the live site and API without writing anything:
+`POST /v1/checkout/sessions` answers 401 (the route is there, no key was sent) instead of the old
+404; `GET /v1/checkout/sessions/<unknown>` answers 404 rather than 500, which is only possible if the
+API's startup migration created `checkout_sessions`; `/checkout/<token>` is served with
+`frame-ancestors *` and `Cross-Origin-Opener-Policy: unsafe-none` while the rest of the site still
+sends `frame-ancestors 'none'`; the snippet's preflight answers 204; and `/paylix.js` is served.
+
+The one step left is the phone test from the plan, which needs a real publishable key: create one in
+the dashboard's **API keys** panel, put it in `~/Desktop/paylix-checkout/.paylix-publishable-key`, and
+open `/hosted` on the phone against the live site.
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.
