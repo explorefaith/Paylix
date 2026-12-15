@@ -55,6 +55,9 @@ type checkoutSessionView struct {
 type checkoutSessionResponse struct {
 	Session   checkoutSessionView    `json:"session"`
 	Providers []checkoutProviderView `json:"providers"`
+	// ServerTime lets the checkout page measure the buyer's clock skew, so its
+	// expiry countdown follows the server's clock rather than the phone's.
+	ServerTime time.Time `json:"server_time"`
 }
 
 // createCheckoutSession opens a payment window. It needs a publishable key, and
@@ -289,8 +292,9 @@ func checkoutExpiredMessage(session store.CheckoutSession) string {
 func (s *Server) checkoutResponse(r *http.Request, session store.CheckoutSession) checkoutSessionResponse {
 	providers := s.checkoutProviders(r)
 	return checkoutSessionResponse{
-		Session:   s.checkoutView(r, session, providers),
-		Providers: providers,
+		Session:    s.checkoutView(r, session, providers),
+		Providers:  providers,
+		ServerTime: time.Now().UTC(),
 	}
 }
 

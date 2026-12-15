@@ -73,6 +73,7 @@ func (s *Server) messageMaxAge() time.Duration {
 
 func (s *Server) RunJobs(ctx context.Context) {
 	go s.hooks.Run(ctx)
+	go s.runAlerts(ctx)
 	go func() {
 		s.runRetention(ctx)
 		ticker := time.NewTicker(24 * time.Hour)
@@ -167,6 +168,8 @@ func (s *Server) routes() http.Handler {
 	// two-factor are self-service, so any signed-in identity may use them.
 	mux.Handle("GET /v1/merchant/profile", s.web(http.HandlerFunc(s.getMerchantProfile)))
 	mux.Handle("PUT /v1/merchant/profile", s.webSettings(http.HandlerFunc(s.updateMerchantProfile)))
+	mux.Handle("GET /v1/merchant/alerts", s.webSettings(http.HandlerFunc(s.getAlertSettings)))
+	mux.Handle("PUT /v1/merchant/alerts", s.webSettings(http.HandlerFunc(s.updateAlertSettings)))
 	mux.Handle("POST /v1/merchant/password", s.web(http.HandlerFunc(s.changePassword)))
 	mux.Handle("GET /v1/merchant/sessions", s.web(http.HandlerFunc(s.listSessions)))
 	mux.Handle("DELETE /v1/merchant/sessions/{id}", s.web(http.HandlerFunc(s.revokeSession)))

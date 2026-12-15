@@ -3024,7 +3024,54 @@ textarea::placeholder {
    the buttons and the form never end up on paper.
    -------------------------------------------------------------------------- */
 
+/* Hosted checkout language picker and expiry countdown. */
+.checkout-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-unavailable-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkout-lang {
+  display: inline-flex;
+  align-items: center;
+}
+
+.checkout-lang select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--ruled);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.checkout-lang select:hover {
+  border-color: var(--pen);
+  color: var(--ink);
+}
+
+.checkout-countdown {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--step-0);
+  font-variant-numeric: tabular-nums;
+}
+
 @media print {
+  .checkout-lang {
+    display: none !important;
+  }
+
   .checkout {
     background: #fff;
     padding: 0;

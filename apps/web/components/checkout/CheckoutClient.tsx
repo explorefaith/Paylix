@@ -1,20 +1,54 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { useLanguage } from "@/components/LanguageProvider";
 import { ProviderLogo } from "@/components/ui/ProviderLogo";
 import { ApiError, api } from "@/lib/api";
 import { formatBDT, formatDate } from "@/lib/format";
+import { LANG_COOKIE, isLocale, languageNames, locales, type Locale } from "@/lib/i18n/core";
+import { makeCheckoutT, type CheckoutKey, type CheckoutTranslate } from "@/lib/i18n/checkout";
 import type { CheckoutProvider, CheckoutSession } from "@/lib/types";
 
-type SessionResponse = { session: CheckoutSession; providers: CheckoutProvider[] };
+type SessionResponse = { session: CheckoutSession; providers: CheckoutProvider[]; server_time?: string };
 type VerifyResponse = { result: string; session: CheckoutSession; message?: string };
 
 type Phase = "loading" | "form" | "submitting" | "settled" | "unavailable";
 
+/** Why the page cannot be used. Kept as a code, not as text, so it follows a
+    language change like the rest of the screen. */
+type Failure = "open" | "invalid" | "expired" | "rateLimited" | "generic";
+type Notice = "notFound" | "invalid" | "checkFailed" | "rateLimited" | "generic";
+
+const NOTICE_KEYS: Record<Notice, CheckoutKey> = {
+  notFound: "checkout.notice.notFound",
+  invalid: "checkout.notice.invalid",
+  checkFailed: "checkout.notice.checkFailed",
+  rateLimited: "checkout.error.rateLimited",
+  generic: "checkout.notice.checkFailed",
+};
+
+const FAILURE_KEYS: Record<Exclude<Failure, "expired">, CheckoutKey> = {
+  open: "checkout.error.open",
+  invalid: "checkout.error.invalid",
+  rateLimited: "checkout.error.rateLimited",
+  generic: "checkout.error.generic",
+};
+
 /** How long the buyer gets to read the confirmation before an embedded window
     closes itself. Long enough to see the tick, short enough not to be a trap. */
 const CLOSE_DELAY_MS = 3500;
+
+/** Extra time after the countdown reaches zero before the page asks the server
+    again, so a slow clock or a little network latency never expires a link early. */
+const EXPIRY_GRACE_MS = 1200;
+
+function formatRemaining(milliseconds: number) {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 /**
  * The hosted checkout. It is one page for every buyer, opened either in a popup
@@ -32,14 +66,18 @@ const CLOSE_DELAY_MS = 3500;
  *      anything that is not the checkout it opened.
  */
 export function CheckoutClient({ token }: { token: string }) {
+  const { locale, setLocale } = useLanguage();
+  const t = useMemo(() => makeCheckoutT(locale), [locale]);
   const [phase, setPhase] = useState<Phase>("loading");
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [providers, setProviders] = useState<CheckoutProvider[]>([]);
   const [provider, setProvider] = useState("");
   const [trxId, setTrxId] = useState("");
   const [result, setResult] = useState("");
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [notice, setNotice] = useState<Notice | "">("");
+  const [failure, setFailure] = useState<Failure>("generic");
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
   // Whether this page is running inside the merchant's frame. It is browser state
   // rather than React state — fixed for the life of the document — so it is read
   // through an external store instead of being copied into an effect.
@@ -49,6 +87,26 @@ export function CheckoutClient({ token }: { token: string }) {
     () => false,
   );
   const announced = useRef(false);
+  // The difference between the server's clock and this browser's clock, measured
+  // once when the page renders. The countdown uses it so a phone with a wrong
+  // clock still sees the same expiry the server enforces.
+  const skewRef = useRef(0);
+
+  // A buyer who has never picked a language gets their browser's language when
+  // Paylix has it. The cookie, once set, wins from then on.
+  useEffect(() => {
+    if (document.cookie.split("; ").some((item) => item.startsWith(`${LANG_COOKIE}=`))) return;
+    const preferred = (navigator.languages?.[0] ?? navigator.language ?? "").split("-")[0].toLowerCase();
+    if (isLocale(preferred) && preferred !== locale) setLocale(preferred);
+    // Run once: this is a default, not a preference that should fight the menu.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const measureSkew = useCallback((serverTime?: string) => {
+    if (!serverTime) return;
+    const parsed = new Date(serverTime).getTime();
+    if (!Number.isNaN(parsed)) skewRef.current = parsed - Date.now();
+  }, []);
 
   const deliver = useCallback(
     (event: "ready" | "result", current: CheckoutSession, outcome: string) => {
@@ -76,6 +134,31 @@ export function CheckoutClient({ token }: { token: string }) {
     [token],
   );
 
+  const refreshSession = useCallback(async (): Promise<"settled" | "open" | "failed"> => {
+    try {
+      const data = await api<SessionResponse>(`/v1/checkout/sessions/${encodeURIComponent(token)}`);
+      measureSkew(data.server_time);
+      setSession(data.session);
+      if (data.providers.length > 0) setProviders(data.providers);
+      if (data.session.state === "OPEN") return "open";
+      setResult(data.session.result ?? "");
+      setPhase("settled");
+      return "settled";
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 410) {
+        setFailure("expired");
+      } else if (cause instanceof ApiError && cause.status === 404) {
+        setFailure("invalid");
+      } else if (cause instanceof ApiError && cause.status === 429) {
+        setFailure("rateLimited");
+      } else {
+        setFailure("generic");
+      }
+      setPhase("unavailable");
+      return "failed";
+    }
+  }, [token, measureSkew]);
+
   // The session is read once, when the page opens. What the buyer may do with it
   // is decided entirely by the state it comes back in, so there is nothing to
   // poll: an open session waits for the buyer, and a decided one is a receipt.
@@ -85,6 +168,7 @@ export function CheckoutClient({ token }: { token: string }) {
       try {
         const data = await api<SessionResponse>(`/v1/checkout/sessions/${encodeURIComponent(token)}`);
         if (cancelled) return;
+        measureSkew(data.server_time);
         setSession(data.session);
         setProviders(data.providers);
         if (data.session.provider) setProvider(data.session.provider);
@@ -97,9 +181,15 @@ export function CheckoutClient({ token }: { token: string }) {
         }
       } catch (cause) {
         if (cancelled) return;
-        setError(
-          cause instanceof ApiError ? cause.message : "This checkout link could not be opened. Check your connection.",
-        );
+        if (cause instanceof ApiError && cause.status === 404) {
+          setFailure("invalid");
+        } else if (cause instanceof ApiError && cause.status === 410) {
+          setFailure("expired");
+        } else if (cause instanceof ApiError && cause.status === 429) {
+          setFailure("rateLimited");
+        } else {
+          setFailure("open");
+        }
         setPhase("unavailable");
       }
     };
@@ -107,7 +197,37 @@ export function CheckoutClient({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, measureSkew]);
+
+  // The countdown runs from the session's own expiry. When it reaches zero the
+  // page asks the server once more, because the server is the one that closes a
+  // link; the buyer sees "expired" only after that answer.
+  useEffect(() => {
+    if (phase !== "form" || !session || session.state !== "OPEN") return;
+    const expiresAt = new Date(session.expires_at).getTime();
+    let asking = false;
+    const tick = () => {
+      const remaining = expiresAt - (Date.now() + skewRef.current);
+      if (remaining > -EXPIRY_GRACE_MS) {
+        setRemainingMs(Math.max(0, remaining));
+        return;
+      }
+      setRemainingMs(0);
+      if (asking) return;
+      asking = true;
+      void refreshSession().then((outcome) => {
+        // Still open: the server's clock has not reached the expiry yet, so the
+        // next tick asks again until it agrees.
+        if (outcome === "open") asking = false;
+      });
+    };
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [phase, session, refreshSession]);
 
   // Announce readiness once, so a merchant page can reveal the window it opened
   // without guessing when the checkout has painted.
@@ -134,7 +254,6 @@ export function CheckoutClient({ token }: { token: string }) {
     event.preventDefault();
     if (!session) return;
     setNotice("");
-    setError("");
     setPhase("submitting");
     try {
       const data = await api<VerifyResponse>(`/v1/checkout/sessions/${encodeURIComponent(token)}/verify`, {
@@ -144,7 +263,7 @@ export function CheckoutClient({ token }: { token: string }) {
       setSession(data.session);
       if (data.result === "not_found") {
         // Not a failure: the SMS may simply not have reached Paylix yet.
-        setNotice(data.message ?? "We have not received that payment yet. Try again in a few seconds.");
+        setNotice("notFound");
         setPhase("form");
         return;
       }
@@ -153,36 +272,107 @@ export function CheckoutClient({ token }: { token: string }) {
       deliver("result", data.session, data.result);
     } catch (cause) {
       if (cause instanceof ApiError && (cause.status === 409 || cause.status === 410)) {
-        setError(cause.message);
-        setPhase("unavailable");
+        // The link was decided or expired between loading and submitting. Read
+        // it again so a settled payment becomes its receipt, not an error.
+        const outcome = await refreshSession();
+        if (outcome === "open") {
+          setFailure("generic");
+          setPhase("unavailable");
+        }
+      } else if (cause instanceof ApiError && cause.status === 429) {
+        setNotice("rateLimited");
+        setPhase("form");
       } else if (cause instanceof ApiError && cause.status === 400) {
-        setNotice(cause.message);
+        setNotice("invalid");
         setPhase("form");
       } else {
-        setError(
-          cause instanceof ApiError ? cause.message : "We could not check that payment. Try again in a moment.",
-        );
+        setNotice("checkFailed");
         setPhase("form");
       }
     }
   }
 
+  async function shareReceipt() {
+    if (!session) return;
+    const merchant = session.merchant || t("checkout.merchantFallback");
+    const lines = [
+      t("checkout.receipt.heading"),
+      `${t("checkout.receipt.paidTo")}: ${merchant}`,
+      session.merchant_phone ? `${t("checkout.receipt.contact")}: ${session.merchant_phone}` : "",
+      `${t("checkout.receipt.order")}: ${session.order_id}`,
+      `${t("checkout.receipt.amount")}: ${formatBDT(session.amount_paisa)}`,
+      `${t("checkout.receipt.paidWith")}: ${session.provider_name || session.provider || ""}`,
+      session.trx_id ? `${t("checkout.receipt.trx")}: ${session.trx_id}` : "",
+      session.payer ? `${t("checkout.receipt.payer")}: ${session.payer}` : "",
+      `${t("checkout.receipt.status")}: ${t("checkout.receipt.statusValue")}`,
+      `${t("checkout.receipt.verifiedAt")}: ${formatDate(session.completed_at ?? session.created_at)}`,
+      t("checkout.receipt.note", { merchant }),
+    ].filter(Boolean);
+    const text = lines.join("\n");
+    const title = t("checkout.receipt.shareTitle", { merchant });
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 4000);
+      } catch {
+        setNotice("checkFailed");
+      }
+    };
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, text });
+        return;
+      } catch (cause) {
+        // A cancelled share sheet is not an error; anything else falls back to copying.
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+      }
+    }
+    await copy();
+  }
+
+  const languagePicker = (
+    <label className="checkout-lang">
+      <span className="sr-only">{t("checkout.language")}</span>
+      <select
+        value={locale}
+        onChange={(event) => setLocale(event.target.value as Locale)}
+        aria-label={t("checkout.language")}
+      >
+        {locales.map((code) => (
+          <option key={code} value={code}>
+            {languageNames[code]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   if (phase === "loading") {
     return (
-      <main className="checkout">
+      <main className="checkout" dir={locale === "ur" ? "rtl" : "ltr"} lang={locale}>
         <div className="checkout-card">
-          <p className="checkout-loading">Opening the checkout…</p>
+          <p className="checkout-loading">{t("checkout.loading")}</p>
         </div>
       </main>
     );
   }
 
   if (phase === "unavailable" || !session) {
+    const merchant = session?.merchant || t("checkout.merchantFallback");
+    const heading = failure === "expired" ? t("checkout.expired.title") : t("checkout.unavailableTitle");
+    const lead =
+      failure === "expired"
+        ? t("checkout.expired.lead", { merchant })
+        : t(FAILURE_KEYS[failure] ?? FAILURE_KEYS.generic);
     return (
-      <main className="checkout">
+      <main className="checkout" dir={locale === "ur" ? "rtl" : "ltr"} lang={locale}>
         <div className="checkout-card">
-          <h1>Checkout unavailable</h1>
-          <p className="checkout-lead">{error}</p>
+          <div className="checkout-unavailable-head">
+            <h1>{heading}</h1>
+            {languagePicker}
+          </div>
+          <p className="checkout-lead">{lead}</p>
         </div>
       </main>
     );
@@ -190,93 +380,101 @@ export function CheckoutClient({ token }: { token: string }) {
 
   const settled = phase === "settled";
   const success = successOf(session.state, result);
+  const merchant = session.merchant || t("checkout.merchantFallback");
+  const outcome = settled ? outcomeOf(t, session, result) : null;
+  const closable = embedded || (typeof window !== "undefined" && window.opener !== null);
 
   return (
-    <main className="checkout">
+    <main className="checkout" dir={locale === "ur" ? "rtl" : "ltr"} lang={locale}>
       <div className={`checkout-card${settled && success ? " is-success" : ""}`}>
         <header className="checkout-head">
-          <p className="checkout-brand">Paylix</p>
+          <div className="checkout-head-row">
+            <p className="checkout-brand">Paylix</p>
+            {languagePicker}
+          </div>
           <p className="checkout-ref mono">{session.reference}</p>
         </header>
 
         <div className="checkout-amount">
-          <p className="checkout-due">Amount to pay</p>
+          <p className="checkout-due">{t("checkout.amount.due")}</p>
           <p className="checkout-figure">{formatBDT(session.amount_paisa)}</p>
           <p className="checkout-to">
-            to <strong>{session.merchant || "the merchant"}</strong>
+            {t("checkout.amount.to", { merchant })} <strong>{merchant}</strong>
             {session.merchant_phone ? <span className="checkout-phone"> · {session.merchant_phone}</span> : null}
           </p>
           <p className="checkout-order data-meta">
-            Order <span className="mono">{session.order_id}</span>
+            {t("checkout.amount.order", { order: session.order_id })}
           </p>
+          {phase === "form" && remainingMs !== null ? (
+            <p className="checkout-countdown" role="timer" aria-label={t("checkout.countdown", { time: formatRemaining(remainingMs) })}>
+              {t("checkout.countdown", { time: formatRemaining(remainingMs) })}
+            </p>
+          ) : null}
         </div>
 
-        {settled ? (
+        {settled && outcome ? (
           <div className="checkout-result">
             <p className={`checkout-verdict verdict-${success ? "verified" : verdictTone(session.state)}`}>
-              {outcomeHeading(session, result)}
+              {outcome.heading}
             </p>
-            <p className="checkout-lead">{outcomeDetail(session, result)}</p>
+            <p className="checkout-lead">{outcome.detail}</p>
 
             {session.state === "VERIFIED" ? (
-              <section className="invoice" aria-label="Payment receipt">
+              <section className="invoice" aria-label={t("checkout.receipt.heading")}>
                 <div className="invoice-head">
-                  <h2>Payment receipt</h2>
+                  <h2>{t("checkout.receipt.heading")}</h2>
                   <p className="mono">{session.reference}</p>
                 </div>
                 <dl className="invoice-rows">
                   <div>
-                    <dt>Paid to</dt>
-                    <dd>{session.merchant || "The merchant"}</dd>
+                    <dt>{t("checkout.receipt.paidTo")}</dt>
+                    <dd>{merchant}</dd>
                   </div>
                   {session.merchant_phone ? (
                     <div>
-                      <dt>Contact</dt>
+                      <dt>{t("checkout.receipt.contact")}</dt>
                       <dd>{session.merchant_phone}</dd>
                     </div>
                   ) : null}
                   <div>
-                    <dt>Order</dt>
+                    <dt>{t("checkout.receipt.order")}</dt>
                     <dd className="mono">{session.order_id}</dd>
                   </div>
                   <div>
-                    <dt>Amount</dt>
+                    <dt>{t("checkout.receipt.amount")}</dt>
                     <dd>{formatBDT(session.amount_paisa)}</dd>
                   </div>
                   <div>
-                    <dt>Paid with</dt>
+                    <dt>{t("checkout.receipt.paidWith")}</dt>
                     <dd>{session.provider_name || session.provider}</dd>
                   </div>
                   <div>
-                    <dt>Transaction ID</dt>
+                    <dt>{t("checkout.receipt.trx")}</dt>
                     <dd className="mono">{session.trx_id}</dd>
                   </div>
                   {session.payer ? (
                     <div>
-                      <dt>Payer</dt>
+                      <dt>{t("checkout.receipt.payer")}</dt>
                       <dd className="mono">{session.payer}</dd>
                     </div>
                   ) : null}
                   <div>
-                    <dt>Status</dt>
-                    <dd>Verified against the provider&apos;s message</dd>
+                    <dt>{t("checkout.receipt.status")}</dt>
+                    <dd>{t("checkout.receipt.statusValue")}</dd>
                   </div>
                   <div>
-                    <dt>Verified at</dt>
+                    <dt>{t("checkout.receipt.verifiedAt")}</dt>
                     <dd>{formatDate(session.completed_at ?? session.created_at)}</dd>
                   </div>
                 </dl>
-                <p className="invoice-note">
-                  Paylix checked this payment against the payment message received by {session.merchant || "the merchant"}
-                  . Keep this receipt for your records.
-                </p>
+                <p className="invoice-note">{t("checkout.receipt.note", { merchant })}</p>
               </section>
             ) : null}
           </div>
         ) : (
           <form className="checkout-form" onSubmit={submit}>
             <fieldset className="provider-choice">
-              <legend>Which one did you pay with?</legend>
+              <legend>{t("checkout.provider.legend")}</legend>
               <div className="provider-choice-row">
                 {providers.map((option) => (
                   <label
@@ -298,7 +496,7 @@ export function CheckoutClient({ token }: { token: string }) {
             </fieldset>
 
             <label className="field-group">
-              <span>Transaction ID (TrxID)</span>
+              <span>{t("checkout.trx.label")}</span>
               <input
                 value={trxId}
                 onChange={(event) => setTrxId(event.target.value)}
@@ -308,55 +506,59 @@ export function CheckoutClient({ token }: { token: string }) {
                 spellCheck={false}
                 inputMode="text"
                 pattern="[A-Za-z0-9]{6,24}"
-                title="6 to 24 letters or digits"
+                title={t("checkout.trx.title")}
                 minLength={6}
                 maxLength={24}
                 required
               />
-              <small>
-                It is in the SMS you received after paying. Every message contains its own TrxID.
-              </small>
+              <small>{t("checkout.trx.hint")}</small>
             </label>
 
-            {notice ? <p className="checkout-notice">{notice}</p> : null}
-            {error ? <p className="checkout-notice is-error">{error}</p> : null}
+            {notice ? <p className="checkout-notice">{t(NOTICE_KEYS[notice])}</p> : null}
 
             <button className="button checkout-submit" type="submit" disabled={phase === "submitting"}>
-              {phase === "submitting" ? "Checking…" : "Verify this payment"}
+              {phase === "submitting" ? t("checkout.submitting") : t("checkout.submit")}
             </button>
 
-            <p className="checkout-fineprint">
-              Paylix matches the TrxID and the amount against the payment message the merchant received. Nothing is
-              charged here.
-            </p>
+            <p className="checkout-fineprint">{t("checkout.fineprint")}</p>
           </form>
         )}
 
         {settled ? (
-          <div className="checkout-actions">
-            {session.state === "VERIFIED" ? (
-              <button className="button-secondary" type="button" onClick={() => window.print()}>
-                Print / Save as PDF
-              </button>
+          <>
+            <div className="checkout-actions">
+              {session.state === "VERIFIED" ? (
+                <>
+                  <button className="button-secondary" type="button" onClick={() => window.print()}>
+                    {t("checkout.receipt.print")}
+                  </button>
+                  <button className="button-secondary" type="button" onClick={() => void shareReceipt()}>
+                    {t("checkout.receipt.share")}
+                  </button>
+                </>
+              ) : null}
+              {closable ? (
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined" && window.opener) window.close();
+                  }}
+                >
+                  {t("checkout.receipt.done")}
+                </button>
+              ) : null}
+            </div>
+            {copied ? (
+              <p className="checkout-notice" role="status">
+                {t("checkout.receipt.copied")}
+              </p>
             ) : null}
-            {embedded || (typeof window !== "undefined" && window.opener) ? (
-              <button
-                className="button"
-                type="button"
-                onClick={() => {
-                  if (typeof window !== "undefined" && window.opener) window.close();
-                }}
-              >
-                Done
-              </button>
-            ) : null}
-          </div>
+          </>
         ) : null}
       </div>
 
-      <p className="checkout-footnote">
-        Payments are verified by Paylix for the merchant. Keep your payment SMS until the merchant confirms.
-      </p>
+      <p className="checkout-footnote">{t("checkout.footnote")}</p>
     </main>
   );
 }
@@ -390,34 +592,45 @@ function verdictTone(state: CheckoutSession["state"]) {
   }
 }
 
-function outcomeHeading(session: CheckoutSession, result: string) {
-  if (session.state === "VERIFIED") return "Payment verified";
-  if (session.state === "REVIEW") return "Payment received — waiting for the merchant";
-  if (result === "amount_mismatch") return "The amount does not match";
-  if (result === "already_used") return "This TrxID was used for another order";
-  if (result === "rejected") return "The payment message was rejected";
-  if (result === "fraud_suspected") return "Held for a security check";
-  return "This checkout is closed";
-}
-
-function outcomeDetail(session: CheckoutSession, result: string) {
+function outcomeOf(t: CheckoutTranslate, session: CheckoutSession, result: string) {
   if (session.state === "VERIFIED") {
-    return `We found the payment, the TrxID and the amount all agree, so order ${session.order_id} is settled.`;
+    return {
+      heading: t("checkout.outcome.verified.heading"),
+      detail: t("checkout.outcome.verified.detail", { order: session.order_id }),
+    };
   }
   if (session.state === "REVIEW") {
-    return "The merchant can see this payment on their dashboard and will confirm it after a quick check.";
+    return {
+      heading: t("checkout.outcome.review.heading"),
+      detail: t("checkout.outcome.review.detail"),
+    };
   }
   if (result === "amount_mismatch") {
-    return `The payment we found is not for ${formatBDT(session.amount_paisa)}. Ask the merchant to check the order amount.`;
+    return {
+      heading: t("checkout.outcome.mismatch.heading"),
+      detail: t("checkout.outcome.mismatch.detail", { amount: formatBDT(session.amount_paisa) }),
+    };
   }
   if (result === "already_used") {
-    return "That TrxID has already settled a different order. Ask the merchant for a new checkout link.";
+    return {
+      heading: t("checkout.outcome.used.heading"),
+      detail: t("checkout.outcome.used.detail"),
+    };
   }
   if (result === "rejected") {
-    return "The payment message was not accepted, so this checkout cannot be settled. Ask the merchant for a new link.";
+    return {
+      heading: t("checkout.outcome.rejected.heading"),
+      detail: t("checkout.outcome.rejected.detail"),
+    };
   }
   if (result === "fraud_suspected") {
-    return "Something about this payment did not look right, so it needs a merchant review before it can be approved.";
+    return {
+      heading: t("checkout.outcome.fraud.heading"),
+      detail: t("checkout.outcome.fraud.detail"),
+    };
   }
-  return "Ask the merchant for a new checkout link.";
+  return {
+    heading: t("checkout.outcome.closed.heading"),
+    detail: t("checkout.outcome.closed.detail"),
+  };
 }

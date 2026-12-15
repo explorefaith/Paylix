@@ -26,7 +26,7 @@ import {
   Toast,
 } from "@/components/ui/Primitives";
 
-type TabID = "profile" | "password" | "two-factor" | "sessions";
+type TabID = "profile" | "password" | "two-factor" | "sessions" | "alerts";
 
 const genders = ["male", "female", "other", "prefer_not_to_say"];
 const businessTypes = ["sole_proprietorship", "partnership", "limited_company", "freelancer", "other"];
@@ -92,13 +92,73 @@ export function SettingsPanel({ role }: { role: string }) {
         <Tab active={tab === "sessions"} onClick={() => setTab("sessions")}>
           Sessions
         </Tab>
+        <Tab active={tab === "alerts"} onClick={() => setTab("alerts")}>
+          Alerts
+        </Tab>
       </Tabs>
 
       {tab === "profile" ? <ProfileSection canEdit={canEditProfile} /> : null}
       {tab === "password" ? <PasswordSection /> : null}
       {tab === "two-factor" ? <TwoFactorSection /> : null}
       {tab === "sessions" ? <SessionsSection /> : null}
+      {tab === "alerts" ? <AlertsSection canEdit={canEditProfile} /> : null}
     </div>
+  );
+}
+
+/** Email alerts for the events a seller needs to act on. */
+function AlertsSection({ canEdit }: { canEdit: boolean }) {
+  const { data, error, setError, reload } = useApi<{ alert_emails: boolean }>(
+    "/v1/merchant/alerts",
+    "Could not load alert settings.",
+  );
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+
+  if (!data) {
+    return error ? <ErrorLine message={error} /> : <Loading label="Loading alert settings" />;
+  }
+
+  async function toggle() {
+    if (!data) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/v1/merchant/alerts", { method: "PUT", body: { enabled: !data.alert_emails } });
+      setToast(data.alert_emails ? "Alert emails are off." : "Alert emails are on.");
+      reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save the alert setting.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel
+      title="Email alerts"
+      description="Paylix mails the account address when something needs a look. Each event is sent once."
+    >
+      <KeyValueList
+        items={[
+          {
+            label: "Alert emails",
+            value: data.alert_emails ? <Badge tone="verified">On</Badge> : <Badge tone="neutral">Off</Badge>,
+          },
+          { label: "Sent when", value: "A payment goes to review, a fraud event opens, or a phone stops syncing for 15 minutes" },
+        ]}
+      />
+      {!canEdit ? <Notice>Your role can read this setting but not change it.</Notice> : null}
+      {canEdit ? (
+        <div className="actions-row">
+          <Button variant="secondary" onClick={toggle} disabled={busy}>
+            {busy ? "Saving..." : data.alert_emails ? "Turn alert emails off" : "Turn alert emails on"}
+          </Button>
+        </div>
+      ) : null}
+      <ErrorLine message={error} />
+      {toast ? <Toast message={toast} tone="success" /> : null}
+    </Panel>
   );
 }
 
