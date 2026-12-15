@@ -145,11 +145,13 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /v1/orders/{id}/review", s.webReview(http.HandlerFunc(s.reviewOrder)))
 	mux.Handle("POST /v1/fraud/events/{id}/resolve", s.webReview(http.HandlerFunc(s.resolveFraudEvent)))
 	mux.Handle("POST /v1/fraud/restricted/{id}/lift", s.webReview(http.HandlerFunc(s.liftRestriction)))
+	mux.Handle("POST /v1/transactions/{id}/refunds", s.webReview(http.HandlerFunc(s.createRefund)))
 
 	// Reporting and reads: any signed-in role.
 	mux.Handle("GET /v1/dashboard/summary", s.web(http.HandlerFunc(s.dashboardSummary)))
 	mux.Handle("GET /v1/transactions", s.web(http.HandlerFunc(s.listTransactionsFiltered)))
 	mux.Handle("GET /v1/transactions/{id}", s.web(http.HandlerFunc(s.transactionDetail)))
+	mux.Handle("GET /v1/transactions/{id}/refunds", s.web(http.HandlerFunc(s.listRefunds)))
 	mux.Handle("GET /v1/orders", s.web(http.HandlerFunc(s.listOrders)))
 	mux.Handle("GET /v1/evidence", s.web(http.HandlerFunc(s.listEvidence)))
 	mux.Handle("GET /v1/fraud/events", s.web(http.HandlerFunc(s.listFraudEvents)))

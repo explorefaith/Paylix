@@ -92,11 +92,17 @@ func (s *Server) transactionDetail(w http.ResponseWriter, r *http.Request) {
 			related = append(related, event)
 		}
 	}
+	refunds, err := s.store.ListRefunds(r.Context(), session.MerchantID, id)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"transaction":  transaction,
 		"evidence":     evidence,
 		"orders":       orders,
 		"fraud_events": related,
+		"refunds":      refunds,
 	})
 }
 

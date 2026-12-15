@@ -237,6 +237,7 @@ type Transaction struct {
 	Fingerprint           string     `json:"fingerprint,omitempty"`
 	ClaimedOrderID        *string    `json:"claimed_order_id"`
 	ClaimedAt             *time.Time `json:"claimed_at"`
+	RefundedPaisa         int64      `json:"refunded_paisa"`
 	ReviewedAt            *time.Time `json:"reviewed_at"`
 	ReviewNote            string     `json:"review_note,omitempty"`
 	ReviewVerificationRef string     `json:"review_verification_ref,omitempty"`

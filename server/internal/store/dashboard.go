@@ -175,11 +175,12 @@ func (s *Store) GetTransaction(ctx context.Context, merchantID, id string) (Tran
 
 const transactionColumns = `id::text, provider, trx_id, amount_paisa, sender_number, reference, occurred_at,
 	state, risk_score, risk_level, confidence, COALESCE(fingerprint, ''), claimed_order_id, claimed_at,
-	reviewed_at, COALESCE(review_note, ''), COALESCE(review_verification_ref, ''), created_at`
+	reviewed_at, COALESCE(review_note, ''), COALESCE(review_verification_ref, ''), created_at,
+	COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.transaction_id = transactions.id), 0)::bigint`
 
 func transactionScanTargets(t *Transaction) []any {
 	return []any{&t.ID, &t.Provider, &t.TrxID, &t.AmountPaisa, &t.SenderNumber, &t.Reference,
 		&t.OccurredAt, &t.State, &t.RiskScore, &t.RiskLevel, &t.Confidence, &t.Fingerprint,
 		&t.ClaimedOrderID, &t.ClaimedAt, &t.ReviewedAt, &t.ReviewNote, &t.ReviewVerificationRef,
-		&t.CreatedAt}
+		&t.CreatedAt, &t.RefundedPaisa}
 }

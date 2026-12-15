@@ -176,6 +176,13 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 	settled := transaction.State == store.StateRejected || transaction.State == store.StateSenderRejected
 	claimedByOther := transaction.ClaimedOrderID != nil && *transaction.ClaimedOrderID != normalized.OrderID
 	amountMismatch := transaction.AmountPaisa != normalized.Amount
+	// A fully refunded payment cannot settle a new order. The refund is only a
+	// record: the transaction state stays verified for the ledger.
+	refundedTotal, err := s.store.TransactionRefundedTotal(ctx, merchantID, transaction.ID)
+	if err != nil {
+		return Response{}, err
+	}
+	fullyRefunded := transaction.State == store.StateVerified && refundedTotal >= transaction.AmountPaisa
 	// The order intent is available for comparison in every case below.
 
 	assessment := fraud.Evaluate(fraud.Input{
@@ -225,6 +232,14 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 		if err := s.recordEvent(ctx, merchantID, normalized.OrderID, transaction, assessment, fraud.KindAmountMismatch); err != nil {
 			return Response{}, err
 		}
+		if err := s.store.SetOrderDecision(ctx, merchantID, normalized.OrderID, store.StateRejected, assessment.Score, assessment.Level, transaction.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return Response{}, err
+		}
+	case fullyRefunded:
+		if err := record(ResultAlreadyUsed, store.StateRejected); err != nil {
+			return Response{}, err
+		}
+		response.Reasons = []string{"This payment was refunded and cannot settle another order."}
 		if err := s.store.SetOrderDecision(ctx, merchantID, normalized.OrderID, store.StateRejected, assessment.Score, assessment.Level, transaction.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
 			return Response{}, err
 		}

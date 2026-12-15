@@ -14,12 +14,14 @@ import {
   stateLabel,
   stateTone,
 } from "@/lib/format";
+import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type {
   FraudEvent,
   ListPagination,
   PaymentOrder,
   PaymentTransaction,
+  Refund,
   SmsEvidence,
 } from "@/lib/types";
 import { ProviderLabel } from "@/components/ui/ProviderLogo";
@@ -238,6 +240,12 @@ export function PaymentsPanel() {
                   <td className="mono">{item.sender_number}</td>
                   <td>
                     <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
+                    {item.refunded_paisa > 0 ? (
+                      <>
+                        {" "}
+                        <Badge tone="neutral">Refunded</Badge>
+                      </>
+                    ) : null}
                   </td>
                   <td>{item.risk_level === "none" ? "—" : riskLabel(item.risk_level)}</td>
                 </tr>
@@ -259,23 +267,33 @@ export function PaymentsPanel() {
         </>
       )}
 
-      <TransactionDrawer id={selected} onClose={() => setSelected(null)} />
+      <TransactionDrawer id={selected} onClose={() => setSelected(null)} onChanged={() => list.reload()} />
     </div>
   );
 }
 
-function TransactionDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
+function TransactionDrawer({
+  id,
+  onClose,
+  onChanged,
+}: {
+  id: string | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
   const detail = useApi<{
     transaction: PaymentTransaction;
     evidence: SmsEvidence[];
     orders: PaymentOrder[];
     fraud_events: FraudEvent[];
+    refunds: Refund[];
   }>(id ? `/v1/transactions/${id}` : "", "Could not load this payment.");
 
   const transaction = detail.data?.transaction;
   const evidence = detail.data?.evidence ?? [];
   const orders = detail.data?.orders ?? [];
   const events = detail.data?.fraud_events ?? [];
+  const refunds = detail.data?.refunds ?? [];
 
   return (
     <Drawer open={Boolean(id)} title="Payment detail" onClose={onClose}>
@@ -287,6 +305,7 @@ function TransactionDrawer({ id, onClose }: { id: string | null; onClose: () => 
           <div className="detail-header">
             <span className="detail-amount">{formatBDT(transaction.amount_paisa)}</span>
             <Badge tone={stateTone(transaction.state)}>{stateLabel(transaction.state)}</Badge>
+            {transaction.refunded_paisa > 0 ? <Badge tone="neutral">Refunded</Badge> : null}
           </div>
 
           <KeyValueList
@@ -318,6 +337,18 @@ function TransactionDrawer({ id, onClose }: { id: string | null; onClose: () => 
                 ),
               },
             ]}
+          />
+
+          <RefundSection
+            transactionId={transaction.id}
+            amountPaisa={transaction.amount_paisa}
+            refundedPaisa={transaction.refunded_paisa}
+            state={transaction.state}
+            refunds={refunds}
+            onChanged={() => {
+              detail.reload();
+              onChanged();
+            }}
           />
 
           <section>
@@ -403,5 +434,132 @@ function TransactionDrawer({ id, onClose }: { id: string | null; onClose: () => 
         </>
       )}
     </Drawer>
+  );
+}
+function RefundSection({
+  transactionId,
+  amountPaisa,
+  refundedPaisa,
+  state,
+  refunds,
+  onChanged,
+}: {
+  transactionId: string;
+  amountPaisa: number;
+  refundedPaisa: number;
+  state: string;
+  refunds: Refund[];
+  onChanged: () => void;
+}) {
+  const remaining = Math.max(amountPaisa - refundedPaisa, 0);
+  const canRefund = state === "VERIFIED" && remaining > 0;
+  const [taka, setTaka] = useState((remaining / 100).toFixed(2));
+  const [reason, setReason] = useState("");
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amountPaisa = Math.round(Number(taka) * 100);
+    if (!Number.isFinite(amountPaisa) || amountPaisa <= 0) {
+      setError("Enter an amount in Taka.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setDone("");
+    try {
+      await api(`/v1/transactions/${transactionId}/refunds`, {
+        method: "POST",
+        body: { amount_paisa: amountPaisa, reason, reference },
+      });
+      setReason("");
+      setReference("");
+      setDone("Refund recorded. The payment state did not change.");
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not record the refund.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <h3>Refunds</h3>
+      {refunds.length > 0 ? (
+        <ul className="record-list">
+          {refunds.map((refund) => (
+            <li className="record" key={refund.id}>
+              <div className="record-top">
+                <span className="record-title">{formatBDT(refund.amount_paisa)}</span>
+                <Badge tone="neutral">Recorded</Badge>
+              </div>
+              <p className="record-meta">
+                Ref {refund.reference} · {refund.reason}
+              </p>
+              <p className="record-meta">Recorded {formatSince(refund.created_at)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted-line">No refund is recorded for this payment.</p>
+      )}
+
+      {refundedPaisa > 0 ? (
+        <p className="record-meta">
+          {formatBDT(refundedPaisa)} of {formatBDT(amountPaisa)} is marked refunded
+          {refundedPaisa >= amountPaisa ? ". A fully refunded TrxID cannot settle another order." : "."}
+        </p>
+      ) : null}
+
+      {canRefund ? (
+        <form className="auth-form" onSubmit={submit}>
+          <Notice>
+            Recording a refund does not move money. Pay the customer yourself, then record the amount and reference
+            here.
+          </Notice>
+          <Field label="Refund amount (BDT)">
+            <Input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={taka}
+              onChange={(event) => setTaka(event.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Reason">
+            <Input
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Customer returned the item"
+              maxLength={500}
+              required
+            />
+          </Field>
+          <Field label="Reference">
+            <Input
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="bKash refund TrxID or receipt number"
+              maxLength={120}
+              required
+            />
+          </Field>
+          <ErrorLine message={error} />
+          <div className="actions-row">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Recording..." : "Record refund"}
+            </Button>
+          </div>
+        </form>
+      ) : state !== "VERIFIED" ? (
+        <p className="muted-line">Only a verified payment can be recorded as refunded.</p>
+      ) : null}
+      {done ? <p className="record-meta">{done}</p> : null}
+    </section>
   );
 }

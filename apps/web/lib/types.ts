@@ -101,9 +101,21 @@ export type PaymentTransaction = {
   fingerprint?: string;
   claimed_order_id: string | null;
   claimed_at: string | null;
+  refunded_paisa: number;
   reviewed_at: string | null;
   review_note?: string;
   review_verification_ref?: string;
+  created_at: string;
+};
+
+export type Refund = {
+  id: string;
+  transaction_id: string;
+  amount_paisa: number;
+  reason: string;
+  reference: string;
+  actor_type: string;
+  actor_id: string;
   created_at: string;
 };
 

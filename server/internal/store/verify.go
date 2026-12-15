@@ -90,22 +90,34 @@ func (s *Store) ClaimVerification(ctx context.Context, merchantID, provider, trx
 		result = ResultNotFound
 	} else if err != nil {
 		return "", err
-	} else if storedAmount != amountPaisa {
-		result = ResultAmountMismatch
-	} else if claimedOrder != nil && *claimedOrder != orderID {
-		result = ResultAlreadyUsed
 	} else {
-		tag, err := tx.Exec(ctx,
-			`UPDATE transactions SET claimed_order_id = $1, claimed_at = now(), state = $3
-			 WHERE id = $2 AND (claimed_order_id IS NULL OR claimed_order_id = $1)`,
-			orderID, transactionID, StateVerified)
-		if err != nil {
+		// A payment that was fully refunded can never settle an order again,
+		// even when the old claim is still the one on record.
+		var refunded int64
+		if err := tx.QueryRow(ctx,
+			`SELECT COALESCE(SUM(amount_paisa), 0) FROM refunds WHERE transaction_id = $1`,
+			transactionID).Scan(&refunded); err != nil {
 			return "", err
 		}
-		if tag.RowsAffected() == 0 {
+		if storedAmount != amountPaisa {
+			result = ResultAmountMismatch
+		} else if refunded >= amountPaisa {
+			result = ResultAlreadyUsed
+		} else if claimedOrder != nil && *claimedOrder != orderID {
 			result = ResultAlreadyUsed
 		} else {
-			result = ResultVerified
+			tag, err := tx.Exec(ctx,
+				`UPDATE transactions SET claimed_order_id = $1, claimed_at = now(), state = $3
+			 WHERE id = $2 AND (claimed_order_id IS NULL OR claimed_order_id = $1)`,
+				orderID, transactionID, StateVerified)
+			if err != nil {
+				return "", err
+			}
+			if tag.RowsAffected() == 0 {
+				result = ResultAlreadyUsed
+			} else {
+				result = ResultVerified
+			}
 		}
 	}
 
