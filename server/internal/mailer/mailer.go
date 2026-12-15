@@ -181,9 +181,9 @@ func (s *Service) sendSMTP(to, subject, text string) error {
 }
 
 // envelopeFrom is the bare address for MAIL FROM. SMTP does not accept a display
-// name there, but PAYLIX_MAIL_FROM is written as `Paylix <paylix@example.com>`
+// name there, but PAYLIX_MAIL_FROM is written as `SwipPay <paylix@example.com>`
 // (the setup docs show exactly that) so the From header can carry a name.
-// Passing that string to MAIL FROM would send `MAIL FROM:<Paylix <...>>`, which
+// Passing that string to MAIL FROM would send `MAIL FROM:<SwipPay <...>>`, which
 // a relay rejects as malformed.
 func envelopeFrom(from string) string {
 	from = strings.TrimSpace(from)

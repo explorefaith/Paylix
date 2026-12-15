@@ -58,11 +58,11 @@ const arabic = Noto_Naskh_Arabic({
 
 export const metadata: Metadata = {
   title: {
-    default: "Paylix — Know the payment is real.",
-    template: "%s — Paylix",
+    default: "SwipPay — Know the payment is real.",
+    template: "%s — SwipPay",
   },
   description:
-    "Paylix verifies bKash and Nagad payment SMS for online sellers in Bangladesh. Independent, early, and built to forget raw messages.",
+    "SwipPay verifies bKash and Nagad payment SMS for online sellers in Bangladesh. Independent, early, and built to forget raw messages.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   icons: { icon: "/favicon.svg" },
 };

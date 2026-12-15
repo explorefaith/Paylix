@@ -94,7 +94,7 @@
     identification uses the real originating address, never message-body text, and every provider's
     address list is marked unconfirmed until real samples are tested.
 33. **The palette is warm-neutral off-white on both clients.** The web CSS tokens and the Android
-    `PaylixPalette` share the same values, and the ruled-notebook landing direction is kept.
+    `SwipPayPalette` share the same values, and the ruled-notebook landing direction is kept.
 34. **The dashboard CSP uses a per-request nonce.** The web proxy creates a nonce for each request,
     sets the CSP header with it, and Next.js receives the same nonce, so script tags do not need
     `unsafe-inline`. The checkout page alone allows framing (`frame-ancestors *`) because merchants

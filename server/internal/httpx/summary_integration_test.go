@@ -77,7 +77,7 @@ func TestDailySummaryMail(t *testing.T) {
 		t.Fatal("no daily summary mail was sent to the merchant")
 	}
 	for _, want := range []string{
-		"Paylix daily summary for " + date,
+		"SwipPay daily summary for " + date,
 		"Verified payments: 2 (Tk 1750.00)",
 		"Under review: 1",
 		"Rejected: 1",

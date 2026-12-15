@@ -20,7 +20,7 @@ data class PaymentRecord(
 
 object MessageStore {
     private const val file = "paylix_history"
-    private const val tag = "PaylixHistory"
+    private const val tag = "SwipPayHistory"
     private const val key = "records"
     private const val maxRecords = 500
 

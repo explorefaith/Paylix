@@ -6,13 +6,18 @@ const secureSite = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://
 // release asset instead of bundling it with the site. This lives in the Next
 // config as well as vercel.json, so the redirect applies on any host.
 const LATEST_APK_URL =
-  "https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk";
+  "https://github.com/explorefaith/SwipPay/releases/latest/download/swippay.apk";
 
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   async redirects() {
     return [
+      {
+        source: "/download/swippay.apk",
+        destination: LATEST_APK_URL,
+        permanent: false,
+      },
       {
         source: "/download/paylix.apk",
         destination: LATEST_APK_URL,
@@ -39,7 +44,7 @@ const nextConfig: NextConfig = {
     // it is the one page whose opener is kept. Its `frame-ancestors *` is set by
     // proxy.ts on the same per-request policy as the nonce. Note that
     // `X-Frame-Options` is absent from the list above: it cannot be replaced per
-    // route, and CSP's `frame-ancestors` supersedes it in every browser Paylix
+    // route, and CSP's `frame-ancestors` supersedes it in every browser SwipPay
     // supports.
     return [
       { source: "/(.*)", headers },

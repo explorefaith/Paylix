@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { CopyButton, FilterChip, FilterBar, Notice, Panel, Table } from "@/components/ui/Primitives";
 
-const BASE_URL = "https://verify-paylix.vercel.app/backend";
+const BASE_URL = "https://swippay.vercel.app/backend";
 
 /**
  * The developer surface, in one page.
@@ -76,7 +76,7 @@ function GettingStarted() {
       <h3>3. Verify a payment</h3>
       <p>
         Your checkout asks the buyer for the TrxID from their payment SMS and posts it with the amount they say they
-        paid. Paylix answers from its own evidence — the SMS the paired phone uploaded — never from the request alone.
+        paid. SwipPay answers from its own evidence — the SMS the paired phone uploaded — never from the request alone.
       </p>
       <CodeBlock
         label="curl"
@@ -125,7 +125,7 @@ function VerifyReference() {
         rows={[
           ["result", "string", "The decision. See Responses for every value."],
           ["state", "string", "The payment state the server stored, which may outlive this one call."],
-          ["amount_paisa", "integer", "The amount Paylix read from the SMS, not the amount you sent."],
+          ["amount_paisa", "integer", "The amount SwipPay read from the SMS, not the amount you sent."],
           ["risk_level", "string", "none, low, medium, elevated, high or critical."],
           ["risk_score", "integer", "0-100. Higher means more signals fired."],
           ["confidence", "string", "observed (read from a real message), derived, inferred or unconfirmed."],
@@ -155,7 +155,7 @@ function VerifyReference() {
   });
 
   const body = await response.json();
-  if (response.status === 401) throw new Error("Your Paylix API key is wrong or revoked.");
+  if (response.status === 401) throw new Error("Your SwipPay API key is wrong or revoked.");
 
   // Only this one result means the money is real.
   return body; // { result, state, amount_paisa, risk_level, confidence, reasons? }
@@ -205,7 +205,7 @@ function WebhookReference() {
       </p>
       <h3>Signature</h3>
       <p>
-        Every delivery carries <code>X-Paylix-Signature</code>, an HMAC-SHA256 of the raw request body, hex encoded,
+        Every delivery carries <code>X-SwipPay-Signature</code>, an HMAC-SHA256 of the raw request body, hex encoded,
         keyed with your signing secret. Compute it over the bytes you received, before parsing JSON, and compare with a
         constant-time function.
       </p>
@@ -214,8 +214,8 @@ function WebhookReference() {
         language="javascript"
         code={`import crypto from "node:crypto";
 
-app.post("/paylix/webhook", express.raw({ type: "application/json" }), (req, res) => {
-  const received = req.header("X-Paylix-Signature") ?? "";
+app.post("/swippay/webhook", express.raw({ type: "application/json" }), (req, res) => {
+  const received = req.header("X-SwipPay-Signature") ?? "";
   const expected = crypto
     .createHmac("sha256", process.env.PAYLIX_WEBHOOK_SECRET)
     .update(req.body) // the raw bytes, not a re-serialised object
@@ -266,7 +266,7 @@ function ResponseReference() {
           ["401", "Missing, wrong or revoked API key."],
           ["403", "The key is valid but not allowed to do this."],
           ["429", "Rate limited: 120 verify calls a minute per account."],
-          ["5xx", "Paylix failed. Retry with backoff; the payment is not lost."],
+          ["5xx", "SwipPay failed. Retry with backoff; the payment is not lost."],
         ]}
       />
     </div>

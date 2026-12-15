@@ -55,7 +55,7 @@ func TestLoadRejectsPartialSMTPConfiguration(t *testing.T) {
 
 	t.Run("sender without host", func(t *testing.T) {
 		setValidBase(t)
-		t.Setenv("PAYLIX_MAIL_FROM", "Paylix <paylix@example.test>")
+		t.Setenv("PAYLIX_MAIL_FROM", "SwipPay <paylix@example.test>")
 		if _, err := Load(); err == nil {
 			t.Fatal("a sender with no relay was accepted")
 		}

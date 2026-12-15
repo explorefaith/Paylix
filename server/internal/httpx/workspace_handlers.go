@@ -207,7 +207,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	} else if taken {
-		writeError(w, http.StatusConflict, "that email already has a Paylix account or membership")
+		writeError(w, http.StatusConflict, "that email already has a SwipPay account or membership")
 		return
 	}
 
@@ -602,7 +602,7 @@ func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"secret":                encoded,
-		"provisioning_uri":      auth.TOTPProvisioningURI("Paylix", session.Email, encoded),
+		"provisioning_uri":      auth.TOTPProvisioningURI("SwipPay", session.Email, encoded),
 		"recovery_codes_issued": 0,
 	})
 }
@@ -794,7 +794,7 @@ func webhookTestPayload() ([]byte, error) {
 			"amount_paisa": 125000,
 			"order_id":     "test-order-1",
 		},
-		"note": "Synthetic event from the Paylix dashboard. No payment happened.",
+		"note": "Synthetic event from the SwipPay dashboard. No payment happened.",
 	})
 }
 
@@ -837,7 +837,7 @@ func csvRow(cells []string) []string {
 // writeCSVHeader sets up a download and returns the csv writer to fill in.
 func writeCSVHeader(w http.ResponseWriter, name string) *csv.Writer {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="paylix-`+name+`-`+time.Now().UTC().Format("2006-01-02")+`.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="swippay-`+name+`-`+time.Now().UTC().Format("2006-01-02")+`.csv"`)
 	w.Header().Set("Cache-Control", "no-store")
 	return csv.NewWriter(w)
 }

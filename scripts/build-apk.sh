@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full Paylix mobile build: Rust core first, then the native
+# Full SwipPay mobile build: Rust core first, then the native
 # Kotlin/Compose app packages it into APKs with Gradle.
 #
 # Usage: scripts/build-apk.sh [split|universal]

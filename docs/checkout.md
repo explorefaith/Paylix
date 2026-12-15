@@ -1,8 +1,8 @@
 # Hosted checkout
 
-The hosted checkout puts a Paylix payment window in front of a buyer without the merchant handling
+The hosted checkout puts a SwipPay payment window in front of a buyer without the merchant handling
 a TrxID themselves. The buyer pays with bKash, Nagad or Rocket, reads the TrxID out of the SMS, and
-types it into the window; Paylix matches it against the payment message the merchant's phone
+types it into the window; SwipPay matches it against the payment message the merchant's phone
 received and either settles the order or says why not.
 
 Two things make it safe to embed:
@@ -20,11 +20,11 @@ Two things make it safe to embed:
 ### The snippet (a publishable key in the page)
 
 ```html
-<script src="https://paylix.example/paylix.js"></script>
+<script src="https://swippay.example/swippay.js"></script>
 <button id="pay">Pay ৳1,250.00</button>
 <script>
   document.getElementById("pay").addEventListener("click", function () {
-    PaylixCheckout.open({
+    SwipPayCheckout.open({
       key: "pk_...",            // publishable key from Settings → API keys
       amount: 125000,           // paisa: ৳1,250.00 is 125000
       orderId: "A-1021",        // your own reference, shown to the buyer
@@ -56,7 +56,7 @@ It returns a handle with `close()`.
 The page needs to allow the script and the frame:
 
 ```
-Content-Security-Policy: script-src ... https://paylix.example; frame-src https://paylix.example;
+Content-Security-Policy: script-src ... https://swippay.example; frame-src https://swippay.example;
 ```
 
 ### Server-side creation (no key in the page)
@@ -81,7 +81,7 @@ Content-Type: application/json
 ```
 
 ```js
-PaylixCheckout.open({ url: session.checkout_url, orderId: "A-1021" });
+SwipPayCheckout.open({ url: session.checkout_url, orderId: "A-1021" });
 ```
 
 This keeps even the publishable key out of the browser. It is the better choice when the page is
@@ -90,7 +90,7 @@ public and long-lived, and it is the only choice if your shop already creates or
 Node.js (18+) server-side session creation with the built-in `fetch`:
 
 ```js
-const response = await fetch("https://paylix.example/v1/checkout/sessions", {
+const response = await fetch("https://swippay.example/v1/checkout/sessions", {
   method: "POST",
   headers: {
     Authorization: `Bearer ${process.env.PAYLIX_PUBLISHABLE_KEY}`,
@@ -98,7 +98,7 @@ const response = await fetch("https://paylix.example/v1/checkout/sessions", {
   },
   body: JSON.stringify({ order_id: "A-1021", amount: 125000 }),
 });
-if (!response.ok) throw new Error(`Paylix session failed: ${response.status}`);
+if (!response.ok) throw new Error(`SwipPay session failed: ${response.status}`);
 const session = await response.json();
 // Send session.checkout_url to the browser, or redirect the buyer to it.
 ```
@@ -116,11 +116,11 @@ $context = stream_context_create(['http' => [
     'timeout' => 15,
     'ignore_errors' => true,
 ]]);
-$body = file_get_contents('https://paylix.example/v1/checkout/sessions', false, $context);
+$body = file_get_contents('https://swippay.example/v1/checkout/sessions', false, $context);
 $status = (int) explode(' ', $http_response_header[0])[1];
 if ($status !== 201) {
     http_response_code(502);
-    exit('Could not start the Paylix checkout.');
+    exit('Could not start the SwipPay checkout.');
 }
 $session = json_decode($body, true);
 // Redirect the buyer: header('Location: ' . $session['checkout_url']);
@@ -147,7 +147,7 @@ respected.
 
 | State | Meaning |
 |---|---|
-| `OPEN` | Waiting for the buyer. `not_found` means the SMS has not reached Paylix yet, and the buyer can try again. |
+| `OPEN` | Waiting for the buyer. `not_found` means the SMS has not reached SwipPay yet, and the buyer can try again. |
 | `VERIFIED` | The payment was approved; the order is settled. |
 | `REVIEW` | A real payment held for a merchant review; it can still be approved from the dashboard. |
 | `FAILED` | A terminal refusal: wrong amount, an already-used TrxID, or a rejected payment. |

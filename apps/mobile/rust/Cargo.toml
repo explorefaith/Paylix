@@ -2,7 +2,7 @@
 name = "paylix_core"
 version = "0.1.0"
 edition = "2021"
-description = "Paylix core: payment SMS parser, HMAC signing and device API client"
+description = "SwipPay core: payment SMS parser, HMAC signing and device API client"
 license = "MIT"
 
 [lib]

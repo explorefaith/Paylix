@@ -38,7 +38,7 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 	auth := requestOptions{cookies: cookies, headers: headers}
 
 	create := doJSON(t, srv, "POST", "/v1/webhooks",
-		map[string]any{"name": "Shop", "url": "https://example.com/paylix", "active": true}, auth)
+		map[string]any{"name": "Shop", "url": "https://example.com/swippay", "active": true}, auth)
 	if create.Code != http.StatusCreated {
 		t.Fatalf("create first endpoint: %d %s", create.Code, create.Body.String())
 	}

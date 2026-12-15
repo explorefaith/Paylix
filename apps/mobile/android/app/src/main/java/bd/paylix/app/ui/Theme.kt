@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.sp
 import bd.paylix.app.R
 
 /**
- * Shared Paylix design tokens. The field names follow the old palette names so
+ * Shared SwipPay design tokens. The field names follow the old palette names so
  * existing screens keep working, but the values are the fintech tokens shared
  * with the website: blue primary, neutral canvas, green only for verified.
  */
-data class PaylixPalette(
+data class SwipPayPalette(
     val canvas: Color,
     val surface: Color,
     val tint: Color,
@@ -51,7 +51,7 @@ data class PaylixPalette(
     val offlineSoft: Color = Color(0xFFF2F4F7),
 )
 
-val LightPalette = PaylixPalette(
+val LightPalette = SwipPayPalette(
     canvas = Color(0xFFF4F6F8),
     surface = Color(0xFFFFFFFF),
     tint = Color(0xFFF8FAFC),
@@ -68,7 +68,7 @@ val LightPalette = PaylixPalette(
     night = Color(0xFF2563EB),
 )
 
-val DarkPalette = PaylixPalette(
+val DarkPalette = SwipPayPalette(
     canvas = Color(0xFF10141C),
     surface = Color(0xFF171D28),
     tint = Color(0xFF1E2633),
@@ -112,7 +112,7 @@ val MonoFont = FontFamily(
 )
 
 @Composable
-fun PaylixTheme(content: @Composable () -> Unit) {
+fun SwipPayTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val palette = if (dark) DarkPalette else LightPalette
     val scheme = if (dark) {
@@ -190,7 +190,7 @@ fun PaylixTheme(content: @Composable () -> Unit) {
     }
 }
 
-val palette: PaylixPalette
+val palette: SwipPayPalette
     @Composable
     @ReadOnlyComposable
     get() = LocalPalette.current

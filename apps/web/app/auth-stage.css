@@ -568,7 +568,7 @@ h3,
   }
 }
 
-/* Paylix design system: neutral auth stage, blue primary action. */
+/* SwipPay design system: neutral auth stage, blue primary action. */
 .auth-page--signup {
   background-color: var(--bg);
 }

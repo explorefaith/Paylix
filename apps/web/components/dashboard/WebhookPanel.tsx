@@ -25,7 +25,7 @@ export function WebhookPanel() {
     <div className="stack">
       {data.webhooks.length === 0 ? (
         <EmptyState title="No webhook endpoints yet.">
-          Add one below and Paylix will send a signed delivery when a payment is verified.
+          Add one below and SwipPay will send a signed delivery when a payment is verified.
         </EmptyState>
       ) : (
         data.webhooks.map((hook) => (
@@ -67,10 +67,10 @@ export function WebhookPanel() {
 
       <Panel title="Verifying a delivery" description="What your endpoint needs to check on every delivery.">
         <Notice>
-          Paylix sends <code>verification.verified</code> with an <code>X-Paylix-Signature</code> header of the form{" "}
+          SwipPay sends <code>verification.verified</code> with an <code>X-SwipPay-Signature</code> header of the form{" "}
           <code>t=&lt;unix&gt;,v1=&lt;hmac&gt;</code>. Sign <code>timestamp + &quot;.&quot; + raw_body</code> with
           HMAC-SHA256, compare in constant time, reject old timestamps and deduplicate with{" "}
-          <code>X-Paylix-Delivery</code>. Every active endpoint gets its own copy signed with its own secret. Failed
+          <code>X-SwipPay-Delivery</code>. Every active endpoint gets its own copy signed with its own secret. Failed
           deliveries retry with backoff and stop after five attempts.
         </Notice>
       </Panel>
@@ -149,7 +149,7 @@ function EndpointCard({
   return (
     <Panel
       title={hook.name || "Webhook endpoint"}
-      description="Paylix sends a signed delivery to this URL when a payment is verified."
+      description="SwipPay sends a signed delivery to this URL when a payment is verified."
     >
       <form className="auth-form" onSubmit={save}>
         <label className="field-group">
@@ -162,7 +162,7 @@ function EndpointCard({
             type="url"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            placeholder="https://example.com/paylix"
+            placeholder="https://example.com/swippay"
             required
           />
           <span className="data-meta">
@@ -240,7 +240,7 @@ function EndpointCard({
         }
       >
         <p>
-          Paylix stops sending events to <strong>{url}</strong>, and the delivery log for this endpoint is removed. This
+          SwipPay stops sending events to <strong>{url}</strong>, and the delivery log for this endpoint is removed. This
           cannot be undone.
         </p>
       </Dialog>
@@ -298,7 +298,7 @@ function AddEndpoint({
             type="url"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            placeholder="https://example.com/paylix"
+            placeholder="https://example.com/swippay"
             required
           />
         </label>

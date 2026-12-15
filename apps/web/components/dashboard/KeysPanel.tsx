@@ -154,7 +154,7 @@ export function KeysPanel() {
           <Loading label="Loading API keys" />
         ) : keys.length === 0 ? (
           <EmptyState title="No API key yet.">
-            Create one for your store. Paylix stores only a hash, so a lost key must be replaced.
+            Create one for your store. SwipPay stores only a hash, so a lost key must be replaced.
           </EmptyState>
         ) : (
           <div className="data-list">

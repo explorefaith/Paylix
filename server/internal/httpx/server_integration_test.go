@@ -129,7 +129,7 @@ func TestWebsiteCannotChangeSenders(t *testing.T) {
 	if add.Code != http.StatusForbidden {
 		t.Fatalf("a website sender write was accepted: %d %s", add.Code, add.Body.String())
 	}
-	if !strings.Contains(add.Body.String(), "managed from the Paylix Android app") {
+	if !strings.Contains(add.Body.String(), "managed from the SwipPay Android app") {
 		t.Fatalf("the refusal does not explain where the setting lives: %s", add.Body.String())
 	}
 

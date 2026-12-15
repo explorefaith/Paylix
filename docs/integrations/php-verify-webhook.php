@@ -1,6 +1,6 @@
 <?php
 /**
- * Verify a Paylix webhook delivery in plain PHP. No dependencies.
+ * Verify a SwipPay webhook delivery in plain PHP. No dependencies.
  *
  * Usage at the top of your webhook endpoint:
  *
@@ -8,7 +8,7 @@
  *   $rawBody = file_get_contents('php://input');
  *   $signature = $_SERVER['HTTP_X_PAYLIX_SIGNATURE'] ?? '';
  *   $secret = getenv('PAYLIX_WEBHOOK_SECRET');
- *   if (!paylix_verify_webhook($rawBody, $signature, $secret)) {
+ *   if (!swippay_verify_webhook($rawBody, $signature, $secret)) {
  *       http_response_code(400);
  *       echo json_encode(['error' => 'invalid signature']);
  *       exit;
@@ -27,7 +27,7 @@
  * Signed text: timestamp + "." + raw request body
  * HMAC: SHA-256 with the endpoint's signing secret.
  */
-function paylix_verify_webhook(
+function swippay_verify_webhook(
     string $rawBody,
     string $signatureHeader,
     string $secret,

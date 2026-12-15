@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Back up the Paylix database to a timestamped custom-format dump.
+# Back up the SwipPay database to a timestamped custom-format dump.
 #
 # Reads DATABASE_URL from the environment. Writes into PAYLIX_BACKUP_DIR
 # (default ./backups), keeps dumps for PAYLIX_BACKUP_KEEP_DAYS days (default 14),
@@ -26,7 +26,7 @@ fi
 umask 077
 mkdir -p "$backup_dir"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-file="$backup_dir/paylix-$stamp.dump"
+file="$backup_dir/swippay-$stamp.dump"
 partial="$file.partial"
 
 # A partial file must never look like a finished backup, so the archive is
@@ -44,4 +44,4 @@ fi
 mv "$partial" "$file"
 
 echo "backup written: $file ($(du -h "$file" | cut -f1))"
-find "$backup_dir" -type f -name 'paylix-*.dump' -mtime +"$keep_days" -print -delete
+find "$backup_dir" -type f -name 'swippay-*.dump' -mtime +"$keep_days" -print -delete

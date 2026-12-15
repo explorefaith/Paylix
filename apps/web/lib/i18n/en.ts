@@ -1,7 +1,7 @@
 export const en = {
-  "meta.title": "Paylix — Know the payment is real.",
+  "meta.title": "SwipPay — Know the payment is real.",
   "meta.description":
-    "Paylix verifies bKash and Nagad payment SMS for online sellers in Bangladesh. Independent, early, and built to forget raw messages.",
+    "SwipPay verifies bKash and Nagad payment SMS for online sellers in Bangladesh. Independent, early, and built to forget raw messages.",
 
   "a11y.skip": "Skip to content",
   "a11y.mainNav": "Main",
@@ -17,10 +17,10 @@ export const en = {
 
   "hero.title": "Know the payment is real, before you ship.",
   "hero.lede":
-    "Paylix reads payment SMS on the seller's own phone and answers one question for your store: did this payment arrive, for this amount, under this TrxID?",
+    "SwipPay reads payment SMS on the seller's own phone and answers one question for your store: did this payment arrive, for this amount, under this TrxID?",
   "hero.ctaPrimary": "Create an account",
   "hero.ctaSecondary": "See how it works",
-  "hero.proof1": "No money passes through Paylix",
+  "hero.proof1": "No money passes through SwipPay",
   "hero.proof2": "OTP and PIN messages stay on the phone",
   "hero.caption": "App preview · example data",
 
@@ -78,13 +78,13 @@ export const en = {
   "mini.otpPin": "OTP and PIN",
   "mini.inProgress": "In progress",
   "mini.dropped": "Dropped",
-  "mini.droppedNote": "OTP and PIN messages are dropped on this phone and never reach Paylix.",
+  "mini.droppedNote": "OTP and PIN messages are dropped on this phone and never reach SwipPay.",
 
   "stats.eyebrow": "Our impact, honestly",
   "stats.title": "Early, and open about it.",
   "stats.body":
-    "Paylix is in early development. We do not publish customer counts or testimonials that do not exist yet. These are the limits the product is built on.",
-  "stats.1": "Money held by Paylix",
+    "SwipPay is in early development. We do not publish customer counts or testimonials that do not exist yet. These are the limits the product is built on.",
+  "stats.1": "Money held by SwipPay",
   "stats.2": "Days before raw SMS is deleted",
   "stats.3": "Details read from one message",
 
@@ -98,26 +98,26 @@ export const en = {
   "steps.2.body":
     "Choose the senders to trust in the app. Messages from anyone else are never read.",
   "steps.3.title": "Start verifying",
-  "steps.3.body": "Your store asks the API, and Paylix answers from the message on your phone.",
+  "steps.3.body": "Your store asks the API, and SwipPay answers from the message on your phone.",
 
   "faq.eyebrow": "FAQs",
   "faq.title": "Frequently asked questions.",
   "faq.lede": "Short answers, including the ones that keep this product honest.",
-  "faq.1.q": "Does Paylix hold my money?",
+  "faq.1.q": "Does SwipPay hold my money?",
   "faq.1.a":
-    "No. Paylix never receives, holds, or transfers money. The buyer pays you through bKash or Nagad. Paylix only checks the payment message on your phone.",
+    "No. SwipPay never receives, holds, or transfers money. The buyer pays you through bKash or Nagad. SwipPay only checks the payment message on your phone.",
   "faq.2.q": "Are you part of bKash or Nagad?",
   "faq.2.a":
-    "No. Paylix is independent and not affiliated with either provider. Provider names are used only to describe which messages the software can read.",
+    "No. SwipPay is independent and not affiliated with either provider. Provider names are used only to describe which messages the software can read.",
   "faq.3.q": "Does the app read all my SMS?",
   "faq.3.a":
     "No. The Android app checks the sender against your allowlist first. Messages from other senders stay on the phone. OTP and PIN messages are dropped on the phone. Raw payment messages are encrypted on the server and deleted after 30 days.",
   "faq.4.q": "What happens if my phone is offline?",
   "faq.4.a":
     "The app keeps allowed payment messages in an encrypted local queue and retries with backoff. A payment shows as not found until the message arrives.",
-  "faq.5.q": "Is Paylix available for live orders?",
+  "faq.5.q": "Is SwipPay available for live orders?",
   "faq.5.a":
-    "Not yet. Paylix is in early development, and the parser is unconfirmed until real, anonymized payment messages are tested. Do not use it as the only check before shipping.",
+    "Not yet. SwipPay is in early development, and the parser is unconfirmed until real, anonymized payment messages are tested. Do not use it as the only check before shipping.",
   "faq.support.title": "Still have questions?",
   "faq.support.body": "Read the API notes, or open an issue on GitHub. We answer in the open.",
   "faq.support.cta": "Contact support",
@@ -131,7 +131,7 @@ export const en = {
 
   "footer.tagline": "Payment verification for online sellers in Bangladesh.",
   "footer.disclaimer":
-    "Paylix is not affiliated with bKash or Nagad. No money passes through Paylix.",
+    "SwipPay is not affiliated with bKash or Nagad. No money passes through SwipPay.",
   "footer.product": "Product",
   "footer.how": "How it works",
   "footer.questions": "Questions",
@@ -140,14 +140,14 @@ export const en = {
   "footer.github": "GitHub",
   "footer.facebook": "Facebook",
   "footer.policy": "Policy",
-  "footer.rights": "© 2026 Paylix",
+  "footer.rights": "© 2026 SwipPay",
   "footer.built": "Built in Bangladesh. Early development.",
 
-  "auth.loginTitle": "Sign in to Paylix.",
+  "auth.loginTitle": "Sign in to SwipPay.",
   "auth.loginIntro": "Your devices, payment activity and API keys are waiting.",
   "auth.registerTitle": "Create your account.",
   "auth.registerIntro":
-    "One account holds your devices, payment activity and API keys. Paylix is in early development.",
+    "One account holds your devices, payment activity and API keys. SwipPay is in early development.",
   "auth.email": "Email",
   "auth.password": "Password",
   "auth.hint": "Use at least 12 characters. Nothing is shown twice.",
@@ -158,7 +158,7 @@ export const en = {
   "auth.create": "Create account",
   "auth.signin": "Sign in",
   "auth.haveAccount": "Already have an account? ",
-  "auth.newHere": "New to Paylix? ",
+  "auth.newHere": "New to SwipPay? ",
   "auth.createLink": "Create an account",
   "auth.personalSection": "Personal details",
   "auth.businessSection": "Business details",
@@ -259,10 +259,10 @@ export const en = {
   "auth.verifyHeading": "Verify your email.",
   "auth.verifyTitle": "Verifying your email…",
   "auth.verifyIntro":
-    "Verifying lets Paylix send you password resets. Until then, a forgotten password cannot be recovered.",
+    "Verifying lets SwipPay send you password resets. Until then, a forgotten password cannot be recovered.",
   "auth.verifyCodeIntro": "Enter the email and the six-digit code from the message.",
   "auth.verifyCodeSubmit": "Verify with the code",
   "auth.verifyLinkProblem": "This link is invalid or has expired. Enter the code from the email instead.",
-  "auth.verifyDone": "Your email is verified. Paylix can now reach you about this account.",
+  "auth.verifyDone": "Your email is verified. SwipPay can now reach you about this account.",
   "auth.openDashboard": "Open the dashboard",
 } as const;

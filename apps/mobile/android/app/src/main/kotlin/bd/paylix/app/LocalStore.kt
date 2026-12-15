@@ -16,7 +16,7 @@ data class DeviceSettings(
 
 object LocalStore {
     private const val file = "paylix_device"
-    private const val tag = "PaylixStore"
+    private const val tag = "SwipPayStore"
     private const val keyServer = "server_url"
     private const val keyDevice = "device_id"
     private const val keySecret = "device_secret"

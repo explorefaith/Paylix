@@ -1,4 +1,4 @@
-# Paylix API
+# SwipPay API
 
 Base URL in local development: `http://localhost:8080`. The web app proxies the API at
 `/backend` on its own origin.
@@ -247,7 +247,7 @@ Creates a one-time 8-digit pairing code valid for 5 minutes.
 {
   "pairing": {
     "code": "12345678",
-    "uri": "paylix://pair?code=12345678",
+    "uri": "swippay://pair?code=12345678",
     "expires_at": "2026-12-09T12:05:00Z"
   }
 }
@@ -297,10 +297,10 @@ fall back to `0` and `null` once retention has removed the evidence, which is th
 
 ### POST /v1/allowed-senders
 
-**403.** Sender configuration is managed from the Paylix Android app; the refusal is audited.
+**403.** Sender configuration is managed from the SwipPay Android app; the refusal is audited.
 
 ```json
-{ "error": "Sender configuration is managed from the Paylix Android app. Open the app, choose SMS Configuration and set the trusted senders there." }
+{ "error": "Sender configuration is managed from the SwipPay Android app. Open the app, choose SMS Configuration and set the trusted senders there." }
 ```
 
 ### DELETE /v1/allowed-senders/{id}
@@ -412,7 +412,7 @@ Returns `{ "webhook": null }` if none is configured. Otherwise:
 {
   "webhook": {
     "id": "uuid",
-    "url": "https://example.com/paylix",
+    "url": "https://example.com/swippay",
     "active": true,
     "created_at": "..."
   }
@@ -424,7 +424,7 @@ The secret is never returned here.
 ### PUT /v1/webhook
 
 ```json
-{ "url": "https://example.com/paylix", "active": true }
+{ "url": "https://example.com/swippay", "active": true }
 ```
 
 Creates or updates the merchant's first webhook endpoint. The signing secret is generated when the webhook is
@@ -432,7 +432,7 @@ first created and returned once:
 
 ```json
 {
-  "webhook": { "id": "uuid", "url": "https://example.com/paylix", "active": true, "created_at": "..." },
+  "webhook": { "id": "uuid", "url": "https://example.com/swippay", "active": true, "created_at": "..." },
   "secret": "..."
 }
 ```
@@ -1056,7 +1056,7 @@ the same rules `POST /v1/verify` uses.
     "expires_at": "..."
   },
   "token": "…",
-  "checkout_url": "https://paylix.example/checkout/…",
+  "checkout_url": "https://swippay.example/checkout/…",
   "expires_at": "..."
 }
 ```
@@ -1111,7 +1111,7 @@ session has been decided: the body names the decision instead of letting the req
 
 ## Webhooks
 
-Paylix queues a delivery when a verify call returns `verified`:
+SwipPay queues a delivery when a verify call returns `verified`:
 
 ```json
 {
@@ -1130,10 +1130,10 @@ Paylix queues a delivery when a verify call returns `verified`:
 Headers:
 
 ```http
-X-Paylix-Event: verification.verified
-X-Paylix-Delivery: <delivery uuid>
-X-Paylix-Timestamp: 1733500000
-X-Paylix-Signature: t=1733500000,v1=<hex hmac>
+X-SwipPay-Event: verification.verified
+X-SwipPay-Delivery: <delivery uuid>
+X-SwipPay-Timestamp: 1733500000
+X-SwipPay-Signature: t=1733500000,v1=<hex hmac>
 ```
 
 Verify the signature by computing HMAC-SHA256 over:
@@ -1144,7 +1144,7 @@ timestamp + "." + raw_request_body
 
 using the signing secret. Compare in constant time. Reject old timestamps. A 2xx response marks the
 delivery done. Failed deliveries retry after 1 minute, 5 minutes, 15 minutes, and 1 hour. The
-worker stops after five attempts. Delivery is at-least-once; use `X-Paylix-Delivery` to
+worker stops after five attempts. Delivery is at-least-once; use `X-SwipPay-Delivery` to
 deduplicate. Replaying a verified order can queue another delivery.
 
 ## Health

@@ -1,4 +1,4 @@
-// Command paylix-admin is the operator's tool for the jobs a seller cannot do
+// Command swippay-admin is the operator's tool for the jobs a seller cannot do
 // from the dashboard: the path back into an account whose password AND second
 // factor are both lost, and a look at the queues.
 //
@@ -24,7 +24,7 @@ import (
 	"paylix/server/internal/store"
 )
 
-const adminActor = "paylix-admin"
+const adminActor = "swippay-admin"
 
 type principal struct {
 	MerchantID string
@@ -113,7 +113,7 @@ func run(ctx context.Context, st *store.Store, args []string, out io.Writer) err
 
 	case "list-members":
 		if len(args) != 2 {
-			return errors.New("usage: paylix-admin list-members <merchant-email-or-id>")
+			return errors.New("usage: swippay-admin list-members <merchant-email-or-id>")
 		}
 		var merchantID string
 		err := st.Pool().QueryRow(ctx,
@@ -148,7 +148,7 @@ func run(ctx context.Context, st *store.Store, args []string, out io.Writer) err
 
 	case "verify-email":
 		if len(args) != 2 {
-			return errors.New("usage: paylix-admin verify-email <email>")
+			return errors.New("usage: swippay-admin verify-email <email>")
 		}
 		p, err := resolvePrincipal(ctx, st, args[1])
 		if err != nil {
@@ -175,7 +175,7 @@ func run(ctx context.Context, st *store.Store, args []string, out io.Writer) err
 
 	case "revoke-sessions":
 		if len(args) != 2 {
-			return errors.New("usage: paylix-admin revoke-sessions <email>")
+			return errors.New("usage: swippay-admin revoke-sessions <email>")
 		}
 		p, err := resolvePrincipal(ctx, st, args[1])
 		if err != nil {
@@ -200,7 +200,7 @@ func run(ctx context.Context, st *store.Store, args []string, out io.Writer) err
 
 	case "reset-totp":
 		if len(args) != 2 {
-			return errors.New("usage: paylix-admin reset-totp <email>")
+			return errors.New("usage: swippay-admin reset-totp <email>")
 		}
 		p, err := resolvePrincipal(ctx, st, args[1])
 		if err != nil {
@@ -231,7 +231,7 @@ func run(ctx context.Context, st *store.Store, args []string, out io.Writer) err
 	}
 }
 
-const usage = `usage: paylix-admin <command> [argument]
+const usage = `usage: swippay-admin <command> [argument]
 
   ops                             queue depth, failing deliveries, unmatched SMS, open fraud events
   list-members <merchant>         list the owner and members (merchant email or id)

@@ -82,7 +82,7 @@ class SmsForegroundService : Service() {
             val nextDelay = try {
                 processQueue()
             } catch (exception: Exception) {
-                android.util.Log.w("PaylixService", "Local queue processing failed; it will retry.")
+                android.util.Log.w("SwipPayService", "Local queue processing failed; it will retry.")
                 60_000L
             }
             handler.post {
@@ -144,8 +144,8 @@ class SmsForegroundService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(channelId, "Paylix SMS forwarding", NotificationManager.IMPORTANCE_LOW)
-        channel.description = "Shows while Paylix is receiving and uploading allowed payment messages."
+        val channel = NotificationChannel(channelId, "SwipPay SMS forwarding", NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Shows while SwipPay is receiving and uploading allowed payment messages."
         manager.createNotificationChannel(channel)
     }
 
@@ -158,8 +158,8 @@ class SmsForegroundService : Service() {
         )
         val text = if (count > 0) "$count message${if (count == 1) "" else "s"} waiting to upload." else "Watching for allowed payment messages."
         return NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_stat_paylix)
-            .setContentTitle("Paylix is on")
+            .setSmallIcon(R.drawable.ic_stat_swippay)
+            .setContentTitle("SwipPay is on")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

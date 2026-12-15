@@ -94,7 +94,7 @@ func TestMerchantAlerts(t *testing.T) {
 		if message.to != email {
 			t.Fatalf("alert went to %q, want %q", message.to, email)
 		}
-		if !strings.Contains(message.subject, "Paylix alert") {
+		if !strings.Contains(message.subject, "SwipPay alert") {
 			t.Fatalf("alert subject = %q", message.subject)
 		}
 	}
@@ -106,9 +106,9 @@ func TestMerchantAlerts(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"Paylix alert: a payment is waiting for review",
-		"Paylix alert: a fraud event needs review",
-		"Paylix alert: your phone has not synced",
+		"SwipPay alert: a payment is waiting for review",
+		"SwipPay alert: a fraud event needs review",
+		"SwipPay alert: your phone has not synced",
 	} {
 		if !subjects[want] {
 			t.Fatalf("missing alert %q in %#v", want, subjects)

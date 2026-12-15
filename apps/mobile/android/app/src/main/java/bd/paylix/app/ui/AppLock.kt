@@ -85,7 +85,7 @@ fun rememberBiometricPrompt(
             } else {
                 val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(host), callback)
                 val builder = BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("Unlock Paylix")
+                    .setTitle("Unlock SwipPay")
                     .setSubtitle("Use your fingerprint or face")
                     .setAllowedAuthenticators(gateAuthenticators())
                 if (!gateUsesDeviceCredential) {
@@ -221,10 +221,10 @@ private fun BiometricGate(hasPin: Boolean, onUnlocked: () -> Unit, onUsePin: () 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        PaylixMark(56, palette.ink)
+        SwipPayMark(56)
         Spacer(Modifier.height(20.dp))
         Text(
-            "Paylix is locked",
+            "SwipPay is locked",
             style = MaterialTheme.typography.headlineMedium,
             color = palette.ink,
             textAlign = TextAlign.Center,
@@ -351,10 +351,10 @@ private fun PinGate(hasPin: Boolean, onUnlocked: () -> Unit, onUseBiometric: (()
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        PaylixMark(56, palette.ink)
+        SwipPayMark(56)
         Spacer(Modifier.height(20.dp))
         Text(
-            "Paylix is locked",
+            "SwipPay is locked",
             style = MaterialTheme.typography.headlineMedium,
             color = palette.ink,
             textAlign = TextAlign.Center,
@@ -423,7 +423,7 @@ private val Long.secondsLeftText: String get() = if (this == 1L) "1 second" else
  */
 @Composable
 fun BiometricSetupScreen(
-    heading: String = "Unlock Paylix with your fingerprint or face",
+    heading: String = "Unlock SwipPay with your fingerprint or face",
     allowSkip: Boolean = true,
     onUsePin: (() -> Unit)? = null,
     onFinished: (enabled: Boolean) -> Unit,
@@ -456,7 +456,7 @@ fun BiometricSetupScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(16.dp))
-        PaylixMark(52, palette.ink)
+        SwipPayMark(52)
         Spacer(Modifier.height(20.dp))
         Text(
             heading,
@@ -586,7 +586,7 @@ fun PinSetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(16.dp))
-            PaylixMark(52, palette.ink)
+            SwipPayMark(52)
             Spacer(Modifier.height(20.dp))
             Text(heading, style = MaterialTheme.typography.headlineMedium, color = palette.ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))

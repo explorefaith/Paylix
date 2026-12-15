@@ -351,7 +351,7 @@ func TestWebhookDeliveryLogAndReplay(t *testing.T) {
 	csrf := csrfOf(cookies)
 
 	if recorder := doJSON(t, srv, "PUT", "/v1/webhook",
-		map[string]any{"url": "https://example.com/paylix-hook", "active": true},
+		map[string]any{"url": "https://example.com/swippay-hook", "active": true},
 		requestOptions{cookies: cookies, headers: map[string]string{"X-CSRF-Token": csrf}}); recorder.Code != http.StatusOK {
 		t.Fatalf("saving the webhook returned %d %s", recorder.Code, recorder.Body.String())
 	}

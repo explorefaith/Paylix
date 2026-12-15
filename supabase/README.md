@@ -1,6 +1,6 @@
-# Paylix on Supabase
+# SwipPay on Supabase
 
-Paylix uses Supabase only as hosted PostgreSQL. The Go API connects directly
+SwipPay uses Supabase only as hosted PostgreSQL. The Go API connects directly
 with pgx (no PostgREST, no anon key, no Supabase Auth) and enforces tenant
 isolation in its own queries, so Row Level Security stays disabled.
 
@@ -20,5 +20,5 @@ isolation in its own queries, so Row Level Security stays disabled.
 - Migrations also run automatically at API startup (golang-migrate), so the
   SQL Editor step is only required if you start the API before creating tables.
 - Pooler in transaction mode + `prepare_statement` queries can conflict; the
-  session pooler (or direct connection) avoids that. Paylix uses the session pooler.
+  session pooler (or direct connection) avoids that. SwipPay uses the session pooler.
 - Backups: Supabase dashboard → Database → Backups (enable PITR on paid plans).

@@ -38,16 +38,16 @@ class DevSeedProvider : ContentProvider() {
             when {
                 File(markers, "unpaired").exists() -> {
                     clear(context)
-                    Log.i("PaylixDevSeed", "Unpaired marker present; the app starts unpaired.")
+                    Log.i("SwipPayDevSeed", "Unpaired marker present; the app starts unpaired.")
                 }
                 File(markers, "on").exists() -> {
                     seed(context)
-                    Log.i("PaylixDevSeed", "Review marker present; seeded a local review device config.")
+                    Log.i("SwipPayDevSeed", "Review marker present; seeded a local review device config.")
                 }
-                else -> Log.i("PaylixDevSeed", "No marker present; leaving the stored state alone.")
+                else -> Log.i("SwipPayDevSeed", "No marker present; leaving the stored state alone.")
             }
         } catch (exception: Exception) {
-            Log.w("PaylixDevSeed", "Seeding failed.", exception)
+            Log.w("SwipPayDevSeed", "Seeding failed.", exception)
         }
         return true
     }

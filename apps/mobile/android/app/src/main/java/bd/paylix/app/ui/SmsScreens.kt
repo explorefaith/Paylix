@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 /**
  * SMS Configuration.
  *
- * The merchant chooses which payment message sources Paylix should monitor. The
+ * The merchant chooses which payment message sources SwipPay should monitor. The
  * list is built from the addresses that actually wrote to this phone, and the
  * server is told about every change.
  */
@@ -86,7 +86,7 @@ fun SmsConfigScreen(state: DeviceState, onBack: () -> Unit, onOpenManage: () -> 
                 ) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Choose which payment message sources Paylix should monitor.",
+                        "Choose which payment message sources SwipPay should monitor.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.inkSoft,
                     )
@@ -119,7 +119,7 @@ fun SmsConfigScreen(state: DeviceState, onBack: () -> Unit, onOpenManage: () -> 
                         else -> {
                             SectionHeading("Trusted senders", "${active.size}")
                             Spacer(Modifier.height(8.dp))
-                            PaylixCard(Modifier.fillMaxWidth()) {
+                            SwipPayCard(Modifier.fillMaxWidth()) {
                                 active.forEachIndexed { index, sender ->
                                     if (index > 0) {
                                         HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 52.dp))
@@ -139,7 +139,7 @@ fun SmsConfigScreen(state: DeviceState, onBack: () -> Unit, onOpenManage: () -> 
                         Spacer(Modifier.height(20.dp))
                         SectionHeading("Paused senders", null)
                         Spacer(Modifier.height(8.dp))
-                        PaylixCard(Modifier.fillMaxWidth()) {
+                        SwipPayCard(Modifier.fillMaxWidth()) {
                             state.senders.filter { !it.active }.forEach { sender ->
                                 TrustedSenderRow(sender)
                             }
@@ -172,7 +172,7 @@ fun SmsConfigScreen(state: DeviceState, onBack: () -> Unit, onOpenManage: () -> 
 
 @Composable
 private fun EmptySenderState(onAdd: () -> Unit) {
-    PaylixCard(Modifier.fillMaxWidth()) {
+    SwipPayCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(palette.bronzeSoft),
@@ -342,7 +342,7 @@ private fun SenderPickerSheet(
                         "address only. The messages that sender has already sent are read afterwards, so their " +
                         "history reaches the dashboard."
                 } else {
-                    "Paylix needs the inbox permission to list the addresses that wrote to this phone."
+                    "SwipPay needs the inbox permission to list the addresses that wrote to this phone."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSoft,
@@ -473,7 +473,7 @@ private fun SenderPickerSheet(
             if (unresolved.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Choose a provider for each of these addresses. Paylix will not guess one.",
+                    "Choose a provider for each of these addresses. SwipPay will not guess one.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.clay,
                 )
@@ -559,7 +559,7 @@ fun TrustedSendersScreen(state: DeviceState, onBack: () -> Unit, onAdd: () -> Un
         ) {
             item {
                 Text(
-                    "Every sender Paylix is watching, with when it was added and when it last wrote.",
+                    "Every sender SwipPay is watching, with when it was added and when it last wrote.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSoft,
                 )
@@ -576,12 +576,12 @@ fun TrustedSendersScreen(state: DeviceState, onBack: () -> Unit, onAdd: () -> Un
                     EmptyState(
                         Icons.Filled.Sms,
                         "No trusted sender",
-                        "Tap + to choose the payment senders Paylix should monitor.",
+                        "Tap + to choose the payment senders SwipPay should monitor.",
                     )
                 }
             } else {
                 items(state.senders, key = { it.id }) { sender ->
-                    PaylixCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    SwipPayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ProviderBadge(sender.provider, 42)
                             Spacer(Modifier.width(12.dp))
@@ -654,7 +654,7 @@ fun TrustedSendersScreen(state: DeviceState, onBack: () -> Unit, onAdd: () -> Un
 @Composable
 private fun ImportCard(state: DeviceState) {
     val current = state.import
-    PaylixCard(Modifier.fillMaxWidth()) {
+    SwipPayCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (current?.running == true) {
                 CircularProgressIndicator(
@@ -751,7 +751,7 @@ private fun MetaLine(label: String, value: String) {
 /** A small inline notice with an icon. */
 @Composable
 fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    PaylixCard(Modifier.fillMaxWidth(), color = palette.tint) {
+    SwipPayCard(Modifier.fillMaxWidth(), color = palette.tint) {
         Row(verticalAlignment = Alignment.Top) {
             Icon(icon, contentDescription = null, tint = palette.inkSoft, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
@@ -763,7 +763,7 @@ fun Notice(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) 
 private fun sourceLabel(source: String): String = when (source) {
     "app_inbox" -> "Chosen from the inbox"
     "app_manual" -> "Added by hand"
-    "server_admin" -> "Set by Paylix administration"
+    "server_admin" -> "Set by SwipPay administration"
     "migrated" -> "Carried over from the earlier website setting"
     else -> source
 }

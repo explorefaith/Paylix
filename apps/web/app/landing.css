@@ -1334,7 +1334,7 @@ details[open] .faq-plus {
   }
 }
 
-/* Paylix design system: neutral fintech landing overrides. Kept here so they
+/* SwipPay design system: neutral fintech landing overrides. Kept here so they
    win over the earlier warm notebook hero rules in this same file. */
 .hero {
   background-color: var(--bg);

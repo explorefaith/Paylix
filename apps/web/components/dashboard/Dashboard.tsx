@@ -130,7 +130,7 @@ const sections: SectionMeta[] = [
     label: "nav.webhook",
     icon: Webhook,
     title: "Webhooks",
-    intro: "Paylix signs every delivery. The secret is shown once and can be rotated at any time.",
+    intro: "SwipPay signs every delivery. The secret is shown once and can be rotated at any time.",
   },
   {
     id: "api-reference",
@@ -320,7 +320,7 @@ export function Dashboard() {
 
   const active = sections.find((item) => item.id === section) ?? sections[0];
   const retry = useCallback(() => window.location.reload(), []);
-  const storeName = merchant?.business_name?.trim() || merchant?.email?.split("@")[0] || "Paylix";
+  const storeName = merchant?.business_name?.trim() || merchant?.email?.split("@")[0] || "SwipPay";
   const storeInitial = storeName.slice(0, 1).toUpperCase();
 
   if (!merchant) {

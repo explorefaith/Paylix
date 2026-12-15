@@ -1,6 +1,6 @@
 # Third-party notices
 
-Paylix bundles these fonts under the SIL Open Font License 1.1. The app does not claim any other license or affiliation.
+SwipPay bundles these fonts under the SIL Open Font License 1.1. The app does not claim any other license or affiliation.
 
 ## EB Garamond
 

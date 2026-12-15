@@ -1,10 +1,10 @@
--- Paylix hosted schema is also kept here for the Supabase CLI.
+-- SwipPay hosted schema is also kept here for the Supabase CLI.
 -- The Go API runs server/migrations; keep this file in sync with version 10.
 -- Mirrors server/migrations/000010.
 
 -- Account recovery: proving who you are when you have lost your password.
 --
--- Until now Paylix had no way back into an account. There was no email verification, no password
+-- Until now SwipPay had no way back into an account. There was no email verification, no password
 -- reset and no recovery at all, so a forgotten password — or a lost second factor — meant the
 -- account, its devices and its payment history were gone. This migration adds the two things that
 -- close that: a way to mark an inbox as proven, and one-time tokens that stand in for "the owner of

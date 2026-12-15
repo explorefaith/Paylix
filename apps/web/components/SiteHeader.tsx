@@ -60,7 +60,7 @@ export function SiteHeader() {
           >
             {t("nav.start")}
           </Link>
-          <a className="button button-small" href="/download/paylix.apk">
+          <a className="button button-small" href="/download/swippay.apk">
             {t("nav.download")}
           </a>
           <button

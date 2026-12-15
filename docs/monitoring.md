@@ -1,6 +1,6 @@
 # Monitoring, payment verification and fraud prevention
 
-This document describes how Paylix decides whether a payment is real, where SMS monitoring is
+This document describes how SwipPay decides whether a payment is real, where SMS monitoring is
 configured, and what evidence and review surfaces exist. It is written to be honest about what is
 enforced in code and what is not.
 
@@ -21,7 +21,7 @@ address, status, source, counters, last seen). It is written only by:
 - the one-time **migration** from `allowed_senders` (source `migrated`).
 
 The website endpoints `POST /v1/allowed-senders` and `DELETE /v1/allowed-senders/{id}` now always
-return **403** with `Sender configuration is managed from the Paylix Android app. …` and write an
+return **403** with `Sender configuration is managed from the SwipPay Android app. …` and write an
 audit row `trusted_sender.web_write_refused`. `GET /v1/allowed-senders` still works and returns
 `managed_by: "android_app"` alongside a read-only copy, so a rollback is safe for one release.
 

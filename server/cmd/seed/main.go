@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	demoEmail    = "demo@paylix.test"
-	demoPassword = "paylix-demo-password"
+	demoEmail    = "demo@swippay.test"
+	demoPassword = "swippay-demo-password"
 	demoAPIKey   = "plx_demo_DEV_ONLY_KEY_do_not_use_in_production"
 )
 

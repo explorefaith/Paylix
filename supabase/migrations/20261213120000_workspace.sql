@@ -1,4 +1,4 @@
--- Paylix hosted schema is also kept here for the Supabase CLI.
+-- SwipPay hosted schema is also kept here for the Supabase CLI.
 -- The Go API runs server/migrations; keep this file in sync with version 7.
 -- Mirrors server/migrations/000006 and 000007.
 

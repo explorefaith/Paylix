@@ -71,9 +71,9 @@ func TestSendRefusesHeaderInjection(t *testing.T) {
 func TestEnvelopeFromStripsDisplayName(t *testing.T) {
 	for input, want := range map[string]string{
 		"paylix@example.test":                 "paylix@example.test",
-		"Paylix <paylix@example.test>":        "paylix@example.test",
-		"  Paylix  < paylix@example.test >  ": "paylix@example.test",
-		"Paylix <broken":                      "Paylix <broken",
+		"SwipPay <paylix@example.test>":        "paylix@example.test",
+		"  SwipPay  < paylix@example.test >  ": "paylix@example.test",
+		"SwipPay <broken":                      "SwipPay <broken",
 		"":                                    "",
 	} {
 		if got := envelopeFrom(input); got != want {

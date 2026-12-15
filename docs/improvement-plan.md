@@ -1,4 +1,4 @@
-# Paylix improvement plan
+# SwipPay improvement plan
 
 Date: 2026-12-15. Status: draft, waiting for the owner's approval. No task below starts before approval.
 
@@ -107,7 +107,7 @@ Done when: the baseline is green and recorded, and the tree is clean.
   ops view or command that reports webhook queue depth, failing deliveries and unmatched SMS.
 - Add `scripts/backup.sh` (a `pg_dump` to a timestamped file, pruned by age) and
   `scripts/restore-check.sh` (restore into a scratch database and count tables).
-- Add `cmd/paylix-admin`: list a merchant's members, force-verify an email, revoke sessions, reset
+- Add `cmd/swippay-admin`: list a merchant's members, force-verify an email, revoke sessions, reset
   TOTP. Every action prints what it did and writes an audit row. This is the documented path for a
   seller who lost the password and the second factor.
 - Done when: scripts run on the dev database, the admin tool is documented in `docs/setup.md`, and

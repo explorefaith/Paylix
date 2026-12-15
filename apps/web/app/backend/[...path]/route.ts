@@ -76,8 +76,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const proxySecret = process.env.PAYLIX_PROXY_SECRET;
   const clientIP = visitorIP(request);
   if (proxySecret && clientIP) {
-    headers.set("x-paylix-proxy-secret", proxySecret);
-    headers.set("x-paylix-client-ip", clientIP);
+    headers.set("x-swippay-proxy-secret", proxySecret);
+    headers.set("x-swippay-client-ip", clientIP);
   }
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const response = await fetch(target, {

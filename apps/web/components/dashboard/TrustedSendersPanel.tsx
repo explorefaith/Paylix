@@ -39,7 +39,7 @@ export function TrustedSendersPanel() {
   return (
     <div className="stack">
       <Notice>
-        <strong>SMS configuration is managed in the Paylix Android app.</strong> This page shows what the phone is
+        <strong>SMS configuration is managed in the SwipPay Android app.</strong> This page shows what the phone is
         watching and cannot change it — that is what stops a stolen dashboard session from quietly adding a sender it
         controls.
       </Notice>
@@ -111,7 +111,7 @@ export function TrustedSendersPanel() {
   );
 }
 
-/** One sender's history: what arrived, for how much, and what Paylix decided. */
+/** One sender's history: what arrived, for how much, and what SwipPay decided. */
 function SenderDrawer({ sender, onClose }: { sender: TrustedSender | null; onClose: () => void }) {
   const path = sender ? `/v1/evidence?sender=${encodeURIComponent(sender.sender_id)}&limit=100` : "";
   const history = useApi<{ evidence: SmsEvidence[] }>(path, "Could not load this sender's messages.");

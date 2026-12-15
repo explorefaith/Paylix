@@ -81,8 +81,8 @@ func TestTOTPSecretsAreUniqueAndDecodable(t *testing.T) {
 }
 
 func TestProvisioningURICarriesTheIssuerAndSecret(t *testing.T) {
-	uri := TOTPProvisioningURI("Paylix", "seller@example.test", "ABCDEF")
-	for _, want := range []string{"otpauth://totp/", "secret=ABCDEF", "issuer=Paylix", "digits=6", "period=30"} {
+	uri := TOTPProvisioningURI("SwipPay", "seller@example.test", "ABCDEF")
+	for _, want := range []string{"otpauth://totp/", "secret=ABCDEF", "issuer=SwipPay", "digits=6", "period=30"} {
 		if !strings.Contains(uri, want) {
 			t.Fatalf("uri %q is missing %q", uri, want)
 		}

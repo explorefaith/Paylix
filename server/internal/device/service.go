@@ -39,7 +39,7 @@ func (s *Service) CreatePairing(ctx context.Context, merchantID string) (Pairing
 		}
 		err = s.store.CreatePairingCode(ctx, merchantID, crypto.SHA256(code), expiresAt)
 		if err == nil {
-			return Pairing{Code: code, URI: "paylix://pair?code=" + code, ExpiresAt: expiresAt}, nil
+			return Pairing{Code: code, URI: "swippay://pair?code=" + code, ExpiresAt: expiresAt}, nil
 		}
 		if !errors.Is(err, store.ErrConflict) {
 			return Pairing{}, err

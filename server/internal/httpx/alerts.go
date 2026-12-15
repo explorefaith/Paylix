@@ -24,7 +24,7 @@ func alertMail(alert store.Alert, publicURL string) (string, string) {
 		if alert.OrderID != "" {
 			order = " for order " + alert.OrderID
 		}
-		return "Paylix alert: a payment is waiting for review",
+		return "SwipPay alert: a payment is waiting for review",
 			fmt.Sprintf("A %s payment of Tk %s%s was received and is waiting for your review.\n\n"+
 				"TrxID: %s\n\nOpen the dashboard to approve or reject it:\n%s\n",
 				alert.Provider, formatTaka(alert.AmountPaisa), order, alert.TrxID, dashboard)
@@ -33,17 +33,17 @@ func alertMail(alert store.Alert, publicURL string) (string, string) {
 		if alert.Identifier != "" {
 			identifier = "\nPayer: " + alert.Identifier
 		}
-		return "Paylix alert: a fraud event needs review",
+		return "SwipPay alert: a fraud event needs review",
 			fmt.Sprintf("A %s (%s severity) fraud event is open on your account%s.\n\n"+
 				"Review it in Risk review:\n%s\n",
 				strings.ReplaceAll(alert.FraudKind, "_", " "), alert.Severity, identifier, dashboard)
 	case store.AlertDeviceOffline:
-		return "Paylix alert: your phone has not synced",
-			fmt.Sprintf("The phone \"%s\" has not synced with Paylix for more than 15 minutes while monitoring is expected. "+
+		return "SwipPay alert: your phone has not synced",
+			fmt.Sprintf("The phone \"%s\" has not synced with SwipPay for more than 15 minutes while monitoring is expected. "+
 				"New payment SMS may not be arriving.\n\nCheck the app, battery optimisation and the connection, then open the dashboard:\n%s\n",
 				alert.DeviceName, dashboard)
 	default:
-		return "Paylix alert", "Something needs your attention in Paylix:\n" + dashboard + "\n"
+		return "SwipPay alert", "Something needs your attention in SwipPay:\n" + dashboard + "\n"
 	}
 }
 

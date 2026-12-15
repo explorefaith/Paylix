@@ -105,14 +105,14 @@ function deliveryTime(request) {
 }
 
 function verifyDelivery(request, secret, trxID, orderID) {
-  const signatureHeader = header(request, "x-paylix-signature");
+  const signatureHeader = header(request, "x-swippay-signature");
   const match = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(signatureHeader);
   assert.ok(match, `bad signature header: ${signatureHeader}`);
   const [, timestamp, signature] = match;
-  assert.equal(header(request, "x-paylix-timestamp"), timestamp);
+  assert.equal(header(request, "x-swippay-timestamp"), timestamp);
   assert.equal(header(request, "content-type"), "application/json");
-  assert.equal(header(request, "x-paylix-event"), "verification.verified");
-  const deliveryID = header(request, "x-paylix-delivery");
+  assert.equal(header(request, "x-swippay-event"), "verification.verified");
+  const deliveryID = header(request, "x-swippay-delivery");
   assert.match(deliveryID, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   const age = Math.abs(Date.now() / 1000 - Number(timestamp));
   assert.ok(age < 300, `signature timestamp is ${age}s from now`);
@@ -153,14 +153,14 @@ try {
 
   const failedProbe = await fetch(receiverURL, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Paylix-Probe": "1" },
+    headers: { "Content-Type": "application/json", "X-SwipPay-Probe": "1" },
     body: "{}",
   });
   assert.equal(failedProbe.status, 500);
   console.log("receiver failure probe", failedProbe.status);
 
   const email = `webhook-e2e-${Date.now()}@example.test`;
-  const password = "paylix-webhook-e2e-password";
+  const password = "swippay-webhook-e2e-password";
   const registration = await call("/v1/auth/register", { method: "POST", body: { email, password } });
   const csrf = registration.csrf_token;
   await call("/v1/allowed-senders", { method: "POST", csrf, body: { provider: "bkash", sender_id: "bKash" } });
@@ -199,7 +199,7 @@ try {
 
   async function attempts() {
     const result = await receiver(`/token/${token}/requests?sorting=oldest&per_page=100`);
-    return result.data.filter((request) => header(request, "x-paylix-event") === "verification.verified");
+    return result.data.filter((request) => header(request, "x-swippay-event") === "verification.verified");
   }
 
   async function waitForAttempts(count, timeoutMs) {
@@ -221,7 +221,7 @@ try {
   await receiver(`/token/${token}`, { method: "PUT", body: { default_status: 200 } });
   const successProbe = await fetch(receiverURL, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Paylix-Probe": "2" },
+    headers: { "Content-Type": "application/json", "X-SwipPay-Probe": "2" },
     body: "{}",
   });
   assert.equal(successProbe.status, 200);

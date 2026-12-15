@@ -1,4 +1,4 @@
-// Paylix end-to-end scenarios.
+// SwipPay end-to-end scenarios.
 //
 // This drives a running API (PAYLIX_API_URL, default http://127.0.0.1:8080)
 // against a real PostgreSQL database. It covers the original payment flow plus
@@ -275,7 +275,7 @@ const state = {
 // payment, so later scenarios can replay it from another account.
 let sharedPayment = null;
 
-console.log(`Paylix e2e against ${base}\n`);
+console.log(`SwipPay e2e against ${base}\n`);
 
 await scenario("register a merchant and open a session", async () => {
   const registration = await ok("/v1/auth/register", {
@@ -330,7 +330,7 @@ await scenario("the website cannot change the trusted sender list", async () => 
     csrf: state.csrf,
     body: { provider: "bkash", sender_id: "bKash" },
   });
-  assert.match(add.text, /managed from the Paylix Android app/);
+  assert.match(add.text, /managed from the SwipPay Android app/);
   await expectStatus("/v1/allowed-senders/00000000-0000-0000-0000-000000000000", 403, {
     method: "DELETE",
     csrf: state.csrf,
@@ -1110,7 +1110,7 @@ await scenario("a private webhook URL is refused, then saving and rotating works
   const saved = await ok("/v1/webhook", {
     method: "PUT",
     csrf: state.csrf,
-    body: { url: "https://example.com/paylix-e2e", active: false },
+    body: { url: "https://example.com/swippay-e2e", active: false },
   });
   assert.ok(saved.secret, "no webhook secret");
   const rotated = await ok("/v1/webhook/rotate", { method: "POST", csrf: state.csrf });
@@ -1219,7 +1219,7 @@ await scenario("the CSV export streams a real file that follows the filters", as
   assert.match(csv.response.headers.get("content-type") ?? "", /text\/csv/);
   assert.match(
     csv.response.headers.get("content-disposition") ?? "",
-    /attachment; filename="paylix-transactions-\d{4}-\d{2}-\d{2}\.csv"/,
+    /attachment; filename="swippay-transactions-\d{4}-\d{2}-\d{2}\.csv"/,
   );
   const lines = csv.text.trim().split("\n").map((line) => line.replace(/\r$/, ""));
   assert.ok(lines.length >= 2, "the export has no data rows");
@@ -1370,7 +1370,7 @@ await scenario("two-factor is required at sign-in, single use, and recovery code
     assert.ok(setup.secret && setup.secret.length >= 16, `secret ${setup.secret}`);
     assert.match(
       setup.provisioning_uri,
-      /^otpauth:\/\/totp\/.*[?&]secret=[A-Z2-7]+&issuer=Paylix&algorithm=SHA1&digits=6&period=30$/,
+      /^otpauth:\/\/totp\/.*[?&]secret=[A-Z2-7]+&issuer=SwipPay&algorithm=SHA1&digits=6&period=30$/,
       `provisioning uri ${setup.provisioning_uri}`,
     );
     // Started but unconfirmed, so it protects nothing yet.
@@ -1511,7 +1511,7 @@ await scenario("the webhook delivery log records a test event, and a replay poin
   const saved = await ok("/v1/webhook", {
     method: "PUT",
     csrf: state.csrf,
-    body: { url: "https://example.com/paylix-e2e", active: true },
+    body: { url: "https://example.com/swippay-e2e", active: true },
   });
   assert.equal(saved.webhook.active, true, "the webhook did not switch on");
 

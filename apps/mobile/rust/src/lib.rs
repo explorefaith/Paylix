@@ -1,4 +1,4 @@
-//! Paylix core library: SMS payment parsing, HMAC request signing and
+//! SwipPay core library: SMS payment parsing, HMAC request signing and
 //! the device API client. The heavy work lives here in Rust.
 //! Kotlin only passes strings in and reads JSON back.
 

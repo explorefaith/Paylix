@@ -1,4 +1,4 @@
-// Paylix for WooCommerce: open the hosted checkout and poll until verified.
+// SwipPay for WooCommerce: open the hosted checkout and poll until verified.
 (function () {
   "use strict";
 
@@ -15,30 +15,30 @@
   }
 
   document.addEventListener("click", function (event) {
-    var button = event.target.closest(".paylix-checkout-button");
+    var button = event.target.closest(".swippay-checkout-button");
     if (!button) {
       return;
     }
-    var box = button.closest(".paylix-checkout");
+    var box = button.closest(".swippay-checkout");
     if (!box || button.disabled) {
       return;
     }
-    var message = box.querySelector(".paylix-checkout-message");
+    var message = box.querySelector(".swippay-checkout-message");
     var orderId = box.getAttribute("data-order");
     var nonce = box.getAttribute("data-nonce");
     var ajaxUrl = box.getAttribute("data-ajax");
     button.disabled = true;
     if (message) {
-      message.textContent = "Opening Paylix...";
+      message.textContent = "Opening SwipPay...";
     }
-    post(ajaxUrl, { action: "paylix_create_session", order_id: orderId, nonce: nonce })
+    post(ajaxUrl, { action: "swippay_create_session", order_id: orderId, nonce: nonce })
       .then(function (result) {
         if (!result || !result.success || !result.data || !result.data.url) {
-          throw new Error((result && result.data && result.data.message) || "Could not open Paylix.");
+          throw new Error((result && result.data && result.data.message) || "Could not open SwipPay.");
         }
         window.open(result.data.url, "_blank", "noopener");
         if (message) {
-          message.textContent = "Complete the payment in the Paylix window. This page checks the result automatically.";
+          message.textContent = "Complete the payment in the SwipPay window. This page checks the result automatically.";
         }
         var attempts = 0;
         var timer = window.setInterval(function () {
@@ -47,11 +47,11 @@
             window.clearInterval(timer);
             button.disabled = false;
             if (message) {
-              message.textContent = "The Paylix window is still open. Reload this page after you finish.";
+              message.textContent = "The SwipPay window is still open. Reload this page after you finish.";
             }
             return;
           }
-          post(ajaxUrl, { action: "paylix_check_session", order_id: orderId, nonce: nonce })
+          post(ajaxUrl, { action: "swippay_check_session", order_id: orderId, nonce: nonce })
             .then(function (check) {
               if (!check || !check.success || !check.data) {
                 return;
@@ -75,7 +75,7 @@
       .catch(function (error) {
         button.disabled = false;
         if (message) {
-          message.textContent = error.message || "Could not open Paylix.";
+          message.textContent = error.message || "Could not open SwipPay.";
         }
       });
   });

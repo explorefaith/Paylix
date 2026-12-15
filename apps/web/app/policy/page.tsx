@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 export const metadata: Metadata = { title: "Policy" };
 
 const sections = [
-  ["what-paylix-does", "What Paylix does"],
+  ["what-swippay-does", "What SwipPay does"],
   ["data-collected", "Data we collect"],
   ["data-not-collected", "Data we do not collect"],
   ["use", "How we use data"],
@@ -29,13 +29,13 @@ export default function PolicyPage() {
           <header className="policy-header">
             <h1>Policy</h1>
             <p>
-              This policy explains what Paylix does with payment messages and account data. It is
+              This policy explains what SwipPay does with payment messages and account data. It is
               written for sellers in Bangladesh.
             </p>
             <div className="draft-note" role="note">
               <strong>Draft for lawyer review.</strong> This is not final and is not legal advice.
               Do not rely on it as a complete legal policy. A qualified lawyer must review it before
-              Paylix accepts live customers.
+              SwipPay accepts live customers.
             </div>
           </header>
 
@@ -48,19 +48,19 @@ export default function PolicyPage() {
               ))}
             </nav>
             <article className="policy-content">
-              <section id="what-paylix-does">
-                <h2>What Paylix does</h2>
+              <section id="what-swippay-does">
+                <h2>What SwipPay does</h2>
                 <p>
-                  Paylix is software for online sellers. A seller installs the Paylix Android app on
+                  SwipPay is software for online sellers. A seller installs the SwipPay Android app on
                   a phone they control. With the seller&apos;s permission, the app reads payment SMS
-                  from senders on the seller&apos;s allowlist and sends the message to the Paylix
+                  from senders on the seller&apos;s allowlist and sends the message to the SwipPay
                   server. The server extracts the amount, TrxID, sender number, reference, and payment
-                  time. The seller&apos;s store can call the Paylix verify API before it fulfils an
+                  time. The seller&apos;s store can call the SwipPay verify API before it fulfils an
                   order.
                 </p>
                 <p>
-                  Paylix never receives, holds, or transfers money. Paylix is not a wallet, a payment
-                  processor, an escrow service, or an agent of bKash or Nagad. Paylix is not
+                  SwipPay never receives, holds, or transfers money. SwipPay is not a wallet, a payment
+                  processor, an escrow service, or an agent of bKash or Nagad. SwipPay is not
                   affiliated with bKash or Nagad.
                 </p>
               </section>
@@ -97,7 +97,7 @@ export default function PolicyPage() {
                   <li>bKash or Nagad PINs, passwords, OTPs, or verification codes.</li>
                   <li>Your full SMS inbox, contacts, photos, location, or call history.</li>
                   <li>Card numbers, bank account numbers, or wallet balances.</li>
-                  <li>Money. Paylix is not a party to the payment between buyer and seller.</li>
+                  <li>Money. SwipPay is not a party to the payment between buyer and seller.</li>
                 </ul>
                 <p>
                   The Android app checks the sender before sending anything. Messages from senders
@@ -115,7 +115,7 @@ export default function PolicyPage() {
                   or train external AI models on it. We do not share data with bKash or Nagad.
                 </p>
                 <p>
-                  A processor or hosting provider may handle data only to run Paylix, under
+                  A processor or hosting provider may handle data only to run SwipPay, under
                   confidentiality and security duties. We will name material processors before launch.
                 </p>
               </section>
@@ -142,10 +142,10 @@ export default function PolicyPage() {
                   <li>Use only phones and phone numbers you own or are authorized to use.</li>
                   <li>Tell anyone whose payment message passes through the phone, where required.</li>
                   <li>Keep your account password, API keys, device, and webhook secret secure.</li>
-                  <li>Use a sender allowlist and do not send messages from other people to Paylix.</li>
+                  <li>Use a sender allowlist and do not send messages from other people to SwipPay.</li>
                   <li>Check that the result matches your business process. A verified result is not proof of delivery of goods.</li>
                   <li>Follow bKash, Nagad, and applicable Bangladesh law and provider terms.</li>
-                  <li>Do not rely on Paylix alone for live orders until you have tested it and accepted the launch risks.</li>
+                  <li>Do not rely on SwipPay alone for live orders until you have tested it and accepted the launch risks.</li>
                 </ul>
               </section>
 
@@ -155,7 +155,7 @@ export default function PolicyPage() {
                   <li>Fraud, money laundering, terrorist financing, or any criminal purpose.</li>
                   <li>Verifying a payment that is not for your own genuine sale.</li>
                   <li>Reading or forwarding SMS from a phone without the owner&apos;s consent.</li>
-                  <li>Using Paylix to evade bKash, Nagad, or legal requirements.</li>
+                  <li>Using SwipPay to evade bKash, Nagad, or legal requirements.</li>
                   <li>Attacking, probing, overloading, or reverse-engineering the service without written permission.</li>
                   <li>Selling goods or services that are illegal in Bangladesh.</li>
                 </ul>
@@ -165,15 +165,15 @@ export default function PolicyPage() {
               <section id="liability">
                 <h2>Liability</h2>
                 <p>
-                  Paylix is provided as-is during early development. SMS delivery can be delayed,
+                  SwipPay is provided as-is during early development. SMS delivery can be delayed,
                   filtered, or changed by a provider. A parser can miss or misread a message. The
-                  service can be unavailable. Paylix does not guarantee that any payment is genuine
+                  service can be unavailable. SwipPay does not guarantee that any payment is genuine
                   or that an order is safe to fulfil.
                 </p>
                 <p>
-                  To the extent the law allows, Paylix is not liable for lost profit, lost orders,
+                  To the extent the law allows, SwipPay is not liable for lost profit, lost orders,
                   chargebacks, fraud, or indirect losses. Where liability cannot be excluded, it is
-                  limited to the amount you paid Paylix in the three months before the claim. This
+                  limited to the amount you paid SwipPay in the three months before the claim. This
                   clause needs legal review.
                 </p>
               </section>
@@ -181,8 +181,8 @@ export default function PolicyPage() {
               <section id="fees">
                 <h2>Fees</h2>
                 <p>
-                  Paylix is free during early development. We will show any future fee and ask for
-                  agreement before charging it. Paylix does not handle buyer payments and will not
+                  SwipPay is free during early development. We will show any future fee and ask for
+                  agreement before charging it. SwipPay does not handle buyer payments and will not
                   deduct money from a bKash or Nagad payment.
                 </p>
               </section>

@@ -1,4 +1,4 @@
--- Paylix initial schema for Supabase (Postgres 15/16).
+-- SwipPay initial schema for Supabase (Postgres 15/16).
 -- Run once in Supabase SQL Editor, or via `supabase db push`.
 -- App connects directly as `postgres` role; RLS stays DISABLED on purpose:
 -- the Go API is the only client and enforces tenant isolation in queries.

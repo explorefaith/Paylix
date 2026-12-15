@@ -18,7 +18,7 @@ data class QueuedMessage(
 
 object QueueStore {
     private const val file = "paylix_queue"
-    private const val tag = "PaylixQueue"
+    private const val tag = "SwipPayQueue"
     private const val key = "messages"
     private const val maxMessages = 1000
 

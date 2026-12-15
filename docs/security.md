@@ -1,6 +1,6 @@
 # Security
 
-Paylix is early software. This document describes the controls in the code, the findings from a
+SwipPay is early software. This document describes the controls in the code, the findings from a
 self-review, and the risks that remain. It is not a substitute for an independent security audit.
 
 ## What is protected
@@ -32,7 +32,7 @@ Out of scope for this MVP:
 
 - A compromised server host, database administrator, or cloud account.
 - A rooted phone with an attacker who can read app memory or the SMS database.
-- Insider abuse by a future Paylix operator.
+- Insider abuse by a future SwipPay operator.
 - Legal interception and provider-side fraud.
 - Denial of service at the network edge.
 
@@ -391,7 +391,7 @@ through https://github.com/explorearafat.
   `cmd/rekey` rewrites devices, messages, webhooks and TOTP credentials and verifies them. Only two
   keys are accepted at once. The identifier-hash caveat is in `docs/decisions.md` and
   `docs/setup.md`.
-- **Operator tools are explicit.** `cmd/paylix-admin` can show operations health (`ops`), list team
+- **Operator tools are explicit.** `cmd/swippay-admin` can show operations health (`ops`), list team
   members, mark an email verified, revoke sessions and reset a second factor. Every change writes an
   audit row with `actor_type='admin'`. The commands refuse to guess a database URL and require the
   target principal to exist.

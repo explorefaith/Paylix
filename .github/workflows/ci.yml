@@ -107,7 +107,7 @@ jobs:
         env:
           # The build reads no secrets; these are here so a missing variable
           # fails the build in CI the same way it would in production.
-          NEXT_PUBLIC_SITE_URL: https://verify-paylix.vercel.app
+          NEXT_PUBLIC_SITE_URL: https://swippay.vercel.app
           INTERNAL_API_URL: http://localhost:8080
 
   secrets:

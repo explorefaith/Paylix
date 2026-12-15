@@ -25,7 +25,7 @@ const en = {
   "checkout.submit": "Verify this payment",
   "checkout.submitting": "Checking…",
   "checkout.fineprint":
-    "Paylix matches the TrxID and the amount against the payment message the merchant received. Nothing is charged here.",
+    "SwipPay matches the TrxID and the amount against the payment message the merchant received. Nothing is charged here.",
   "checkout.countdown": "Link expires in {time}",
   "checkout.expired.title": "This checkout link has expired",
   "checkout.expired.lead": "This checkout link has expired. Ask {merchant} for a new link.",
@@ -44,7 +44,7 @@ const en = {
   "checkout.receipt.statusValue": "Verified against the provider's message",
   "checkout.receipt.verifiedAt": "Verified at",
   "checkout.receipt.note":
-    "Paylix checked this payment against the payment message received by {merchant}. Keep this receipt for your records.",
+    "SwipPay checked this payment against the payment message received by {merchant}. Keep this receipt for your records.",
   "checkout.receipt.print": "Print / Save as PDF",
   "checkout.receipt.share": "Share receipt",
   "checkout.receipt.copied": "Receipt copied.",
@@ -77,7 +77,7 @@ const en = {
   "checkout.outcome.closed.heading": "This checkout is closed",
   "checkout.outcome.closed.detail": "Ask the merchant for a new checkout link.",
   "checkout.footnote":
-    "Payments are verified by Paylix for the merchant. Keep your payment SMS until the merchant confirms.",
+    "Payments are verified by SwipPay for the merchant. Keep your payment SMS until the merchant confirms.",
 } as const;
 
 export type CheckoutKey = keyof typeof en;
@@ -104,7 +104,7 @@ const bn: CheckoutDict = {
   "checkout.submit": "এই পেমেন্ট যাচাই করুন",
   "checkout.submitting": "যাচাই হচ্ছে…",
   "checkout.fineprint":
-    "Paylix বিক্রেতার পাওয়া পেমেন্ট মেসেজের সাথে TrxID ও টাকার পরিমাণ মেলায়। এখানে কোনো টাকা কাটা হয় না।",
+    "SwipPay বিক্রেতার পাওয়া পেমেন্ট মেসেজের সাথে TrxID ও টাকার পরিমাণ মেলায়। এখানে কোনো টাকা কাটা হয় না।",
   "checkout.countdown": "লিংকের মেয়াদ শেষ হবে {time} পরে",
   "checkout.expired.title": "চেকআউটের লিংকের মেয়াদ শেষ হয়েছে",
   "checkout.expired.lead": "চেকআউটের লিংকের মেয়াদ শেষ হয়েছে। নতুন লিংকের জন্য {merchant}-কে বলুন।",
@@ -123,7 +123,7 @@ const bn: CheckoutDict = {
   "checkout.receipt.statusValue": "পেমেন্ট প্রদানকারীর মেসেজের সাথে যাচাই করা হয়েছে",
   "checkout.receipt.verifiedAt": "যাচাইয়ের সময়",
   "checkout.receipt.note":
-    "Paylix এই পেমেন্টটি {merchant}-এর পাওয়া মেসেজের সাথে মিলিয়ে দেখেছে। রিসিটটি রেখে দিন।",
+    "SwipPay এই পেমেন্টটি {merchant}-এর পাওয়া মেসেজের সাথে মিলিয়ে দেখেছে। রিসিটটি রেখে দিন।",
   "checkout.receipt.print": "প্রিন্ট / PDF হিসেবে সেভ করুন",
   "checkout.receipt.share": "রিসিট শেয়ার করুন",
   "checkout.receipt.copied": "রিসিট কপি হয়েছে।",
@@ -156,7 +156,7 @@ const bn: CheckoutDict = {
   "checkout.outcome.closed.heading": "এই চেকআউট বন্ধ",
   "checkout.outcome.closed.detail": "নতুন চেকআউট লিংকের জন্য বিক্রেতাকে বলুন।",
   "checkout.footnote":
-    "Paylix বিক্রেতার পক্ষে পেমেন্ট যাচাই করে। বিক্রেতা নিশ্চিত করার আগ পর্যন্ত পেমেন্টের SMSটি রেখে দিন।",
+    "SwipPay বিক্রেতার পক্ষে পেমেন্ট যাচাই করে। বিক্রেতা নিশ্চিত করার আগ পর্যন্ত পেমেন্টের SMSটি রেখে দিন।",
 };
 
 const hi: CheckoutDict = {
@@ -179,7 +179,7 @@ const hi: CheckoutDict = {
   "checkout.submit": "यह भुगतान जाँचें",
   "checkout.submitting": "जाँच हो रही है…",
   "checkout.fineprint":
-    "Paylix विक्रेता को मिले भुगतान संदेश से TrxID और राशि मिलाता है। यहाँ कोई पैसा नहीं कटता।",
+    "SwipPay विक्रेता को मिले भुगतान संदेश से TrxID और राशि मिलाता है। यहाँ कोई पैसा नहीं कटता।",
   "checkout.countdown": "लिंक {time} में समाप्त होगा",
   "checkout.expired.title": "यह चेकआउट लिंक समाप्त हो गया है",
   "checkout.expired.lead": "यह चेकआउट लिंक समाप्त हो गया है। {merchant} से नया लिंक माँगें।",
@@ -198,7 +198,7 @@ const hi: CheckoutDict = {
   "checkout.receipt.statusValue": "प्रदाता के संदेश से सत्यापित",
   "checkout.receipt.verifiedAt": "सत्यापन समय",
   "checkout.receipt.note":
-    "Paylix ने इस भुगतान को {merchant} को मिले भुगतान संदेश से जाँचा है। यह रसीद संभालकर रखें।",
+    "SwipPay ने इस भुगतान को {merchant} को मिले भुगतान संदेश से जाँचा है। यह रसीद संभालकर रखें।",
   "checkout.receipt.print": "प्रिंट / PDF के रूप में सेव करें",
   "checkout.receipt.share": "रसीद शेयर करें",
   "checkout.receipt.copied": "रसीद कॉपी हो गई।",
@@ -231,7 +231,7 @@ const hi: CheckoutDict = {
   "checkout.outcome.closed.heading": "यह चेकआउट बंद है",
   "checkout.outcome.closed.detail": "विक्रेता से नया चेकआउट लिंक माँगें।",
   "checkout.footnote":
-    "Paylix विक्रेता की ओर से भुगतान जाँचता है। विक्रेता के पुष्टि करने तक भुगतान का SMS रखें।",
+    "SwipPay विक्रेता की ओर से भुगतान जाँचता है। विक्रेता के पुष्टि करने तक भुगतान का SMS रखें।",
 };
 
 const ur: CheckoutDict = {
@@ -254,7 +254,7 @@ const ur: CheckoutDict = {
   "checkout.submit": "یہ ادائیگی جانچیں",
   "checkout.submitting": "جانچا جا رہا ہے…",
   "checkout.fineprint":
-    "Paylix فروخت کنندہ کو ملے ادائیگی کے پیغام سے TrxID اور رقم ملاتا ہے۔ یہاں کوئی رقم نہیں کٹتی۔",
+    "SwipPay فروخت کنندہ کو ملے ادائیگی کے پیغام سے TrxID اور رقم ملاتا ہے۔ یہاں کوئی رقم نہیں کٹتی۔",
   "checkout.countdown": "لنک {time} میں ختم ہو جائے گا",
   "checkout.expired.title": "اس چیک آؤٹ لنک کی مدت ختم ہو گئی ہے",
   "checkout.expired.lead": "اس چیک آؤٹ لنک کی مدت ختم ہو گئی ہے۔ نئے لنک کے لیے {merchant} سے کہیں۔",
@@ -273,7 +273,7 @@ const ur: CheckoutDict = {
   "checkout.receipt.statusValue": "فراہم کنندہ کے پیغام سے تصدیق شدہ",
   "checkout.receipt.verifiedAt": "تصدیق کا وقت",
   "checkout.receipt.note":
-    "Paylix نے یہ ادائیگی {merchant} کو ملے پیغام سے جانچی ہے۔ یہ رسید محفوظ رکھیں۔",
+    "SwipPay نے یہ ادائیگی {merchant} کو ملے پیغام سے جانچی ہے۔ یہ رسید محفوظ رکھیں۔",
   "checkout.receipt.print": "پرنٹ / PDF کے طور پر محفوظ کریں",
   "checkout.receipt.share": "رسید شیئر کریں",
   "checkout.receipt.copied": "رسید کاپی ہو گئی۔",
@@ -306,7 +306,7 @@ const ur: CheckoutDict = {
   "checkout.outcome.closed.heading": "یہ چیک آؤٹ بند ہے",
   "checkout.outcome.closed.detail": "نئے چیک آؤٹ لنک کے لیے فروخت کنندہ سے کہیں۔",
   "checkout.footnote":
-    "Paylix فروخت کنندہ کی طرف سے ادائیگی کی تصدیق کرتا ہے۔ فروخت کنندہ کی تصدیق تک ادائیگی کا SMS رکھیں۔",
+    "SwipPay فروخت کنندہ کی طرف سے ادائیگی کی تصدیق کرتا ہے۔ فروخت کنندہ کی تصدیق تک ادائیگی کا SMS رکھیں۔",
 };
 
 const es: CheckoutDict = {
@@ -329,7 +329,7 @@ const es: CheckoutDict = {
   "checkout.submit": "Verificar este pago",
   "checkout.submitting": "Comprobando…",
   "checkout.fineprint":
-    "Paylix compara el TrxID y el importe con el mensaje de pago que recibió el vendedor. Aquí no se cobra nada.",
+    "SwipPay compara el TrxID y el importe con el mensaje de pago que recibió el vendedor. Aquí no se cobra nada.",
   "checkout.countdown": "El enlace caduca en {time}",
   "checkout.expired.title": "Este enlace de pago ha caducado",
   "checkout.expired.lead": "Este enlace de pago ha caducado. Pide uno nuevo a {merchant}.",
@@ -348,7 +348,7 @@ const es: CheckoutDict = {
   "checkout.receipt.statusValue": "Verificado con el mensaje del proveedor",
   "checkout.receipt.verifiedAt": "Verificado el",
   "checkout.receipt.note":
-    "Paylix comprobó este pago con el mensaje de pago recibido por {merchant}. Conserva este recibo.",
+    "SwipPay comprobó este pago con el mensaje de pago recibido por {merchant}. Conserva este recibo.",
   "checkout.receipt.print": "Imprimir / Guardar como PDF",
   "checkout.receipt.share": "Compartir recibo",
   "checkout.receipt.copied": "Recibo copiado.",
@@ -381,7 +381,7 @@ const es: CheckoutDict = {
   "checkout.outcome.closed.heading": "Este pago está cerrado",
   "checkout.outcome.closed.detail": "Pide al vendedor un nuevo enlace de pago.",
   "checkout.footnote":
-    "Paylix verifica los pagos en nombre del vendedor. Conserva el SMS de pago hasta que el vendedor confirme.",
+    "SwipPay verifica los pagos en nombre del vendedor. Conserva el SMS de pago hasta que el vendedor confirme.",
 };
 
 const dictionaries: Record<Locale, CheckoutDict> = { en, bn, hi, ur, es };

@@ -344,15 +344,15 @@ func isSixDigitCode(code string) bool {
 func recoveryMail(who principal, purpose, rawToken, code, publicURL string) (string, string) {
 	if purpose == store.AuthPurposePasswordReset {
 		link := strings.TrimRight(publicURL, "/") + "/reset-password?token=" + rawToken
-		return "Reset your Paylix password",
-			"Someone asked to reset the password for this Paylix account.\n\n" +
+		return "Reset your SwipPay password",
+			"Someone asked to reset the password for this SwipPay account.\n\n" +
 				"Your code is " + code + ". Enter it on the reset page with this email address.\n\n" +
 				"Or open this link within an hour to choose a new password:\n" + link + "\n\n" +
 				"If you did not ask for this, ignore this email. Your password has not changed.\n"
 	}
 	link := strings.TrimRight(publicURL, "/") + "/verify-email?token=" + rawToken
-	return "Verify your Paylix email",
+	return "Verify your SwipPay email",
 		"Confirm this is your inbox. Your code is " + code + ". Enter it on the verify page with this email address.\n\n" +
 			"Or open this link within a day:\n" + link + "\n\n" +
-			"Verifying lets Paylix send password resets to you. Until you do, a forgotten password cannot be recovered.\n"
+			"Verifying lets SwipPay send password resets to you. Until you do, a forgotten password cannot be recovered.\n"
 }

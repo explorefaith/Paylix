@@ -2,10 +2,10 @@
 
 The public site runs on Vercel, built from this repository.
 
-- Live URL: https://verify-paylix.vercel.app
+- Live URL: https://swippay.vercel.app
 - `apps/web/vercel.json` sets the framework, the build and install commands and the APK download
   redirect.
-- The mobile app's default API base is `https://verify-paylix.vercel.app/backend`, which the Next
+- The mobile app's default API base is `https://swippay.vercel.app/backend`, which the Next
   proxy forwards to the Go API.
 
 ## Change the site
@@ -19,7 +19,7 @@ The public site runs on Vercel, built from this repository.
 
 - Landing page, policy, sign in, and register screens render.
 - The Next proxy at `/backend/*` forwards to the Go API on Render, and the API is reachable and healthy.
-  Checked on 2026-12-13: `https://verify-paylix.vercel.app/backend/health` returns the API's own
+  Checked on 2026-12-13: `https://swippay.vercel.app/backend/health` returns the API's own
   `{"status":"ok"}`. The Render free instance sleeps when idle, so the first request can take about a
   minute.
 - **The deployed API is an early build.** `/v1/transactions`, `/v1/devices`, `/v1/api-keys` and
@@ -38,15 +38,15 @@ The public site runs on Vercel, built from this repository.
 
 ## The APK download
 
-`/download/paylix.apk` redirects to the APK attached to the latest GitHub release:
+`/download/swippay.apk` redirects to the APK attached to the latest GitHub release:
 
-    https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk
+    https://github.com/explorefaith/SwipPay/releases/latest/download/swippay.apk
 
 The redirect is declared in both `apps/web/next.config.ts` and `apps/web/vercel.json`. The APK is
 about 46 MB, so it is served from the release rather than bundled into the site.
-`scripts/release-apk.sh` still copies the built APK to `apps/web/public/download/paylix.apk` for
+`scripts/release-apk.sh` still copies the built APK to `apps/web/public/download/swippay.apk` for
 local checks; that file is gitignored and is not what visitors download.
 
 Publishing a release therefore means: `scripts/build-apk.sh`, then attach
-`app/build/outputs/apk/release/app-release.apk` to a new GitHub release under the name `paylix.apk`.
+`app/build/outputs/apk/release/app-release.apk` to a new GitHub release under the name `swippay.apk`.
 The `latest` URL then serves the new APK with no website change.

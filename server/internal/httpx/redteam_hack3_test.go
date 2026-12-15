@@ -11,7 +11,7 @@ import (
 
 // H11: fake proxy secret / fake client IP headers must not change rate-limit bucket
 // Test server has NO ProxySecret and NO trusted proxies. Attacker rotates
-// X-Paylix-Client-IP with fake secret, and X-Forwarded-For.
+// X-SwipPay-Client-IP with fake secret, and X-Forwarded-For.
 // Login must still block after 8 fails from same real peer (httptest RemoteAddr).
 func TestRedTeamH11_FakeProxyHeaders(t *testing.T) {
 	srv := newTestServer(t)
@@ -23,8 +23,8 @@ func TestRedTeamH11_FakeProxyHeaders(t *testing.T) {
 	blocked := false
 	for i := 0; i < 40; i++ {
 		hdr := map[string]string{
-			"X-Paylix-Proxy-Secret": "fake-secret",
-			"X-Paylix-Client-IP":    fmt.Sprintf("203.0.113.%d", i%250+1),
+			"X-SwipPay-Proxy-Secret": "fake-secret",
+			"X-SwipPay-Client-IP":    fmt.Sprintf("203.0.113.%d", i%250+1),
 			"X-Forwarded-For":       fmt.Sprintf("198.51.100.%d", i%250+1),
 			"X-Real-Ip":             fmt.Sprintf("192.0.2.%d", i%250+1),
 		}

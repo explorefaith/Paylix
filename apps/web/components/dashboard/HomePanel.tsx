@@ -237,7 +237,7 @@ export function HomePanel() {
                 <Loading label="Loading devices" />
               ) : devices.data.devices.length === 0 ? (
                 <EmptyState title="No phone is paired yet.">
-                  <a href="#pair-phone">Pair the phone</a> that receives your payment messages before Paylix
+                  <a href="#pair-phone">Pair the phone</a> that receives your payment messages before SwipPay
                   can verify anything.
                 </EmptyState>
               ) : (

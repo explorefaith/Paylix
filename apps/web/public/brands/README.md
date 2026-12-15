@@ -22,7 +22,7 @@ but they are 1.6–5.6 MB autotraces of the bitmaps, and Next's image optimiser
 refuses SVG unless `dangerouslyAllowSVG` is turned on — so the PNGs are what is
 installed here.
 
-Paylix only parses bKash, Nagad and Rocket today. The other marks are staged so
+SwipPay only parses bKash, Nagad and Rocket today. The other marks are staged so
 that adding a provider to the catalog and the parser registry is the only work
 left.
 

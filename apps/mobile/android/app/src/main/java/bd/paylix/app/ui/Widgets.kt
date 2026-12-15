@@ -96,29 +96,64 @@ fun PaymentMessage(record: PaymentRecord): PaymentMessage {
 }
 
 @Composable
-fun PaylixMark(size: Int = 26, color: Color) {
+fun SwipPayMark(size: Int = 26) {
+    val brand = Color(0xFF1414E6)
     Canvas(Modifier.size(size.dp)) {
-        val stroke = size.dp.toPx() * 0.14f
         val w = this.size.width
         val h = this.size.height
+        val scale = minOf(w / 724f, h / 480f)
+        val ox = (w - 724f * scale) / 2f
+        val oy = (h - 480f * scale) / 2f
+        fun px(v: Float) = ox + (v - 56f) * scale
+        fun py(v: Float) = oy + (v - 60f) * scale
+        val stroke = Stroke(
+            width = 44f * scale,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
         drawPath(
             Path().apply {
-                moveTo(w * 0.28f, h * 0.86f)
-                lineTo(w * 0.28f, h * 0.22f)
-                cubicTo(w * 0.28f, h * 0.14f, w * 0.36f, h * 0.12f, w * 0.5f, h * 0.12f)
-                cubicTo(w * 0.72f, h * 0.12f, w * 0.84f, h * 0.24f, w * 0.84f, h * 0.4f)
-                cubicTo(w * 0.84f, h * 0.56f, w * 0.7f, h * 0.64f, w * 0.46f, h * 0.64f)
-                lineTo(w * 0.28f, h * 0.64f)
+                moveTo(px(412f), py(167f))
+                lineTo(px(343f), py(102f))
+                quadraticTo(px(307f), py(74f), px(271f), py(102f))
+                lineTo(px(107f), py(263f))
+                quadraticTo(px(76f), py(298f), px(107f), py(333f))
+                lineTo(px(271f), py(494f))
+                quadraticTo(px(307f), py(522f), px(343f), py(494f))
+                lineTo(px(566f), py(273f))
             },
-            color = color,
-            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+            color = brand,
+            style = stroke,
         )
-        drawLine(color, Offset(w * 0.5f, h * 0.62f), Offset(w * 0.82f, h * 0.88f), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawPath(
+            Path().apply {
+                moveTo(px(297f), py(299f))
+                lineTo(px(497f), py(103f))
+                quadraticTo(px(534f), py(74f), px(571f), py(103f))
+                lineTo(px(734f), py(263f))
+                quadraticTo(px(764f), py(298f), px(734f), py(333f))
+                lineTo(px(571f), py(494f))
+                quadraticTo(px(534f), py(522f), px(497f), py(494f))
+                lineTo(px(429f), py(429f))
+            },
+            color = brand,
+            style = stroke,
+        )
+        drawPath(
+            Path().apply {
+                moveTo(px(470f), py(260f))
+                lineTo(px(545f), py(262f))
+                quadraticTo(px(574f), py(264f), px(575f), py(292f))
+                lineTo(px(580f), py(371f))
+            },
+            color = brand,
+            style = stroke,
+        )
     }
 }
 
 @Composable
-fun PaylixCard(
+fun SwipPayCard(
     modifier: Modifier = Modifier,
     color: Color = palette.surface,
     onTap: (() -> Unit)? = null,
@@ -136,7 +171,7 @@ fun PaylixCard(
 
 @Composable
 fun SettingGroup(content: @Composable ColumnScope.() -> Unit) {
-    PaylixCard(modifier = Modifier.fillMaxWidth(), content = content)
+    SwipPayCard(modifier = Modifier.fillMaxWidth(), content = content)
 }
 
 @Composable

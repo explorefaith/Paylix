@@ -82,8 +82,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PaylixTheme {
-                PaylixAppRoot()
+            SwipPayTheme {
+                SwipPayAppRoot()
             }
         }
     }
@@ -94,7 +94,7 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun PaylixAppRoot() {
+private fun SwipPayAppRoot() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context.findMainActivity()
     val scope = rememberCoroutineScope()
@@ -207,7 +207,7 @@ private fun PaylixAppRoot() {
                     )
                 } else {
                     PinSetupScreen(
-                        heading = "Lock Paylix with a PIN",
+                        heading = "Lock SwipPay with a PIN",
                         allowSkip = true,
                         onFinished = { saved ->
                             if (saved) {
@@ -359,9 +359,9 @@ private fun Splash() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        PaylixMark(58, palette.ink)
+        SwipPayMark(58)
         Spacer(Modifier.height(16.dp))
-        Text("Paylix", style = MaterialTheme.typography.displayMedium, color = palette.ink)
+        Text("SwipPay", style = MaterialTheme.typography.displayMedium, color = palette.ink)
         Spacer(Modifier.height(10.dp))
         Text("Payment verification, quietly done.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
         Spacer(Modifier.height(28.dp))

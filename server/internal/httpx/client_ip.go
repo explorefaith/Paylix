@@ -20,9 +20,9 @@ func (s *Server) clientIP(r *http.Request) string {
 	// path used by the Vercel deployment, whose serverless egress addresses are
 	// not a stable proxy list. Without the matching secret the header is ignored.
 	if s.cfg.ProxySecret != "" {
-		header := r.Header.Get("X-Paylix-Proxy-Secret")
+		header := r.Header.Get("X-SwipPay-Proxy-Secret")
 		if subtle.ConstantTimeCompare([]byte(header), []byte(s.cfg.ProxySecret)) == 1 {
-			if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Paylix-Client-IP"))); err == nil {
+			if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-SwipPay-Client-IP"))); err == nil {
 				return ip.Unmap().String()
 			}
 		}

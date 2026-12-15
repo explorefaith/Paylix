@@ -14,7 +14,7 @@ import java.util.TimeZone
 
 /**
  * Reads the phone's own message inbox for two purposes: to list the addresses
- * that have sent a message so the merchant can pick which senders Paylix should
+ * that have sent a message so the merchant can pick which senders SwipPay should
  * trust, and — only once a sender is trusted — to hand over what that sender has
  * already sent.
  *
@@ -26,7 +26,7 @@ import java.util.TimeZone
  * for a message to reach the server. See docs/monitoring.md.
  */
 object SenderInbox {
-    private const val tag = "PaylixInbox"
+    private const val tag = "SwipPayInbox"
 
     /** Cap the scan so a very large inbox cannot make the screen slow. */
     private const val maxMessages = 500

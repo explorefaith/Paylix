@@ -29,9 +29,9 @@ func summaryDateWindow(now time.Time) (time.Time, time.Time, string) {
 // merchant's inbox language is not known. The numbers are counted values.
 func dailySummaryMail(summary store.DailySummary, publicURL string) (string, string) {
 	dashboard := strings.TrimRight(publicURL, "/") + "/dashboard"
-	subject := fmt.Sprintf("Paylix daily summary for %s", summary.Date)
+	subject := fmt.Sprintf("SwipPay daily summary for %s", summary.Date)
 	body := fmt.Sprintf(
-		"Paylix daily summary for %s\n\n"+
+		"SwipPay daily summary for %s\n\n"+
 			"Verified payments: %d (Tk %s)\n"+
 			"Under review: %d\n"+
 			"Rejected: %d\n"+
@@ -39,7 +39,7 @@ func dailySummaryMail(summary store.DailySummary, publicURL string) (string, str
 			"Offline phones: %d\n\n"+
 			"Open the dashboard:\n%s\n\n"+
 			"----------------------------------------\n\n"+
-			"%s তারিখের Paylix দৈনিক সারসংক্ষেপ\n\n"+
+			"%s তারিখের SwipPay দৈনিক সারসংক্ষেপ\n\n"+
 			"যাচাই হয়েছে: %dটি (৳ %s)\n"+
 			"পর্যালোচনায় আছে: %dটি\n"+
 			"প্রত্যাখ্যাত: %dটি\n"+

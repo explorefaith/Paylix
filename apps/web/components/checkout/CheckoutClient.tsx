@@ -95,7 +95,7 @@ export function CheckoutClient({ token }: { token: string }) {
   const skewRef = useRef(0);
 
   // A buyer who has never picked a language gets their browser's language when
-  // Paylix has it. The cookie, once set, wins from then on.
+  // SwipPay has it. The cookie, once set, wins from then on.
   useEffect(() => {
     if (document.cookie.split("; ").some((item) => item.startsWith(`${LANG_COOKIE}=`))) return;
     const preferred = (navigator.languages?.[0] ?? navigator.language ?? "").split("-")[0].toLowerCase();
@@ -310,7 +310,7 @@ export function CheckoutClient({ token }: { token: string }) {
       });
       setSession(data.session);
       if (data.result === "not_found") {
-        // Not a failure: the SMS may simply not have reached Paylix yet.
+        // Not a failure: the SMS may simply not have reached SwipPay yet.
         setNotice("notFound");
         setPhase("form");
         return;
@@ -424,7 +424,7 @@ export function CheckoutClient({ token }: { token: string }) {
       <div className={`checkout-card${settled && success ? " is-success" : ""}`}>
         <header className="checkout-head">
           <div className="checkout-head-row">
-            <p className="checkout-brand">Paylix</p>
+            <p className="checkout-brand">SwipPay</p>
             {languagePicker}
           </div>
           <p className="checkout-ref mono">{session.reference}</p>

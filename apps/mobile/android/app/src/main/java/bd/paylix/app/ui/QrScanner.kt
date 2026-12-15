@@ -32,12 +32,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Extracts the 8-digit pairing code from a scanned QR payload.
- * The dashboard QR encodes `paylix://pair?code=12345678`; a bare
+ * The dashboard QR encodes `swippay://pair?code=12345678`; a bare
  * 8-digit barcode value is accepted too.
  */
 fun parsePairingCode(raw: String): String? {
     val value = raw.trim()
-    if (value.startsWith("paylix://", ignoreCase = true)) {
+    if (value.startsWith("swippay://", ignoreCase = true)) {
         val code = try {
             Uri.parse(value).getQueryParameter("code")
         } catch (_: Exception) {
@@ -99,7 +99,7 @@ fun QrScannerScreen(onBack: () -> Unit, onCode: (String) -> Unit) {
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Text(
-                "Point the camera at the QR code on your Paylix dashboard.",
+                "Point the camera at the QR code on your SwipPay dashboard.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White,
                 textAlign = TextAlign.Center,

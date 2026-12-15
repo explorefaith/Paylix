@@ -238,11 +238,11 @@ func (s *Service) deliver(ctx context.Context, delivery store.Delivery) {
 		return
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "Paylix-Webhook/1")
-	request.Header.Set("X-Paylix-Event", delivery.Event)
-	request.Header.Set("X-Paylix-Delivery", delivery.ID)
-	request.Header.Set("X-Paylix-Timestamp", timestamp)
-	request.Header.Set("X-Paylix-Signature", "t="+timestamp+",v1="+signature)
+	request.Header.Set("User-Agent", "SwipPay-Webhook/1")
+	request.Header.Set("X-SwipPay-Event", delivery.Event)
+	request.Header.Set("X-SwipPay-Delivery", delivery.ID)
+	request.Header.Set("X-SwipPay-Timestamp", timestamp)
+	request.Header.Set("X-SwipPay-Signature", "t="+timestamp+",v1="+signature)
 
 	response, err := s.client.Do(request)
 	statusCode := 0

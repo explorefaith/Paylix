@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
  *
  * Usage: inside any composable, `val a = LocalAdaptive.current` then use
  * `a.screenPad`, `a.cardPad`, `a.gap`, `a.isCompact`, `a.stackButtons`, ...
- * Provided once at the app root by [PaylixTheme] via [calculateAdaptive].
+ * Provided once at the app root by [SwipPayTheme] via [calculateAdaptive].
  */
 data class Adaptive(
     val smallestWidthDp: Int,

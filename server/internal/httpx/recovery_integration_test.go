@@ -380,7 +380,7 @@ func TestPasswordResetWithEmailCode(t *testing.T) {
 	email := emailOf(t, srv, cookies)
 
 	forgot(t, srv, email)
-	code := mail.lastCode(t, "Reset your Paylix password")
+	code := mail.lastCode(t, "Reset your SwipPay password")
 	linkToken := mail.lastToken(t, "/reset-password")
 
 	wrong := doJSON(t, srv, "POST", "/v1/auth/reset-password",
@@ -429,7 +429,7 @@ func TestEmailVerificationWithEmailCode(t *testing.T) {
 	cookies := registerMerchant(t, srv)
 	email := emailOf(t, srv, cookies)
 
-	code := mail.lastCode(t, "Verify your Paylix email")
+	code := mail.lastCode(t, "Verify your SwipPay email")
 	verify := doJSON(t, srv, "POST", "/v1/auth/verify-email",
 		map[string]string{"email": email, "code": code}, requestOptions{})
 	if verify.Code != http.StatusOK {
@@ -454,7 +454,7 @@ func TestRecoveryCodeAttemptLimit(t *testing.T) {
 	email := emailOf(t, srv, cookies)
 
 	forgot(t, srv, email)
-	code := mail.lastCode(t, "Reset your Paylix password")
+	code := mail.lastCode(t, "Reset your SwipPay password")
 	for attempt := 0; attempt < 5; attempt++ {
 		wrong := doJSON(t, srv, "POST", "/v1/auth/reset-password",
 			map[string]string{"email": email, "code": wrongCode(code), "password": "a-brand-new-password"}, requestOptions{})

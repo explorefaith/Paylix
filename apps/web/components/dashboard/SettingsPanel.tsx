@@ -141,7 +141,7 @@ function AlertsSection({ canEdit }: { canEdit: boolean }) {
   return (
     <Panel
       title="Email alerts"
-      description="Paylix mails the account address when something needs a look. Each event is sent once."
+      description="SwipPay mails the account address when something needs a look. Each event is sent once."
     >
       <KeyValueList
         items={[

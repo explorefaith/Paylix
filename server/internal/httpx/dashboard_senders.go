@@ -9,7 +9,7 @@ var senderPattern = regexp.MustCompile(`^[A-Za-z0-9+][A-Za-z0-9+ -]{2,31}$`)
 
 // senderConfigurationManagedByApp is the one answer every website write to the
 // sender list receives.
-const senderConfigurationManagedByApp = "Sender configuration is managed from the Paylix Android app. " +
+const senderConfigurationManagedByApp = "Sender configuration is managed from the SwipPay Android app. " +
 	"Open the app, choose SMS Configuration and set the trusted senders there."
 
 // listSenders is read only. The website may show which senders are trusted, but

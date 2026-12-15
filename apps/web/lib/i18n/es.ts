@@ -1,9 +1,9 @@
 import type { Dict } from "./core";
 
 export const es: Dict = {
-  "meta.title": "Paylix — Confirma que el pago es real antes de enviar.",
+  "meta.title": "SwipPay — Confirma que el pago es real antes de enviar.",
   "meta.description":
-    "Paylix verifica los SMS de pago de bKash y Nagad para vendedores en línea de Bangladés. Independiente, nuevo y hecho para olvidar los mensajes originales.",
+    "SwipPay verifica los SMS de pago de bKash y Nagad para vendedores en línea de Bangladés. Independiente, nuevo y hecho para olvidar los mensajes originales.",
 
   "a11y.skip": "Ir al contenido",
   "a11y.mainNav": "Menú principal",
@@ -19,10 +19,10 @@ export const es: Dict = {
 
   "hero.title": "Confirma que el pago es real antes de enviar.",
   "hero.lede":
-    "Paylix lee los SMS de pago en el teléfono del propio vendedor y responde una pregunta a tu tienda: ¿llegó este pago, por este monto y con este TrxID?",
+    "SwipPay lee los SMS de pago en el teléfono del propio vendedor y responde una pregunta a tu tienda: ¿llegó este pago, por este monto y con este TrxID?",
   "hero.ctaPrimary": "Crear una cuenta",
   "hero.ctaSecondary": "Ver cómo funciona",
-  "hero.proof1": "Paylix no mueve dinero",
+  "hero.proof1": "SwipPay no mueve dinero",
   "hero.proof2": "Los mensajes de OTP y PIN se quedan en el teléfono",
   "hero.caption": "Vista de la app · datos de ejemplo",
 
@@ -80,13 +80,13 @@ export const es: Dict = {
   "mini.otpPin": "OTP y PIN",
   "mini.inProgress": "En curso",
   "mini.dropped": "Descartado",
-  "mini.droppedNote": "Los mensajes de OTP y PIN se descartan en este teléfono y nunca llegan a Paylix.",
+  "mini.droppedNote": "Los mensajes de OTP y PIN se descartan en este teléfono y nunca llegan a SwipPay.",
 
   "stats.eyebrow": "Nuestro alcance, con honestidad",
   "stats.title": "Nuevo, y lo decimos abiertamente.",
   "stats.body":
-    "Paylix está en desarrollo temprano. No publicamos cifras de clientes ni testimonios que aún no existen. Estos son los límites sobre los que está hecho el producto.",
-  "stats.1": "Dinero en manos de Paylix",
+    "SwipPay está en desarrollo temprano. No publicamos cifras de clientes ni testimonios que aún no existen. Estos son los límites sobre los que está hecho el producto.",
+  "stats.1": "Dinero en manos de SwipPay",
   "stats.2": "Días antes de borrar el SMS original",
   "stats.3": "Datos leídos de un mensaje",
 
@@ -100,26 +100,26 @@ export const es: Dict = {
   "steps.2.body":
     "Elige en la app los remitentes en los que confías. Los mensajes de cualquier otro no se leen.",
   "steps.3.title": "Empieza a verificar",
-  "steps.3.body": "Tu tienda pregunta a la API y Paylix responde con el mensaje de tu teléfono.",
+  "steps.3.body": "Tu tienda pregunta a la API y SwipPay responde con el mensaje de tu teléfono.",
 
   "faq.eyebrow": "Preguntas frecuentes",
   "faq.title": "Preguntas frecuentes.",
   "faq.lede": "Respuestas cortas, incluidas las que mantienen honesto este producto.",
-  "faq.1.q": "¿Paylix guarda mi dinero?",
+  "faq.1.q": "¿SwipPay guarda mi dinero?",
   "faq.1.a":
-    "No. Paylix nunca recibe, guarda ni transfiere dinero. El comprador te paga por bKash o Nagad. Paylix solo comprueba el mensaje de pago en tu teléfono.",
+    "No. SwipPay nunca recibe, guarda ni transfiere dinero. El comprador te paga por bKash o Nagad. SwipPay solo comprueba el mensaje de pago en tu teléfono.",
   "faq.2.q": "¿Son parte de bKash o Nagad?",
   "faq.2.a":
-    "No. Paylix es independiente y no está afiliado a ninguno de los dos proveedores. Los nombres se usan solo para describir qué mensajes puede leer el software.",
+    "No. SwipPay es independiente y no está afiliado a ninguno de los dos proveedores. Los nombres se usan solo para describir qué mensajes puede leer el software.",
   "faq.3.q": "¿La app lee todos mis SMS?",
   "faq.3.a":
     "No. La app de Android compara primero el remitente con tu lista permitida. Los mensajes de otros remitentes se quedan en el teléfono. Los mensajes de OTP y PIN se descartan en el teléfono. Los mensajes de pago se cifran en el servidor y se borran a los 30 días.",
   "faq.4.q": "¿Qué pasa si mi teléfono está sin conexión?",
   "faq.4.a":
     "La app guarda los mensajes permitidos en una cola cifrada y reintenta con espera creciente. Un pago aparece como no encontrado hasta que llega el mensaje.",
-  "faq.5.q": "¿Paylix sirve para pedidos reales?",
+  "faq.5.q": "¿SwipPay sirve para pedidos reales?",
   "faq.5.a":
-    "Todavía no. Paylix está en desarrollo temprano y el lector no está confirmado hasta probar mensajes reales y anónimos. No lo uses como única comprobación antes de enviar.",
+    "Todavía no. SwipPay está en desarrollo temprano y el lector no está confirmado hasta probar mensajes reales y anónimos. No lo uses como única comprobación antes de enviar.",
   "faq.support.title": "¿Aún tienes preguntas?",
   "faq.support.body": "Lee las notas de la API o abre un issue en GitHub. Respondemos en público.",
   "faq.support.cta": "Contactar soporte",
@@ -133,7 +133,7 @@ export const es: Dict = {
 
   "footer.tagline": "Verificación de pagos para vendedores en línea de Bangladés.",
   "footer.disclaimer":
-    "Paylix no está afiliado a bKash ni a Nagad. Paylix no mueve dinero.",
+    "SwipPay no está afiliado a bKash ni a Nagad. SwipPay no mueve dinero.",
   "footer.product": "Producto",
   "footer.how": "Cómo funciona",
   "footer.questions": "Preguntas",
@@ -142,14 +142,14 @@ export const es: Dict = {
   "footer.github": "GitHub",
   "footer.facebook": "Facebook",
   "footer.policy": "Política",
-  "footer.rights": "© 2026 Paylix",
+  "footer.rights": "© 2026 SwipPay",
   "footer.built": "Hecho en Bangladés. En desarrollo temprano.",
 
-  "auth.loginTitle": "Entra en Paylix.",
+  "auth.loginTitle": "Entra en SwipPay.",
   "auth.loginIntro": "Tus dispositivos, tu actividad de pagos y tus claves API te esperan.",
   "auth.registerTitle": "Crea tu cuenta.",
   "auth.registerIntro":
-    "Una cuenta guarda tus dispositivos, tu actividad de pagos y tus claves API. Paylix está en desarrollo temprano.",
+    "Una cuenta guarda tus dispositivos, tu actividad de pagos y tus claves API. SwipPay está en desarrollo temprano.",
   "auth.email": "Correo",
   "auth.password": "Contraseña",
   "auth.hint": "Usa al menos 12 caracteres. No se muestra nada dos veces.",
@@ -160,7 +160,7 @@ export const es: Dict = {
   "auth.create": "Crear cuenta",
   "auth.signin": "Entrar",
   "auth.haveAccount": "¿Ya tienes cuenta? ",
-  "auth.newHere": "¿Eres nuevo en Paylix? ",
+  "auth.newHere": "¿Eres nuevo en SwipPay? ",
   "auth.createLink": "Crear una cuenta",
   "auth.personalSection": "Datos personales",
   "auth.businessSection": "Datos del negocio",
@@ -261,10 +261,10 @@ export const es: Dict = {
   "auth.verifyHeading": "Verifica tu correo.",
   "auth.verifyTitle": "Verificando tu correo…",
   "auth.verifyIntro":
-    "Verificarlo permite que Paylix te envíe restablecimientos. Hasta entonces, una contraseña olvidada no se puede recuperar.",
+    "Verificarlo permite que SwipPay te envíe restablecimientos. Hasta entonces, una contraseña olvidada no se puede recuperar.",
   "auth.verifyCodeIntro": "Escribe el correo y el código de seis dígitos del mensaje.",
   "auth.verifyCodeSubmit": "Verificar con el código",
   "auth.verifyLinkProblem": "Este enlace no vale o ha caducado. Prueba con el código del correo.",
-  "auth.verifyDone": "Tu correo está verificado. Paylix ya puede escribirte sobre esta cuenta.",
+  "auth.verifyDone": "Tu correo está verificado. SwipPay ya puede escribirte sobre esta cuenta.",
   "auth.openDashboard": "Abrir el panel",
 };

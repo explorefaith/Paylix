@@ -58,7 +58,7 @@ export function PairPhonePanel() {
     <div className="stack">
       <Panel
         title="Pair a phone"
-        description="The phone that receives your payment messages. It reads them, signs them, and uploads them — Paylix never asks for your provider password."
+        description="The phone that receives your payment messages. It reads them, signs them, and uploads them — SwipPay never asks for your provider password."
       >
         <ErrorLine message={error} />
         {pairing ? (
@@ -91,7 +91,7 @@ export function PairPhonePanel() {
       <Panel title="How to pair" description="Three steps, in the app on the phone.">
         <ol className="steps-list">
           <li>
-            <strong>Install Paylix</strong> on the phone that gets your payment SMS, and allow SMS and notification
+            <strong>Install SwipPay</strong> on the phone that gets your payment SMS, and allow SMS and notification
             access.
           </li>
           <li>

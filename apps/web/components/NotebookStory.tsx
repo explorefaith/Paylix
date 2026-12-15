@@ -6,7 +6,7 @@ const steps = [
   "Pair your phone with a one-time code.",
   "Allow the senders you trust.",
   "A payment SMS arrives; OTPs and PINs are dropped on the phone.",
-  "Paylix reads the amount and TrxID.",
+  "SwipPay reads the amount and TrxID.",
   "Your store checks before it ships.",
 ];
 

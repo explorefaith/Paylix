@@ -1,9 +1,9 @@
-/*! Paylix hosted checkout — embed snippet.
+/*! SwipPay hosted checkout — embed snippet.
  *
  * A merchant pastes one script tag and a few lines:
  *
- *   <script src="https://paylix.example/paylix.js"></script>
- *   <button onclick="PaylixCheckout.open({ key: 'pk_...', amount: 125000, orderId: 'A-1021' })">
+ *   <script src="https://swippay.example/swippay.js"></script>
+ *   <button onclick="SwipPayCheckout.open({ key: 'pk_...', amount: 125000, orderId: 'A-1021' })">
  *     Pay ৳1,250.00
  *   </button>
  *
@@ -17,13 +17,13 @@
  * keep even that off the page, create the session from your own server with the
  * same key and pass the link it returns:
  *
- *   PaylixCheckout.open({ url: session.checkout_url })
+ *   SwipPayCheckout.open({ url: session.checkout_url })
  *
  * Either way the checkout runs in its own frame or window, and the page learns
  * the outcome through onResult. Nothing else on the page is touched.
  *
  * The page needs to allow this: a Content-Security-Policy on your shop has to
- * include `script-src https://paylix.example` and `frame-src https://paylix.example`.
+ * include `script-src https://swippay.example` and `frame-src https://swippay.example`.
  */
 (function () {
   "use strict";
@@ -41,16 +41,16 @@
 
   function fail(options, message) {
     if (typeof options.onError === "function") options.onError({ message: message });
-    else if (window.console && window.console.error) window.console.error("[Paylix] " + message);
+    else if (window.console && window.console.error) window.console.error("[SwipPay] " + message);
   }
 
   function problemWith(options) {
-    if (!options || typeof options !== "object") return "PaylixCheckout.open needs an options object";
+    if (!options || typeof options !== "object") return "SwipPayCheckout.open needs an options object";
     if (options.url) {
       return typeof options.url === "string" && options.url.length > 0 ? "" : "url must be a checkout link";
     }
     if (typeof options.key !== "string" || options.key.indexOf("pk_") !== 0) {
-      return "PaylixCheckout.open needs a publishable key (pk_...) or a checkout url";
+      return "SwipPayCheckout.open needs a publishable key (pk_...) or a checkout url";
     }
     if (typeof options.orderId !== "string" || options.orderId.length < 1 || options.orderId.length > 64) {
       return "orderId must be 1 to 64 characters";
@@ -74,11 +74,11 @@
     }).then(function (response) {
       return response.json().then(
         function (data) {
-          if (!response.ok) throw new Error((data && data.error) || "Paylix refused to open a checkout");
+          if (!response.ok) throw new Error((data && data.error) || "SwipPay refused to open a checkout");
           return data;
         },
         function () {
-          throw new Error("Paylix answered with something that was not a checkout");
+          throw new Error("SwipPay answered with something that was not a checkout");
         },
       );
     });
@@ -91,7 +91,7 @@
   }
 
   /* The modal is built with inline styles so that a shop does not have to adopt
-     Paylix's CSS to sell through it. */
+     SwipPay's CSS to sell through it. */
   var OVERLAY_STYLE = [
     "position:fixed",
     "inset:0",
@@ -184,9 +184,9 @@
 
     function showModal(url) {
       overlay = document.createElement("div");
-      overlay.id = "paylix-checkout-overlay";
+      overlay.id = "swippay-checkout-overlay";
       overlay.setAttribute("role", "dialog");
-      overlay.setAttribute("aria-label", "Paylix checkout");
+      overlay.setAttribute("aria-label", "SwipPay checkout");
       overlay.style.cssText = OVERLAY_STYLE;
 
       var panel = document.createElement("div");
@@ -200,9 +200,9 @@
       close.addEventListener("click", teardown);
 
       frame = document.createElement("iframe");
-      frame.id = "paylix-checkout-frame";
+      frame.id = "swippay-checkout-frame";
       frame.src = url;
-      frame.title = "Paylix checkout";
+      frame.title = "SwipPay checkout";
       frame.style.cssText = FRAME_STYLE;
 
       panel.appendChild(close);
@@ -220,7 +220,7 @@
       if (options.mode === "popup") {
         popup = window.open(
           url,
-          "paylix-checkout",
+          "swippay-checkout",
           "width=460,height=720,menubar=no,toolbar=no,location=no,status=no",
         );
       }
@@ -237,13 +237,13 @@
       createSession(options).then(
         function (data) {
           if (!data || !data.checkout_url || !data.token) {
-            fail(options, "Paylix did not return a checkout link");
+            fail(options, "SwipPay did not return a checkout link");
             return;
           }
           ready(data.checkout_url, data.token);
         },
         function (error) {
-          fail(options, (error && error.message) || "Could not reach Paylix");
+          fail(options, (error && error.message) || "Could not reach SwipPay");
         },
       );
     }
@@ -251,5 +251,5 @@
     return { close: teardown };
   }
 
-  window.PaylixCheckout = { open: open, version: "0.4.0" };
+  window.SwipPayCheckout = { open: open, version: "0.4.0" };
 })();

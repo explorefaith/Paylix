@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesize the Paylix reel soundtrack (stdlib only): felt-piano-ish arpeggio
+"""Synthesize the SwipPay reel soundtrack (stdlib only): felt-piano-ish arpeggio
 melody + soft pad, pencil scratches, paper whooshes, phone blip, stamp thud."""
 import wave, struct, math, random, os
 

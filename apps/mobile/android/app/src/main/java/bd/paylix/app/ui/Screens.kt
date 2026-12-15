@@ -70,9 +70,9 @@ fun OnboardingScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PaylixMark(26, palette.ink)
+            SwipPayMark(26)
             Spacer(Modifier.width(10.dp))
-            Text("Paylix", style = MaterialTheme.typography.titleLarge, color = palette.ink)
+            Text("SwipPay", style = MaterialTheme.typography.titleLarge, color = palette.ink)
         }
         Spacer(Modifier.height(36.dp))
         Text(
@@ -82,12 +82,12 @@ fun OnboardingScreen(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Paylix reads allowed bKash and Nagad SMS on this phone and shows the result in your dashboard. It never holds or moves money.",
+            "SwipPay reads allowed bKash and Nagad SMS on this phone and shows the result in your dashboard. It never holds or moves money.",
             style = MaterialTheme.typography.bodyLarge,
             color = palette.inkSoft,
         )
         Spacer(Modifier.height(22.dp))
-        PaylixCard(Modifier.fillMaxWidth()) {
+        SwipPayCard(Modifier.fillMaxWidth()) {
             FactRow(Icons.Filled.Sms, "Allowed senders only", "Only senders you allow are read. Everything else stays untouched.")
             Spacer(Modifier.height(14.dp))
             FactRow(Icons.Filled.Shield, "OTP and PIN dropped", "Sensitive messages are dropped on this phone. They are never sent.")
@@ -121,7 +121,7 @@ fun OnboardingScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "Paylix is independent and not affiliated with bKash or Nagad. It never holds or moves money.",
+            "SwipPay is independent and not affiliated with bKash or Nagad. It never holds or moves money.",
             style = MaterialTheme.typography.bodySmall,
             color = palette.inkSoft,
         )
@@ -234,7 +234,7 @@ fun PairingScreen(
             Text("Connect this phone\nto your store.", style = MaterialTheme.typography.displayMedium, color = palette.ink)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Scan the QR code from your Paylix dashboard, or type the one-time code. It expires after five minutes.",
+                "Scan the QR code from your SwipPay dashboard, or type the one-time code. It expires after five minutes.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.inkSoft,
             )
@@ -398,10 +398,10 @@ fun HomeScreen(
                     Text(greeting(), style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
                     Text(state.config.deviceName, style = MaterialTheme.typography.headlineMedium, color = palette.ink)
                 }
-                PaylixMark(34, palette.ink)
+                SwipPayMark(34)
             }
             Spacer(Modifier.height(18.dp))
-            PaylixCard(Modifier.fillMaxWidth(), color = if (ready && state.running) palette.night else palette.surface) {
+            SwipPayCard(Modifier.fillMaxWidth(), color = if (ready && state.running) palette.night else palette.surface) {
                 val fg = if (ready && state.running) palette.surface else palette.ink
                 val sub = if (ready && state.running) palette.surface.copy(alpha = 0.85f) else palette.inkSoft
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,7 +555,7 @@ fun HomeScreen(
             Spacer(Modifier.height(20.dp))
             SectionHeading("Account and device", null)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 InfoLine("Connected merchant", summary?.merchantEmail ?: "Signed in on this phone")
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(vertical = 8.dp))
                 InfoLine("Registered device", summary?.deviceName?.takeIf { it.isNotEmpty() } ?: state.config.deviceName)
@@ -595,7 +595,7 @@ fun HomeScreen(
             }
         } else {
             item {
-                PaylixCard(Modifier.fillMaxWidth()) {
+                SwipPayCard(Modifier.fillMaxWidth()) {
                     state.recent.forEachIndexed { index, msg ->
                         if (index > 0) HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 68.dp))
                         MessageTile(msg) { onOpenMessage(msg) }
@@ -604,7 +604,7 @@ fun HomeScreen(
             }
             item {
                 Spacer(Modifier.height(20.dp))
-                PaylixCard(Modifier.fillMaxWidth(), color = palette.tint) {
+                SwipPayCard(Modifier.fillMaxWidth(), color = palette.tint) {
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(Icons.Filled.Lock, contentDescription = null, tint = palette.inkSoft, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
@@ -741,7 +741,7 @@ fun MessagesScreen(state: DeviceState, onOpenMessage: (PaymentMessage) -> Unit) 
             )
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Auto }) {
-                PaylixCard(Modifier.fillMaxWidth()) {
+                SwipPayCard(Modifier.fillMaxWidth()) {
                     visible.forEachIndexed { index, msg ->
                         if (index > 0) HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 68.dp))
                         MessageTile(msg) { onOpenMessage(msg) }
@@ -758,7 +758,7 @@ fun MessageDetailScreen(message: PaymentMessage, state: DeviceState, onBack: () 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar("Payment message", onBack)
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ProviderBadge(message.provider, 44)
                     Spacer(Modifier.width(12.dp))
@@ -806,7 +806,7 @@ fun ServiceScreen(state: DeviceState, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar("Notifications & service", onBack)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(if (ready) (if (state.running) palette.pine else palette.bronze) else palette.clay)
                     Spacer(Modifier.width(9.dp))
@@ -832,7 +832,7 @@ fun ServiceScreen(state: DeviceState, onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("Permissions", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 PermissionTile(Icons.Filled.Sms, "Receive SMS", "Reads messages from allowed senders only.", state.permissions?.sms)
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
                 PermissionTile(Icons.Filled.Notifications, "Notifications", "Android needs this to show the ongoing service.", state.permissions?.notifications)
@@ -855,14 +855,14 @@ fun ServiceScreen(state: DeviceState, onBack: () -> Unit) {
             StepRow("1", "An SMS arrives from a sender you allowed.")
             StepRow("2", "An OTP or PIN match is dropped on this phone.")
             StepRow("3", "The message waits in an encrypted local queue.")
-            StepRow("4", "Paylix signs the upload and retries while offline.")
+            StepRow("4", "SwipPay signs the upload and retries while offline.")
             Spacer(Modifier.height(18.dp))
-            PaylixCard(Modifier.fillMaxWidth(), color = palette.tint) {
+            SwipPayCard(Modifier.fillMaxWidth(), color = palette.tint) {
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Filled.Visibility, contentDescription = null, tint = palette.inkSoft, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "The foreground service is always visible in the notification shade. Paylix has no hidden mode. Pausing stops forwarding but keeps the phone paired.",
+                        "The foreground service is always visible in the notification shade. SwipPay has no hidden mode. Pausing stops forwarding but keeps the phone paired.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSoft,
                     )
@@ -911,7 +911,7 @@ fun AccountScreen(state: DeviceState, onDisconnected: () -> Unit, onBack: () -> 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopBar("This phone", onBack)
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Paired device", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
@@ -928,7 +928,7 @@ fun AccountScreen(state: DeviceState, onDisconnected: () -> Unit, onBack: () -> 
             Spacer(Modifier.height(20.dp))
             Text("Connection", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 InfoRow("Server", host)
                 HorizontalDivider(color = palette.line)
                 InfoRow("Device ID", shortId)
@@ -941,7 +941,7 @@ fun AccountScreen(state: DeviceState, onDisconnected: () -> Unit, onBack: () -> 
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "The device secret is stored in the Android Keystore and signs each upload. It is never shown here. Revoke this phone from your Paylix dashboard to stop its requests immediately.",
+                "The device secret is stored in the Android Keystore and signs each upload. It is never shown here. Revoke this phone from your SwipPay dashboard to stop its requests immediately.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSoft,
             )
@@ -962,7 +962,7 @@ fun AccountScreen(state: DeviceState, onDisconnected: () -> Unit, onBack: () -> 
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Disconnect this phone?") },
-            text = { Text("The secret and queue on this phone will be deleted. Your Paylix account history stays on the server.") },
+            text = { Text("The secret and queue on this phone will be deleted. Your SwipPay account history stays on the server.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
@@ -1008,7 +1008,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text("Stored on this phone", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Text(
                     "Your device secret, the encrypted queue and payment history stay on this phone. The secret is encrypted with the Android Keystore.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -1018,7 +1018,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("App lock", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Text(
                     when {
                         biometricOn && hasPin -> "The app opens locked and accepts your fingerprint or face, with the PIN as the fallback. Payment SMS still arrive in the background."
@@ -1077,9 +1077,9 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("What leaves the phone", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Text(
-                    "Only a payment message from an allowed sender is signed and sent, with the device ID. Paylix does not send your contacts, location, other SMS or app usage.",
+                    "Only a payment message from an allowed sender is signed and sent, with the device ID. SwipPay does not send your contacts, location, other SMS or app usage.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.inkSoft,
                 )
@@ -1095,7 +1095,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("Local history", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
             Spacer(Modifier.height(8.dp))
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Text(
                     "${state.messages.size} payment message${if (state.messages.size == 1) "" else "s"} stored on this phone.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -1120,7 +1120,7 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = palette.inkMute, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Unpairing this phone deletes the secret and the queue. Your Paylix account history stays on the server.",
+                    "Unpairing this phone deletes the secret and the queue. Your SwipPay account history stays on the server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSoft,
                 )
@@ -1133,18 +1133,18 @@ fun SecurityScreen(state: DeviceState, onBack: () -> Unit) {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TopBar("About Paylix", onBack)
+        TopBar("About SwipPay", onBack)
         Column(Modifier.padding(horizontal = 20.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                PaylixMark(64, palette.ink)
+                SwipPayMark(64)
                 Spacer(Modifier.height(14.dp))
-                Text("Paylix", style = MaterialTheme.typography.displayMedium, color = palette.ink)
+                Text("SwipPay", style = MaterialTheme.typography.displayMedium, color = palette.ink)
                 Spacer(Modifier.height(4.dp))
                 Text(AppInfo.VERSION_LABEL, style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
             }
             Spacer(Modifier.height(28.dp))
             Text(
-                "Payment verification for sellers in Bangladesh. Paylix reads payment SMS from senders you choose, so your store can confirm an order without you checking your phone.",
+                "Payment verification for sellers in Bangladesh. SwipPay reads payment SMS from senders you choose, so your store can confirm an order without you checking your phone.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = palette.inkSoft,
             )
@@ -1156,18 +1156,18 @@ fun AboutScreen(onBack: () -> Unit) {
             PointRow("Keeps a signed, encrypted queue when the network drops.")
             PointRow("Shows the forwarding result for every payment message.")
             Spacer(Modifier.height(24.dp))
-            PaylixCard(Modifier.fillMaxWidth(), color = palette.tint) {
+            SwipPayCard(Modifier.fillMaxWidth(), color = palette.tint) {
                 Text("Independence", style = MaterialTheme.typography.titleSmall, color = palette.ink)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Paylix is independent and not affiliated with bKash or Nagad. It never holds or moves money, and a forwarded SMS is not proof of settlement by itself.",
+                    "SwipPay is independent and not affiliated with bKash or Nagad. It never holds or moves money, and a forwarded SMS is not proof of settlement by itself.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSoft,
                 )
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                "Support and account details are on your Paylix dashboard. Revoking this phone there stops its uploads immediately.",
+                "Support and account details are on your SwipPay dashboard. Revoking this phone there stops its uploads immediately.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSoft,
             )
@@ -1211,7 +1211,7 @@ fun SettingsScreen(
         Entry(Icons.Filled.Notifications, "Notifications & service", if (state.running) "Forwarding on · ${state.queued} waiting" else "Forwarding paused", onOpenService),
         Entry(Icons.Filled.Sms, "SMS Configuration", "${state.senders.count { it.active }} trusted sender${if (state.senders.count { it.active } == 1) "" else "s"}", onOpenSmsConfig),
         Entry(Icons.Filled.Shield, "Security & privacy", "What this phone stores and sends", onOpenSecurity),
-        Entry(Icons.Filled.Info, "About Paylix", "Version, independence and support", onOpenAbout),
+        Entry(Icons.Filled.Info, "About SwipPay", "Version, independence and support", onOpenAbout),
         Entry(Icons.Filled.PhoneAndroid, "This phone", state.config.deviceName, onOpenAccount),
     )
     val query = search.trim().lowercase()
@@ -1231,7 +1231,7 @@ fun SettingsScreen(
         )
         Spacer(Modifier.height(20.dp))
         if (query.isEmpty()) {
-            PaylixCard(Modifier.fillMaxWidth(), onTap = onOpenAccount) {
+            SwipPayCard(Modifier.fillMaxWidth(), onTap = onOpenAccount) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(palette.bronzeSoft),
@@ -1262,7 +1262,7 @@ fun SettingsScreen(
         if (visible.isEmpty()) {
             EmptyState(Icons.Filled.SearchOff, "No setting found", "Try a different word, such as SMS, security or phone.")
         } else {
-            PaylixCard(Modifier.fillMaxWidth()) {
+            SwipPayCard(Modifier.fillMaxWidth()) {
                 Column {
                     visible.forEachIndexed { index, entry ->
                         if (index > 0) HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
@@ -1293,7 +1293,7 @@ fun MoreScreen(
         Spacer(Modifier.height(4.dp))
         Text("Your phone, your data, your account.", style = MaterialTheme.typography.bodySmall, color = palette.inkSoft)
         Spacer(Modifier.height(20.dp))
-        PaylixCard(Modifier.fillMaxWidth(), onTap = onOpenAccount) {
+        SwipPayCard(Modifier.fillMaxWidth(), onTap = onOpenAccount) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ProviderBadge("bkash", 38)
                 Spacer(Modifier.width(10.dp))
@@ -1318,21 +1318,21 @@ fun MoreScreen(
         Spacer(Modifier.height(26.dp))
         Text("Sending", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
         Spacer(Modifier.height(8.dp))
-        PaylixCard(Modifier.fillMaxWidth()) {
+        SwipPayCard(Modifier.fillMaxWidth()) {
             Column {
-                SettingTile(Icons.Filled.Sms, "SMS Configuration", "Choose which payment message sources Paylix monitors") { onOpenSmsConfig() }
+                SettingTile(Icons.Filled.Sms, "SMS Configuration", "Choose which payment message sources SwipPay monitors") { onOpenSmsConfig() }
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
-                SettingTile(Icons.Filled.FilterAlt, "What Paylix filters out", "OTP, PIN and unknown senders") { showFilter = true }
+                SettingTile(Icons.Filled.FilterAlt, "What SwipPay filters out", "OTP, PIN and unknown senders") { showFilter = true }
             }
         }
         Spacer(Modifier.height(24.dp))
         Text("App", style = MaterialTheme.typography.labelMedium, color = palette.inkSoft)
         Spacer(Modifier.height(8.dp))
-        PaylixCard(Modifier.fillMaxWidth()) {
+        SwipPayCard(Modifier.fillMaxWidth()) {
             Column {
                 SettingTile(Icons.Filled.Shield, "Security & privacy", "Stored data and local history") { onOpenSecurity() }
                 HorizontalDivider(color = palette.line, modifier = Modifier.padding(start = 50.dp))
-                SettingTile(Icons.Filled.Info, "About Paylix", AppInfo.VERSION_LABEL) { onOpenAbout() }
+                SettingTile(Icons.Filled.Info, "About SwipPay", AppInfo.VERSION_LABEL) { onOpenAbout() }
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -1343,7 +1343,7 @@ fun MoreScreen(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Paylix is independent and not affiliated with bKash or Nagad. It never holds or moves money.",
+            "SwipPay is independent and not affiliated with bKash or Nagad. It never holds or moves money.",
             style = MaterialTheme.typography.bodySmall,
             color = palette.inkSoft,
             textAlign = TextAlign.Center,
@@ -1361,7 +1361,7 @@ fun MoreScreen(
                 FilterLine(Icons.AutoMirrored.Filled.Article, "Message text", "Only amount, TrxID, reference and sender are kept in local history.")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "The sender list is checked on this phone and again on the Paylix server.",
+                    "The sender list is checked on this phone and again on the SwipPay server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSoft,
                 )

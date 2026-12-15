@@ -137,7 +137,7 @@ export function TeamPanel({ role }: { role: string }) {
 
       <Panel
         title="Invite someone"
-        description="There is no mailer, so Paylix mints a one-time code you pass to them yourself. It lasts seven days and works once."
+        description="There is no mailer, so SwipPay mints a one-time code you pass to them yourself. It lasts seven days and works once."
       >
         {canManage ? (
           <form className="inline-form" onSubmit={invite}>

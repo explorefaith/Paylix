@@ -57,7 +57,7 @@ PAYLIX_SMTP_HOST=smtp.gmail.com
 PAYLIX_SMTP_PORT=587
 PAYLIX_SMTP_USERNAME=you@gmail.com
 PAYLIX_SMTP_PASSWORD=            # an app password, not your account password
-PAYLIX_MAIL_FROM=Paylix <you@gmail.com>
+PAYLIX_MAIL_FROM=SwipPay <you@gmail.com>
 ```
 
 Generate the app password in your mail provider's security settings and put it only in the host's
@@ -92,8 +92,8 @@ docker compose exec api /app/seed
 
 The seed creates a demo merchant and fake data. It prints:
 
-- Email: `demo@paylix.test`
-- Password: `paylix-demo-password`
+- Email: `demo@swippay.test`
+- Password: `swippay-demo-password`
 - API key: `plx_demo_DEV_ONLY_KEY_do_not_use_in_production`
 - Device secret: `demo-device-secret-do-not-use-in-production`
 
@@ -198,7 +198,7 @@ cd apps/mobile/android
 ./gradlew :app:assembleDebug
 ```
 
-Point the app at the API. The default server is `https://verify-paylix.vercel.app/backend`. During pairing you can change the server URL on the pair screen. A local emulator reaches the host at `10.0.2.2` (`http://10.0.2.2:8080`).
+Point the app at the API. The default server is `https://swippay.vercel.app/backend`. During pairing you can change the server URL on the pair screen. A local emulator reaches the host at `10.0.2.2` (`http://10.0.2.2:8080`).
 
 For a phone on the same network, use the host's LAN URL and set a matching
 `PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The release Android network security
@@ -219,7 +219,7 @@ file. After packaging, `scripts/build-apk.sh` runs `scripts/verify-apk-signature
 APK whose signer does not match `expectedCertSha256`; the first run prints the actual fingerprint for
 you to record.
 
-The published APK is signed with the release key `CN=Paylix, O=Paylix, C=BD`
+The published APK is signed with the release key `CN=SwipPay, O=SwipPay, C=BD`
 (SHA-256 `075dff525e9faead593bd60606449dfae21981f7d4ac2d22a45ff8945d3a3df5`). Keep that keystore and
 its passwords: losing them means every future update has to be installed after an uninstall, and no
 build signed with a different key can ever update an installed one.
@@ -227,14 +227,14 @@ build signed with a different key can ever update an installed one.
 `android/key.properties` (gitignored) looks like:
 
 ```properties
-storeFile=/home/<you>/.cache/paylix-keys/paylix-release.jks
+storeFile=/home/<you>/.cache/swippay-keys/swippay-release.jks
 storePassword=…
 keyAlias=…
 keyPassword=…
 expectedCertSha256=…   # lowercase hex, no colons; verify-apk-signature.sh needs it
 ```
 
-The app's server address defaults to the site proxy, `https://verify-paylix.vercel.app/backend`, and
+The app's server address defaults to the site proxy, `https://swippay.vercel.app/backend`, and
 can be changed on the pairing screen under **Server address**. An emulator can reach a local API at
 `ApiConfig.EMULATOR_URL` (`http://10.0.2.2:8080`), which is also the only cleartext host the manifest
 permits. Never ship `10.0.2.2` as the default: a real phone cannot reach it, so pairing fails with
@@ -321,7 +321,7 @@ Both variables are in `.env.example` and `.env.production.example`.
 
 - `GET /health` returns database status and the last tick of the webhook, alert and retention
   workers. Use it as the readiness check and alert when it fails.
-- `go run ./cmd/paylix-admin ops` (or the built binary) shows migration, table and worker counters.
+- `go run ./cmd/swippay-admin ops` (or the built binary) shows migration, table and worker counters.
 - Other admin commands: `list-members`, `verify-email <email>`, `revoke-sessions <email>` and
   `reset-totp <email>`. Every change writes an audit row with `actor_type='admin'`.
 

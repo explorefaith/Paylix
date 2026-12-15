@@ -1,8 +1,8 @@
-# Paylix — Promotional Motion Reel · Creative Brief
+# SwipPay — Promotional Motion Reel · Creative Brief
 
-**Deliverable:** `paylix-reel-1080x1920.mp4` — 1080×1920 vertical, 30 fps, 21.0 s, H.264 + AAC,
+**Deliverable:** `swippay-reel-1080x1920.mp4` — 1080×1920 vertical, 30 fps, 21.0 s, H.264 + AAC,
 burned-in captions (sound-off safe), gentle synthesized music + SFX. Made for Reels / TikTok / Shorts.
-**Status of product claims:** Paylix is an early-development preview. The reel is demonstrative only —
+**Status of product claims:** SwipPay is an early-development preview. The reel is demonstrative only —
 no testimonials, counts, or launch claims. All data shown is the labeled example (`FAKE12345A`).
 
 ## Concept (locked by design panel)
@@ -60,9 +60,9 @@ value size (verified in frames).
 | 0.0–3.5 | Cold open | “Looks paid. Is it *real* — before you ship?”; ruled page writes itself; phone outline + taped SMS card (full example SMS, large) drops in; “Example” chip |
 | 3.5–8.0 | Highlight sweep | Pen underlines amount, then TrxID; spans lift with pale wash; sentence dims to context. Caption: “A customer says they paid.” |
 | 8.0–12.5 | Lineage Morph | Values arc onto ledger rows: Amount ৳1,250.00 · TrxID FAKE12345A · Sender 01700000000 · Reference order-8; ghost sentence behind; margin note “stays on your phone.” |
-| 12.5–16.0 | Store check + stamp | Rows condense to “✓ verified” pill; caption “The store asks: is this payment real?”; **VERIFIED stamp slams**; muted chips: not_found · amount_mismatch · already_used; “Paylix never holds your money.” |
+| 12.5–16.0 | Store check + stamp | Rows condense to “✓ verified” pill; caption “The store asks: is this payment real?”; **VERIFIED stamp slams**; muted chips: not_found · amount_mismatch · already_used; “SwipPay never holds your money.” |
 | 16.0–18.5 | Privacy (calmest beat) | Phone-with-check glyph; OTP·PIN struck through; “Reads only bKash / Nagad payment SMS. OTP / PIN dropped on-device — never uploaded.” + never-holds-money line |
-| 18.5–21.0 | End card | P+check logo draws itself; “Paylix”; tiny VERIFIED stamp; “Know the payment is real, before you ship.”; “Early preview · Example data · Not affiliated with bKash or Nagad” |
+| 18.5–21.0 | End card | P+check logo draws itself; “SwipPay”; tiny VERIFIED stamp; “Know the payment is real, before you ship.”; “Early preview · Example data · Not affiliated with bKash or Nagad” |
 
 ## Audio (synthesized, sound-off-first)
 All meaning is burned in; audio is a gentle second layer, no voiceover. Felt-piano-style arpeggio

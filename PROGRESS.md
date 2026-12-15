@@ -1,4 +1,4 @@
-# Paylix progress
+# SwipPay progress
 
 ## Plan
 
@@ -90,21 +90,21 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
 
 ### Release (0.3.0)
 
-- The signed release APK (versionCode 3, versionName 0.3.0, signed with the release key `CN=Paylix`) is published as
-  `Paylix 0.3.0`, with the asset named `paylix.apk` (46,397,261 bytes,
+- The signed release APK (versionCode 3, versionName 0.3.0, signed with the release key `CN=SwipPay`) is published as
+  `SwipPay 0.3.0`, with the asset named `swippay.apk` (46,397,261 bytes,
   sha256 `d3b6bac00765c91ad29755aae6f87f8414d27d6ffe0dee6f4a3b0d26ccb957ae`).
-  `https://github.com/explorefaith/Paylix/releases/latest/download/paylix.apk` returns it as `paylix.apk`, so the
+  `https://github.com/explorefaith/SwipPay/releases/latest/download/swippay.apk` returns it as `swippay.apk`, so the
   website's download link now resolves to 0.3.0.
-- The site already points at that URL (`apps/web/next.config.ts` and `vercel.json` redirect `/download/paylix.apk`), so no
+- The site already points at that URL (`apps/web/next.config.ts` and `vercel.json` redirect `/download/swippay.apk`), so no
   web change was needed for the release.
-- The site is hosted on Vercel (`https://verify-paylix.vercel.app`) and already serves the release:
-  `https://verify-paylix.vercel.app/download/paylix.apk` returns `307` to the `latest` release asset, which is the
-  0.3.0 `paylix.apk`. A separate `freebuff.site` deployment of an earlier build was answering 404; it is not the
+- The site is hosted on Vercel (`https://swippay.vercel.app`) and already serves the release:
+  `https://swippay.vercel.app/download/swippay.apk` returns `307` to the `latest` release asset, which is the
+  0.3.0 `swippay.apk`. A separate `freebuff.site` deployment of an earlier build was answering 404; it is not the
   public site and its configuration and build output have been removed from the project.
 
 ## Workspace, roles, two-factor and the payment dashboard
 
-The requested design: a Stripe-quality post-login workspace for a business owner. Paylix stays
+The requested design: a Stripe-quality post-login workspace for a business owner. SwipPay stays
 verification-only — it never holds or moves money — so there are no plans, invoices or payouts. Full API
 detail is in `docs/api.md`; the search/paging limitation is in `docs/monitoring.md`.
 
@@ -170,14 +170,14 @@ afterwards either, so `/v1/verify` answered `not_found` for every real payment. 
 pairings on the live account date from the 0.2.0 build and are both revoked, which is why the dashboard
 reported `no_device`.
 
-- `ApiConfig.DEFAULT_URL` is the production proxy, `https://verify-paylix.vercel.app/backend` again, and
+- `ApiConfig.DEFAULT_URL` is the production proxy, `https://swippay.vercel.app/backend` again, and
   the emulator address is a separate `ApiConfig.EMULATOR_URL` used only for local work.
 - The pairing screen shows the address under **Server address** and validates it, so a wrong or moved
   server is fixable from the app instead of needing another build.
-- Published as **Paylix 0.3.1** (versionCode 4, versionName 0.3.1) with the asset named `paylix.apk`,
+- Published as **SwipPay 0.3.1** (versionCode 4, versionName 0.3.1) with the asset named `swippay.apk`,
   46,397,261 bytes, sha256 `be4f52f8ef635414879d9980020dc72a1d5266bd7e5867676534c562445d613b`, signed
-  with the same `CN=Paylix` key as 0.3.0, so it installs as a normal update. It is the latest release, so
-  `https://verify-paylix.vercel.app/download/paylix.apk` serves it.
+  with the same `CN=SwipPay` key as 0.3.0, so it installs as a normal update. It is the latest release, so
+  `https://swippay.vercel.app/download/swippay.apk` serves it.
 - `docs/setup.md` now records how release signing actually works (`android/key.properties` when present,
   otherwise the debug key) and that `10.0.2.2` must never be a release default.
 
@@ -203,7 +203,7 @@ accident.
 - The Kotlin client now signs the path after the configured base.
 - The device middleware logs which check failed while keeping the reply deliberately vague, because a wrong
   clock and a wrong signed path are indistinguishable from the app.
-- Published as **Paylix 0.3.2** (versionCode 5), signed with the same key, sha256
+- Published as **SwipPay 0.3.2** (versionCode 5), signed with the same key, sha256
   `24306d323bdab21daff9199b214cb627ea4a13989824642dd699202052ab287c`.
 
 ## Sender sync, the inbox import and the provider marks (0.3.3)
@@ -325,8 +325,8 @@ Tk 10,000 order.
 
 ## Hosted checkout and printable receipt
 
-The second half of the checkout work: a shop can now put Paylix's own payment window on its page,
-instead of collecting the TrxID itself. The buyer pays, types the TrxID from the SMS into Paylix's
+The second half of the checkout work: a shop can now put SwipPay's own payment window on its page,
+instead of collecting the TrxID itself. The buyer pays, types the TrxID from the SMS into SwipPay's
 window, and gets a receipt they can print or save as a PDF.
 
 The security model is one new idea: **a publishable key**. Until now every `plx_` key was
@@ -353,7 +353,7 @@ actually arrived, and a mismatch closes the session as `FAILED`.
 - `apps/web/app/checkout/[token]` is the public page: amount, provider choice, one TrxID field, then
   the outcome and the receipt. `@media print` prints the receipt alone, through the browser's own
   print-to-PDF, with no PDF library.
-- `apps/web/public/paylix.js` is the embed snippet: `PaylixCheckout.open({ key, amount, orderId })`,
+- `apps/web/public/swippay.js` is the embed snippet: `SwipPayCheckout.open({ key, amount, orderId })`,
   a modal by default or a popup, with `onResult`, `onOpen`, `onError`, `autoClose` and a `close()`
   handle. A blocked popup falls back to the modal.
 - `next.config.ts` overrides two headers for `/checkout/*` only: `frame-ancestors *` and
@@ -401,7 +401,7 @@ passed and watching it fail.
   print media emulated only the receipt is printed; and on a page served from a second origin the
   snippet opened the modal in an iframe, the buyer verified inside it, the parent page received
   `status: "verified"` through `postMessage`, and the modal closed itself.
-- `~/Desktop/paylix-checkout` gained a `/hosted` page that drives the same snippet, so the phone test
+- `~/Desktop/swippay-checkout` gained a `/hosted` page that drives the same snippet, so the phone test
   can use the hosted path once the site deployment carries it.
 
 ### Deployed
@@ -411,10 +411,10 @@ Pushed to `main` and both hosts rebuilt. Checked on the live site and API withou
 404; `GET /v1/checkout/sessions/<unknown>` answers 404 rather than 500, which is only possible if the
 API's startup migration created `checkout_sessions`; `/checkout/<token>` is served with
 `frame-ancestors *` and `Cross-Origin-Opener-Policy: unsafe-none` while the rest of the site still
-sends `frame-ancestors 'none'`; the snippet's preflight answers 204; and `/paylix.js` is served.
+sends `frame-ancestors 'none'`; the snippet's preflight answers 204; and `/swippay.js` is served.
 
 The one step left is the phone test from the plan, which needs a real publishable key: create one in
-the dashboard's **API keys** panel, put it in `~/Desktop/paylix-checkout/.paylix-publishable-key`, and
+the dashboard's **API keys** panel, put it in `~/Desktop/swippay-checkout/.paylix-publishable-key`, and
 open `/hosted` on the phone against the live site.
 
 ## Sign-in and sign-up without the wait
@@ -559,8 +559,8 @@ way an attacker would and fixes what it finds.
    goroutine. Registration's verification mail got the same treatment, so sign-up does not wait for a
    relay either. The tests now poll a locked capture mailer instead of assuming a synchronous send.
 6. **`MAIL FROM` carried the display name.** The setup docs recommend
-   `PAYLIX_MAIL_FROM=Paylix <you@gmail.com>` so the From header reads well, but the mailer passed the
-   same string to `MAIL FROM`, producing `MAIL FROM:<Paylix <you@gmail.com>>` — a malformed command a
+   `PAYLIX_MAIL_FROM=SwipPay <you@gmail.com>` so the From header reads well, but the mailer passed the
+   same string to `MAIL FROM`, producing `MAIL FROM:<SwipPay <you@gmail.com>>` — a malformed command a
    relay rejects. The header keeps the name; the envelope now unwraps the bare address, with a test
    for the documented forms.
 
@@ -633,7 +633,7 @@ setup docs now include `expectedCertSha256`, without which the new publish check
     30-second lockout with a live countdown, and the correct PIN unlocks once the lockout ends. Failed attempts persist
     between attempts.
   - With a fingerprint enrolled on the emulator, first launch offers the phone's own biometric instead of a PIN. Enabling
-    it shows the system prompt titled "Unlock Paylix", a simulated fingerprint unlocks, and after a restart the gate
+    it shows the system prompt titled "Unlock SwipPay", a simulated fingerprint unlocks, and after a restart the gate
     prompts by itself. Cancelling the prompt leaves "Use PIN instead"; with an app PIN added, the keypad unlocks and
     offers "Use fingerprint or face".
   - The adaptive layout was checked at 320dp (compact, stacked actions) and 411dp (regular, inline actions).
@@ -647,8 +647,8 @@ setup docs now include `expectedCertSha256`, without which the new publish check
   - The PIN keypad jumped down when an error or lockout line appeared; the message now sits in a fixed slot.
   - A failed PIN check could leave the keypad permanently disabled; the busy flag is now cleared in `finally`.
 - `androidx.appcompat` is declared explicitly because the launch themes inherit from `Theme.AppCompat`.
-- Release 0.2.0 is published on GitHub with the signed APK attached as `paylix.apk`, and the site's
-  `/download/paylix.apk` redirects to the latest release asset (checked locally: `307` to the release URL). The APK is
+- Release 0.2.0 is published on GitHub with the signed APK attached as `swippay.apk`, and the site's
+  `/download/swippay.apk` redirects to the latest release asset (checked locally: `307` to the release URL). The APK is
   about 46 MB, so it is served from the release rather than bundled with the site.
 
 ## Environment limitations
@@ -688,7 +688,7 @@ local `improvements` branch (not pushed, not deployed).
   Merchant email alerts cover review-needed payments, new fraud events, offline phones and an
   optional daily summary. Settings → Alerts turns them on or off (default on).
 - **1.4 Integration samples.** `docs/integrations/node-verify-webhook.mjs` and
-  `docs/integrations/php-verify-webhook.php` verify `X-Paylix-Signature`. `docs/checkout.md` now has
+  `docs/integrations/php-verify-webhook.php` verify `X-SwipPay-Signature`. `docs/checkout.md` now has
   Node and PHP server-side checkout session samples. The Node sample was checked against a signed
   test delivery with the same HMAC construction as the server: valid delivery accepted, wrong
   signature rejected, stale timestamp rejected. PHP is not installed here, so the PHP sample was not
@@ -704,7 +704,7 @@ local `improvements` branch (not pushed, not deployed).
   `docs/decisions.md`.
 - **2.5 Reliability tools.** `/health` now reports database status and worker ticks.
   `scripts/backup.sh` and `scripts/restore-check.sh` were added (shell syntax checked; not run
-  because `pg_dump`/`pg_restore` are absent here). `cmd/paylix-admin` adds `ops`, `list-members`,
+  because `pg_dump`/`pg_restore` are absent here). `cmd/swippay-admin` adds `ops`, `list-members`,
   `verify-email`, `revoke-sessions` and `reset-totp`, audited as `admin`.
 - **2.6 Docs.** `docs/security.md`, `docs/setup.md`, `docs/api.md`, `docs/decisions.md`,
   `docs/checkout.md`, `.env.example` and `.env.production.example` updated.
@@ -718,7 +718,7 @@ local `improvements` branch (not pushed, not deployed).
 - **3.3 Manual refund records.** `refunds` table, `GET/POST /v1/transactions/{id}/refunds`, refund
   badge and form in Payments, `refunded_paisa` in the ledger. Integration test proves the reference
   is required, a full refund blocks a new order claim, and the transaction state does not change.
-- **3.4 WooCommerce plugin.** `integrations/woocommerce/` adds a settings page, a Pay with Paylix
+- **3.4 WooCommerce plugin.** `integrations/woocommerce/` adds a settings page, a Pay with SwipPay
   button, server-side session creation with the publishable key, polling and an order-status update
   on `VERIFIED`. `checkout.js` passes `node --check`. PHP is not installed here, so the plugin was
   not linted with `php -l` and no manual WordPress walk-through was done.

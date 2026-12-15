@@ -20,8 +20,8 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 # Standalone server looks for public/ next to server.js at repo-root depth
 # (apps/web/public) — Next copies it there in newer versions; mirror the
-# downloaded APK there too so /download/paylix.apk resolves in Docker.
-RUN mkdir -p apps/web/public/download && cp public/download/paylix.apk apps/web/public/download/paylix.apk 2>/dev/null || true
+# downloaded APK there too so /download/swippay.apk resolves in Docker.
+RUN mkdir -p apps/web/public/download && cp public/download/swippay.apk apps/web/public/download/swippay.apk 2>/dev/null || true
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0

@@ -38,7 +38,7 @@ export default function GlobalErrorPage({
           lineHeight: 1.6,
         }}
       >
-        <title>Something went wrong — Paylix</title>
+        <title>Something went wrong — SwipPay</title>
         <main
           style={{
             width: "100%",
@@ -50,7 +50,7 @@ export default function GlobalErrorPage({
             boxShadow: "0 20px 48px -30px rgba(58, 48, 36, 0.28)",
           }}
         >
-          <p style={{ margin: 0, color: "#8a5c33", fontWeight: 600, letterSpacing: "0.02em" }}>Paylix</p>
+          <p style={{ margin: 0, color: "#8a5c33", fontWeight: 600, letterSpacing: "0.02em" }}>SwipPay</p>
           <p
             style={{
               margin: "10px 0 0",

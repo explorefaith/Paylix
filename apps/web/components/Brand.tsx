@@ -9,20 +9,26 @@ export function Brand({ small = false }: { small?: boolean }) {
     <Link
       href="/"
       className={`brand${small ? " brand--small" : ""}`}
-      aria-label="Paylix home"
+      aria-label="SwipPay home"
       onClick={() => setRedraw((value) => value + 1)}
     >
       <svg
         key={redraw}
         className={redraw > 0 ? "brand-mark brand-mark--redraw" : "brand-mark"}
-        viewBox="0 0 48 48"
+        viewBox="56 60 724 480"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="44"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
         focusable="false"
       >
-        <path className="brand-stroke" pathLength="1" d="M11 41V7h13.5c8 0 12.5 4.2 12.5 11.2 0 7.3-5.1 11.6-12.9 11.6H11" />
-        <path className="brand-stroke brand-check" pathLength="1" d="M25.5 30.5l6.7 7.5L45 22" />
+        <path className="brand-stroke" pathLength="1" d="M412 167 L343 102 Q307 74 271 102 L107 263 Q76 298 107 333 L271 494 Q307 522 343 494 L566 273" />
+        <path className="brand-stroke" pathLength="1" d="M297 299 L497 103 Q534 74 571 103 L734 263 Q764 298 734 333 L571 494 Q534 522 497 494 L429 429" />
+        <path className="brand-stroke" pathLength="1" d="M470 260 L545 262 Q574 264 575 292 L580 371" />
       </svg>
-      <span className="brand-name">Paylix</span>
+      <span className="brand-name">SwipPay</span>
     </Link>
   );
 }

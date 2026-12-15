@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Paylix for WooCommerce
- * Description: Add a Paylix hosted-checkout button to an unpaid WooCommerce order and mark the order paid when Paylix verifies the payment.
+ * Plugin Name: SwipPay for WooCommerce
+ * Description: Add a SwipPay hosted-checkout button to an unpaid WooCommerce order and mark the order paid when SwipPay verifies the payment.
  * Version: 1.0.0
- * Author: Paylix
+ * Author: SwipPay
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  */
@@ -12,11 +12,11 @@ if (!defined('ABSPATH')) {
     exit; // Load only inside WordPress.
 }
 
-class Paylix_WooCommerce
+class SwipPay_WooCommerce
 {
-    const OPTION = 'paylix_woocommerce_settings';
-    const TOKEN_META = '_paylix_checkout_token';
-    const URL_META = '_paylix_checkout_url';
+    const OPTION = 'swippay_woocommerce_settings';
+    const TOKEN_META = '_swippay_checkout_token';
+    const URL_META = '_swippay_checkout_url';
     private static bool $buttonRendered = false;
 
     public static function init(): void
@@ -26,8 +26,8 @@ class Paylix_WooCommerce
         add_action('wp_enqueue_scripts', [self::class, 'enqueue_assets']);
         add_action('woocommerce_order_details_after_order_table', [self::class, 'render_button']);
         add_action('woocommerce_before_pay_action', [self::class, 'render_button']);
-        add_action('wp_ajax_paylix_create_session', [self::class, 'ajax_create_session']);
-        add_action('wp_ajax_paylix_check_session', [self::class, 'ajax_check_session']);
+        add_action('wp_ajax_swippay_create_session', [self::class, 'ajax_create_session']);
+        add_action('wp_ajax_swippay_check_session', [self::class, 'ajax_check_session']);
     }
 
     private static function settings(): array
@@ -50,17 +50,17 @@ class Paylix_WooCommerce
     {
         add_submenu_page(
             'woocommerce',
-            'Paylix',
-            'Paylix',
+            'SwipPay',
+            'SwipPay',
             'manage_woocommerce',
-            'paylix-settings',
+            'swippay-settings',
             [self::class, 'render_settings_page']
         );
     }
 
     public static function register_settings(): void
     {
-        register_setting('paylix_woocommerce', self::OPTION, [
+        register_setting('swippay_woocommerce', self::OPTION, [
             'type' => 'array',
             'sanitize_callback' => [self::class, 'sanitize_settings'],
             'default' => [],
@@ -87,35 +87,35 @@ class Paylix_WooCommerce
         $statuses = wc_get_order_statuses();
         ?>
         <div class="wrap">
-            <h1>Paylix</h1>
+            <h1>SwipPay</h1>
             <form method="post" action="options.php">
-                <?php settings_fields('paylix_woocommerce'); ?>
+                <?php settings_fields('swippay_woocommerce'); ?>
                 <table class="form-table" role="presentation">
                     <tr>
-                        <th scope="row"><label for="paylix-api-base">Paylix site URL</label></th>
+                        <th scope="row"><label for="swippay-api-base">SwipPay site URL</label></th>
                         <td>
-                            <input id="paylix-api-base" class="regular-text" type="url" name="<?php echo esc_attr(self::OPTION); ?>[api_base]" value="<?php echo esc_attr($settings['api_base']); ?>" placeholder="https://paylix.example" />
-                            <p class="description">The Paylix web address. The plugin calls /v1/checkout/sessions on this URL.</p>
+                            <input id="swippay-api-base" class="regular-text" type="url" name="<?php echo esc_attr(self::OPTION); ?>[api_base]" value="<?php echo esc_attr($settings['api_base']); ?>" placeholder="https://swippay.example" />
+                            <p class="description">The SwipPay web address. The plugin calls /v1/checkout/sessions on this URL.</p>
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row"><label for="paylix-publishable-key">Publishable key</label></th>
+                        <th scope="row"><label for="swippay-publishable-key">Publishable key</label></th>
                         <td>
-                            <input id="paylix-publishable-key" class="regular-text" type="text" name="<?php echo esc_attr(self::OPTION); ?>[publishable_key]" value="<?php echo esc_attr($settings['publishable_key']); ?>" placeholder="pk_..." autocomplete="off" />
+                            <input id="swippay-publishable-key" class="regular-text" type="text" name="<?php echo esc_attr(self::OPTION); ?>[publishable_key]" value="<?php echo esc_attr($settings['publishable_key']); ?>" placeholder="pk_..." autocomplete="off" />
                             <p class="description">A publishable key (pk_) from Settings → API keys. It is only sent from this server. Never paste a secret key (plx_) here.</p>
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row"><label for="paylix-secret-key">Secret key (server only)</label></th>
+                        <th scope="row"><label for="swippay-secret-key">Secret key (server only)</label></th>
                         <td>
-                            <input id="paylix-secret-key" class="regular-text" type="password" name="<?php echo esc_attr(self::OPTION); ?>[secret_key]" value="<?php echo esc_attr($settings['secret_key']); ?>" placeholder="plx_..." autocomplete="new-password" />
-                            <p class="description">The secret key (plx_) stays only on this WordPress server. The plugin uses it to register each order and amount with Paylix before opening checkout. Never expose it in a page.</p>
+                            <input id="swippay-secret-key" class="regular-text" type="password" name="<?php echo esc_attr(self::OPTION); ?>[secret_key]" value="<?php echo esc_attr($settings['secret_key']); ?>" placeholder="plx_..." autocomplete="new-password" />
+                            <p class="description">The secret key (plx_) stays only on this WordPress server. The plugin uses it to register each order and amount with SwipPay before opening checkout. Never expose it in a page.</p>
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row"><label for="paylix-verified-status">Status after verification</label></th>
+                        <th scope="row"><label for="swippay-verified-status">Status after verification</label></th>
                         <td>
-                            <select id="paylix-verified-status" name="<?php echo esc_attr(self::OPTION); ?>[verified_status]">
+                            <select id="swippay-verified-status" name="<?php echo esc_attr(self::OPTION); ?>[verified_status]">
                                 <?php foreach ($statuses as $slug => $label) : ?>
                                     <?php $clean = str_replace('wc-', '', $slug); ?>
                                     <option value="<?php echo esc_attr($clean); ?>" <?php selected($settings['verified_status'], $clean); ?>><?php echo esc_html($label); ?></option>
@@ -139,7 +139,7 @@ class Paylix_WooCommerce
             return;
         }
         wp_enqueue_script(
-            'paylix-woocommerce',
+            'swippay-woocommerce',
             plugins_url('assets/checkout.js', __FILE__),
             [],
             '1.0.0',
@@ -165,13 +165,13 @@ class Paylix_WooCommerce
             return;
         }
         self::$buttonRendered = true;
-        $nonce = wp_create_nonce('paylix_checkout_' . $order->get_id());
+        $nonce = wp_create_nonce('swippay_checkout_' . $order->get_id());
         ?>
-        <div class="paylix-checkout" data-order="<?php echo esc_attr((string) $order->get_id()); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-ajax="<?php echo esc_url(admin_url('admin-ajax.php')); ?>">
-            <button type="button" class="button alt paylix-checkout-button">
-                <?php echo esc_html(sprintf('Pay ৳%s with Paylix', number_format((float) $order->get_total(), 2, '.', ','))); ?>
+        <div class="swippay-checkout" data-order="<?php echo esc_attr((string) $order->get_id()); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-ajax="<?php echo esc_url(admin_url('admin-ajax.php')); ?>">
+            <button type="button" class="button alt swippay-checkout-button">
+                <?php echo esc_html(sprintf('Pay ৳%s with SwipPay', number_format((float) $order->get_total(), 2, '.', ','))); ?>
             </button>
-            <p class="paylix-checkout-message" role="status"></p>
+            <p class="swippay-checkout-message" role="status"></p>
         </div>
         <?php
     }
@@ -208,12 +208,12 @@ class Paylix_WooCommerce
             'body' => wp_json_encode(['order_id' => $orderId, 'amount' => $amount]),
         ]);
         if (is_wp_error($reg)) {
-            wp_send_json_error(['message' => 'Could not reach Paylix. Try again.'], 502);
+            wp_send_json_error(['message' => 'Could not reach SwipPay. Try again.'], 502);
         }
         $regCode = (int) wp_remote_retrieve_response_code($reg);
         if ($regCode < 200 || $regCode >= 300) {
             $regBody = json_decode((string) wp_remote_retrieve_body($reg), true);
-            $regMessage = is_array($regBody) && !empty($regBody['error']) ? (string) $regBody['error'] : 'Paylix could not register this order.';
+            $regMessage = is_array($regBody) && !empty($regBody['error']) ? (string) $regBody['error'] : 'SwipPay could not register this order.';
             wp_send_json_error(['message' => $regMessage], 502);
         }
         $response = wp_remote_post(self::api_base($settings) . '/v1/checkout/sessions', [
@@ -228,12 +228,12 @@ class Paylix_WooCommerce
             ]),
         ]);
         if (is_wp_error($response)) {
-            wp_send_json_error(['message' => 'Could not reach Paylix. Try again.'], 502);
+            wp_send_json_error(['message' => 'Could not reach SwipPay. Try again.'], 502);
         }
         $code = (int) wp_remote_retrieve_response_code($response);
         $body = json_decode((string) wp_remote_retrieve_body($response), true);
         if ($code < 200 || $code >= 300 || !is_array($body) || empty($body['checkout_url']) || empty($body['token'])) {
-            $message = is_array($body) && !empty($body['error']) ? (string) $body['error'] : 'Paylix could not open a checkout for this order.';
+            $message = is_array($body) && !empty($body['error']) ? (string) $body['error'] : 'SwipPay could not open a checkout for this order.';
             wp_send_json_error(['message' => $message], 502);
         }
         $order->update_meta_data(self::TOKEN_META, sanitize_text_field((string) $body['token']));
@@ -243,7 +243,7 @@ class Paylix_WooCommerce
     }
 
     /**
-     * Read the session state from Paylix and mark the order paid on VERIFIED.
+     * Read the session state from SwipPay and mark the order paid on VERIFIED.
      */
     public static function ajax_check_session(): void
     {
@@ -253,11 +253,11 @@ class Paylix_WooCommerce
         }
         $token = (string) $order->get_meta(self::TOKEN_META);
         if ($token === '') {
-            wp_send_json_error(['message' => 'Start the Paylix checkout first.'], 400);
+            wp_send_json_error(['message' => 'Start the SwipPay checkout first.'], 400);
         }
         $body = self::read_session($token);
         if (!is_array($body)) {
-            wp_send_json_error(['message' => 'Could not read the Paylix checkout.'], 502);
+            wp_send_json_error(['message' => 'Could not read the SwipPay checkout.'], 502);
         }
         $state = (string) ($body['state'] ?? ($body['session']['state'] ?? ''));
         $session = isset($body['session']) && is_array($body['session']) ? $body['session'] : $body;
@@ -266,14 +266,14 @@ class Paylix_WooCommerce
             $status = preg_replace('/^wc-/', '', (string) $settings['verified_status']);
             if (!$order->has_status($status)) {
                 $reference = sanitize_text_field((string) ($session['reference'] ?? ''));
-                $order->update_status($status, 'Paylix verified this payment. Reference: ' . $reference);
+                $order->update_status($status, 'SwipPay verified this payment. Reference: ' . $reference);
             }
             wp_send_json_success(['state' => 'VERIFIED', 'message' => 'Payment verified. Order updated.']);
         }
         if ($state === 'FAILED' || $state === 'REVIEW' || $state === 'EXPIRED') {
             $message = $state === 'REVIEW'
-                ? 'Paylix is holding this payment for a manual review. We will update the order after review.'
-                : ($state === 'EXPIRED' ? 'The Paylix checkout link expired. Start it again.' : 'Paylix did not verify this payment.');
+                ? 'SwipPay is holding this payment for a manual review. We will update the order after review.'
+                : ($state === 'EXPIRED' ? 'The SwipPay checkout link expired. Start it again.' : 'SwipPay did not verify this payment.');
             wp_send_json_success(['state' => $state, 'message' => $message]);
         }
         wp_send_json_success(['state' => $state ?: 'OPEN', 'message' => 'Waiting for the payment to be verified...']);
@@ -304,7 +304,7 @@ class Paylix_WooCommerce
     {
         $orderId = isset($_POST['order_id']) ? absint($_POST['order_id']) : 0;
         $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
-        if ($orderId <= 0 || !wp_verify_nonce($nonce, 'paylix_checkout_' . $orderId)) {
+        if ($orderId <= 0 || !wp_verify_nonce($nonce, 'swippay_checkout_' . $orderId)) {
             return null;
         }
         $order = wc_get_order($orderId);
@@ -312,4 +312,4 @@ class Paylix_WooCommerce
     }
 }
 
-add_action('plugins_loaded', ['Paylix_WooCommerce', 'init']);
+add_action('plugins_loaded', ['SwipPay_WooCommerce', 'init']);

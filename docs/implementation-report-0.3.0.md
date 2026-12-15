@@ -69,7 +69,7 @@ columns — never message bodies — to produce a unique-address sender picker. 
 trusted-sender management screen (added date, last detected, message count, source, provider
 confidence, pause/resume/remove, configuration history). `HomeScreen` became the required dashboard
 fed by `GET /v1/device/summary`. The SMS receiver selects the provider parser from the trusted-sender
-record for the originating address. `PaylixPalette` moved to the same warm-neutral tokens as the web.
+record for the originating address. `SwipPayPalette` moved to the same warm-neutral tokens as the web.
 
 ## New endpoints
 

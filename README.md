@@ -1,15 +1,15 @@
-# Paylix
+# SwipPay
 
-Payment SMS verification for online sellers in Bangladesh. A seller installs a Paylix Android app
-on a phone they own. The app forwards payment SMS from allowlisted senders to the Paylix server. The
+Payment SMS verification for online sellers in Bangladesh. A seller installs a SwipPay Android app
+on a phone they own. The app forwards payment SMS from allowlisted senders to the SwipPay server. The
 server extracts the amount, TrxID, sender number, reference and time. The seller's store calls the
 verify API before it fulfils an order.
 
-Paylix never receives, holds or transfers money. It is not affiliated with bKash or Nagad.
+SwipPay never receives, holds or transfers money. It is not affiliated with bKash or Nagad.
 
 > **Early development.** This is a working preview, not a launched product. The SMS parser is
 > **unconfirmed** because no real, anonymized bKash or Nagad messages were available. The samples in
-> `server/testdata` are fake. Do not use Paylix to decide live orders until real samples are tested,
+> `server/testdata` are fake. Do not use SwipPay to decide live orders until real samples are tested,
 > the policy is reviewed by a lawyer, and an independent security audit is complete.
 
 There are no testimonials, customer counts, partner claims or invented licenses in this repository.
@@ -73,7 +73,7 @@ Seed fake demo data:
 docker compose exec api /app/seed
 ```
 
-Demo login: `demo@paylix.test` / `paylix-demo-password`. These are public development credentials.
+Demo login: `demo@swippay.test` / `swippay-demo-password`. These are public development credentials.
 The seed refuses to run in production.
 
 Run the real end-to-end API check while the stack is up:
@@ -103,8 +103,8 @@ curl -X POST http://localhost:8080/v1/verify \
 A shop can put the payment window on its own page instead of handling the TrxID itself:
 
 ```html
-<script src="https://paylix.example/paylix.js"></script>
-<button onclick="PaylixCheckout.open({ key: 'pk_YOUR_KEY', amount: 125000, orderId: 'A-1021' })">
+<script src="https://swippay.example/swippay.js"></script>
+<button onclick="SwipPayCheckout.open({ key: 'pk_YOUR_KEY', amount: 125000, orderId: 'A-1021' })">
   Pay ৳1,250.00
 </button>
 ```

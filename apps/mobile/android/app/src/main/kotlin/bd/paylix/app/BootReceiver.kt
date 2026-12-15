@@ -17,7 +17,7 @@ class BootReceiver : BroadcastReceiver() {
         try {
             SmsForegroundService.start(context)
         } catch (exception: RuntimeException) {
-            Log.w("PaylixBoot", "Android did not allow the service to restart after boot.")
+            Log.w("SwipPayBoot", "Android did not allow the service to restart after boot.")
         }
     }
 }

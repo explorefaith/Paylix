@@ -39,7 +39,7 @@ class SmsReceiver : BroadcastReceiver() {
         try {
             SmsForegroundService.start(context)
         } catch (exception: RuntimeException) {
-            Log.w("PaylixSms", "Android did not allow the foreground service to start.")
+            Log.w("SwipPaySms", "Android did not allow the foreground service to start.")
         }
     }
 

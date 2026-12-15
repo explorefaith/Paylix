@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore a Paylix backup into an EMPTY scratch database and count its tables.
+# Restore a SwipPay backup into an EMPTY scratch database and count its tables.
 #
 # This proves a dump is restorable without touching production. It refuses to
 # run against the same URL as DATABASE_URL, requires the scratch database to be
@@ -8,7 +8,7 @@
 #
 #   DATABASE_URL='postgres://…' \
 #   PAYLIX_RESTORE_DATABASE_URL='postgres://…/paylix_restore_check' \
-#   scripts/restore-check.sh backups/paylix-20260101T000000Z.dump
+#   scripts/restore-check.sh backups/swippay-20260101T000000Z.dump
 set -euo pipefail
 
 backup_file="${1:-}"

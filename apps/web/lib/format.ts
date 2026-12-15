@@ -175,7 +175,7 @@ export function trustedSourceLabel(source: string) {
     case "app_manual":
       return "Added by hand in the app";
     case "server_admin":
-      return "Set by Paylix administration";
+      return "Set by SwipPay administration";
     case "migrated":
       return "Carried over from the earlier website setting";
     default:
