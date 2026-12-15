@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import QRCode from "qrcode";
 
 import { useLanguage } from "@/components/LanguageProvider";
 import { ProviderLogo } from "@/components/ui/ProviderLogo";
@@ -78,6 +79,7 @@ export function CheckoutClient({ token }: { token: string }) {
   const [failure, setFailure] = useState<Failure>("generic");
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState("");
   // Whether this page is running inside the merchant's frame. It is browser state
   // rather than React state — fixed for the life of the document — so it is read
   // through an external store instead of being copied into an effect.
@@ -107,6 +109,52 @@ export function CheckoutClient({ token }: { token: string }) {
     const parsed = new Date(serverTime).getTime();
     if (!Number.isNaN(parsed)) skewRef.current = parsed - Date.now();
   }, []);
+
+  // Every printed receipt and its QR code carry the same facts. The checkout
+  // token is never part of this text, so a scanned or shared copy is safe.
+  const receiptLines = useCallback(
+    (current: CheckoutSession) => {
+      const merchant = current.merchant || t("checkout.merchantFallback");
+      return [
+        t("checkout.receipt.heading"),
+        `${t("checkout.receipt.paidTo")}: ${merchant}`,
+        current.merchant_phone ? `${t("checkout.receipt.contact")}: ${current.merchant_phone}` : "",
+        current.merchant_address ? `${t("checkout.receipt.address")}: ${current.merchant_address}` : "",
+        current.merchant_website ? `${t("checkout.receipt.website")}: ${current.merchant_website}` : "",
+        `${t("checkout.receipt.order")}: ${current.order_id}`,
+        `${t("checkout.receipt.amount")}: ${formatBDT(current.amount_paisa)}`,
+        `${t("checkout.receipt.paidWith")}: ${current.provider_name || current.provider || ""}`,
+        current.trx_id ? `${t("checkout.receipt.trx")}: ${current.trx_id}` : "",
+        current.payer ? `${t("checkout.receipt.payer")}: ${current.payer}` : "",
+        `${t("checkout.receipt.status")}: ${t("checkout.receipt.statusValue")}`,
+        `${t("checkout.receipt.verifiedAt")}: ${formatDate(current.completed_at ?? current.created_at)}`,
+        `Reference: ${current.reference}`,
+        t("checkout.receipt.note", { merchant }),
+      ].filter(Boolean);
+    },
+    [t],
+  );
+
+  // Build the invoice QR once a verified receipt exists. The QR holds the
+  // receipt summary, not a live checkout link, so a printed copy still works.
+  useEffect(() => {
+    if (!session || session.state !== "VERIFIED") return;
+    let cancelled = false;
+    void QRCode.toDataURL(receiptLines(session).join("\n"), {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 320,
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, receiptLines]);
 
   const deliver = useCallback(
     (event: "ready" | "result", current: CheckoutSession, outcome: string) => {
@@ -295,20 +343,7 @@ export function CheckoutClient({ token }: { token: string }) {
   async function shareReceipt() {
     if (!session) return;
     const merchant = session.merchant || t("checkout.merchantFallback");
-    const lines = [
-      t("checkout.receipt.heading"),
-      `${t("checkout.receipt.paidTo")}: ${merchant}`,
-      session.merchant_phone ? `${t("checkout.receipt.contact")}: ${session.merchant_phone}` : "",
-      `${t("checkout.receipt.order")}: ${session.order_id}`,
-      `${t("checkout.receipt.amount")}: ${formatBDT(session.amount_paisa)}`,
-      `${t("checkout.receipt.paidWith")}: ${session.provider_name || session.provider || ""}`,
-      session.trx_id ? `${t("checkout.receipt.trx")}: ${session.trx_id}` : "",
-      session.payer ? `${t("checkout.receipt.payer")}: ${session.payer}` : "",
-      `${t("checkout.receipt.status")}: ${t("checkout.receipt.statusValue")}`,
-      `${t("checkout.receipt.verifiedAt")}: ${formatDate(session.completed_at ?? session.created_at)}`,
-      t("checkout.receipt.note", { merchant }),
-    ].filter(Boolean);
-    const text = lines.join("\n");
+    const text = receiptLines(session).join("\n");
     const title = t("checkout.receipt.shareTitle", { merchant });
     const copy = async () => {
       try {
@@ -395,6 +430,22 @@ export function CheckoutClient({ token }: { token: string }) {
           <p className="checkout-ref mono">{session.reference}</p>
         </header>
 
+        <div className="checkout-merchant">
+          {session.merchant_logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={session.merchant_logo} alt={`${merchant} logo`} className="checkout-merchant-logo" />
+          ) : (
+            <span className="checkout-merchant-logo checkout-merchant-initial" aria-hidden="true">
+              {(merchant.trim().charAt(0) || "S").toUpperCase()}
+            </span>
+          )}
+          <div>
+            <p className="checkout-merchant-label">{t("checkout.shopLabel")}</p>
+            <p className="checkout-merchant-name">{merchant}</p>
+            {session.merchant_phone ? <p className="checkout-merchant-phone">{session.merchant_phone}</p> : null}
+          </div>
+        </div>
+
         <div className="checkout-amount">
           <p className="checkout-due">{t("checkout.amount.due")}</p>
           <p className="checkout-figure">{formatBDT(session.amount_paisa)}</p>
@@ -425,6 +476,26 @@ export function CheckoutClient({ token }: { token: string }) {
                   <h2>{t("checkout.receipt.heading")}</h2>
                   <p className="mono">{session.reference}</p>
                 </div>
+                <div className="invoice-shop">
+                  {session.merchant_logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={session.merchant_logo} alt={`${merchant} logo`} className="invoice-shop-logo" />
+                  ) : (
+                    <span className="invoice-shop-logo invoice-shop-initial" aria-hidden="true">
+                      {(merchant.trim().charAt(0) || "S").toUpperCase()}
+                    </span>
+                  )}
+                  <div className="invoice-shop-details">
+                    <p className="invoice-shop-title">{t("checkout.receipt.shopDetails")}</p>
+                    <strong className="invoice-shop-name">{merchant}</strong>
+                    {session.merchant_address ? (
+                      <span className="invoice-shop-line">{session.merchant_address}</span>
+                    ) : null}
+                    {session.merchant_website ? (
+                      <span className="invoice-shop-line">{session.merchant_website}</span>
+                    ) : null}
+                  </div>
+                </div>
                 <dl className="invoice-rows">
                   <div>
                     <dt>{t("checkout.receipt.paidTo")}</dt>
@@ -434,6 +505,18 @@ export function CheckoutClient({ token }: { token: string }) {
                     <div>
                       <dt>{t("checkout.receipt.contact")}</dt>
                       <dd>{session.merchant_phone}</dd>
+                    </div>
+                  ) : null}
+                  {session.merchant_address ? (
+                    <div>
+                      <dt>{t("checkout.receipt.address")}</dt>
+                      <dd>{session.merchant_address}</dd>
+                    </div>
+                  ) : null}
+                  {session.merchant_website ? (
+                    <div>
+                      <dt>{t("checkout.receipt.website")}</dt>
+                      <dd>{session.merchant_website}</dd>
                     </div>
                   ) : null}
                   <div>
@@ -467,6 +550,13 @@ export function CheckoutClient({ token }: { token: string }) {
                     <dd>{formatDate(session.completed_at ?? session.created_at)}</dd>
                   </div>
                 </dl>
+                {qrDataUrl ? (
+                  <div className="invoice-qr">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qrDataUrl} alt={t("checkout.receipt.qrAlt")} width={144} height={144} />
+                    <p>{t("checkout.receipt.qrHint")}</p>
+                  </div>
+                ) : null}
                 <p className="invoice-note">{t("checkout.receipt.note", { merchant })}</p>
               </section>
             ) : null}

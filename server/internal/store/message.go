@@ -164,6 +164,13 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	checkoutTag, err := tx.Exec(ctx,
 		`DELETE FROM checkout_sessions WHERE expires_at < now() - interval '30 days'`)
 	if err != nil {
+		return CleanupResult{}, err
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM checkout_orders WHERE expires_at < now() - interval '30 days'`); err != nil {
+		return CleanupResult{}, err
+	}
+	if err != nil {
 		return result, err
 	}
 	// A recovery token is dead once it expires or is spent, so the row only

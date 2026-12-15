@@ -57,6 +57,7 @@ type Merchant struct {
 	Gender          string     `json:"gender,omitempty"`
 	BusinessType    string     `json:"business_type,omitempty"`
 	BusinessName    string     `json:"business_name,omitempty"`
+	ShopLogo        string     `json:"shop_logo,omitempty"`
 	WhatsAppNumber  string     `json:"whatsapp_number,omitempty"`
 	PhoneNumber     string     `json:"phone_number,omitempty"`
 	Country         string     `json:"country,omitempty"`
@@ -78,6 +79,7 @@ type MerchantProfile struct {
 	Gender         string
 	BusinessType   string
 	BusinessName   string
+	ShopLogo       string
 	WhatsAppNumber string
 	PhoneNumber    string
 	Country        string
@@ -186,6 +188,9 @@ type CheckoutSession struct {
 	MerchantBusinessName string
 	MerchantFullName     string
 	MerchantPhone        string
+	MerchantLogo         string
+	MerchantAddress      string
+	MerchantWebsite      string
 }
 
 // MerchantDisplayName is what a buyer should see as the payee: the business name

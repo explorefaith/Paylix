@@ -17,6 +17,15 @@ const requestHeaders = [
   "cookie",
 ];
 
+/** The visitor address as seen by this proxy, never the browser's own header. */
+function visitorIP(request: NextRequest): string {
+  const direct = request.headers.get("x-real-ip")?.trim();
+  if (direct) return direct;
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim() ?? "";
+  return "";
+}
+
 /**
  * The only API call a shop's own page makes. The embed snippet runs on the
  * merchant's site, so this one path has to be readable from any origin. That is
@@ -60,6 +69,15 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   for (const name of requestHeaders) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
+  }
+  // Forward the visitor IP only together with the shared proxy secret. The API
+  // ignores both headers unless that secret matches, so a direct caller cannot
+  // spoof its own rate-limit bucket.
+  const proxySecret = process.env.PAYLIX_PROXY_SECRET;
+  const clientIP = visitorIP(request);
+  if (proxySecret && clientIP) {
+    headers.set("x-paylix-proxy-secret", proxySecret);
+    headers.set("x-paylix-client-ip", clientIP);
   }
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const response = await fetch(target, {

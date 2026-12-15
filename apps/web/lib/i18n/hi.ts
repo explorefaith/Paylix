@@ -153,6 +153,7 @@ export const hi: Dict = {
   "auth.password": "पासवर्ड",
   "auth.hint": "कम से कम 12 अक्षर लिखें। लिखा हुआ दोबारा नहीं दिखाया जाता।",
   "auth.networkError": "सर्वर तक नहीं पहुँचे। फिर कोशिश करें।",
+  "auth.alreadyExistsHint": "यदि इस ईमेल से पहले से खाता है, तो कृपया साइन इन करें।",
   "auth.waking": "सर्वर शुरू हो रहा है…",
   "auth.working": "चल रहा है...",
   "auth.create": "खाता बनाएँ",

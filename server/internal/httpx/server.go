@@ -218,7 +218,10 @@ func (s *Server) routes() http.Handler {
 
 	// Hosted checkout. Opening a session needs a publishable key; reading and
 	// deciding one needs only the token in the URL, because that token is the
-	// buyer's own credential and they have no key of their own.
+	// buyer's own credential and they have no key of their own. An order must
+	// first be registered with a secret key, so the public pk_ cannot pick
+	// an order id or amount.
+	mux.Handle("POST /v1/checkout/orders", s.apiKeyScope(store.ScopeVerify, http.HandlerFunc(s.registerCheckoutOrder)))
 	mux.Handle("POST /v1/checkout/sessions", s.apiKeyScope(store.ScopeCheckout, http.HandlerFunc(s.createCheckoutSession)))
 	mux.HandleFunc("GET /v1/checkout/sessions/{token}", s.publicCheckoutSession)
 	mux.HandleFunc("POST /v1/checkout/sessions/{token}/verify", s.verifyCheckoutSession)

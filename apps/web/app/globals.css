@@ -2804,6 +2804,54 @@ textarea::placeholder {
   color: var(--muted);
 }
 
+.checkout-merchant {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ruled);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+}
+
+.checkout-merchant-logo {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid var(--ruled);
+  border-radius: 10px;
+  object-fit: cover;
+  background: #fff;
+}
+
+.checkout-merchant-initial {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  color: var(--pen);
+  background: var(--soft);
+}
+
+.checkout-merchant-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.checkout-merchant-name {
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.checkout-merchant-phone {
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
 .checkout-amount {
   display: grid;
   gap: 2px;
@@ -2990,6 +3038,79 @@ textarea::placeholder {
   color: var(--muted);
 }
 
+.invoice-shop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ruled);
+}
+
+.invoice-shop-logo {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--ruled);
+  border-radius: 9px;
+  object-fit: cover;
+  background: #fff;
+}
+
+.invoice-shop-initial {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  color: var(--pen);
+  background: var(--soft);
+}
+
+.invoice-shop-details {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.invoice-shop-title {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.invoice-shop-name {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.invoice-shop-line {
+  font-size: var(--step-0);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.invoice-qr {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ruled);
+}
+
+.invoice-qr img {
+  width: 140px;
+  height: 140px;
+  border: 1px solid var(--ruled);
+  border-radius: 8px;
+  padding: 6px;
+  background: #fff;
+}
+
+.invoice-qr p {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-align: center;
+}
+
 .invoice-rows {
   display: grid;
   gap: 6px;
@@ -3094,6 +3215,7 @@ textarea::placeholder {
   .checkout-footnote,
   .checkout-fineprint,
   .checkout-head,
+  .checkout-merchant,
   .checkout-amount {
     display: none !important;
   }
@@ -3137,6 +3259,49 @@ textarea::placeholder {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   }
+}
+
+/* Shop logo upload in the profile settings. */
+.shop-logo-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.shop-logo-preview,
+.shop-logo-placeholder {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border: 1px solid var(--ruled);
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.shop-logo-placeholder {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--pen);
+  background: var(--soft);
+}
+
+.shop-logo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.shop-logo-actions input[type="file"] {
+  width: auto;
+  max-width: 100%;
+  padding: 6px;
+  font-size: 0.875rem;
 }
 
 /* Choosing between a secret and a publishable key. The two differ in where they

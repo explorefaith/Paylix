@@ -152,6 +152,7 @@ export const en = {
   "auth.password": "Password",
   "auth.hint": "Use at least 12 characters. Nothing is shown twice.",
   "auth.networkError": "Could not reach the server. Try again.",
+  "auth.alreadyExistsHint": "If this email already has an account, please sign in instead.",
   "auth.working": "Working...",
   "auth.waking": "Starting the server…",
   "auth.create": "Create account",

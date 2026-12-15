@@ -76,6 +76,9 @@ export type CheckoutSession = {
   payer?: string;
   merchant: string;
   merchant_phone?: string;
+  merchant_logo?: string;
+  merchant_address?: string;
+  merchant_website?: string;
   created_at: string;
   expires_at: string;
   completed_at?: string;
@@ -345,6 +348,7 @@ export type MerchantProfile = Merchant & {
   gender?: string;
   business_type?: string;
   business_name?: string;
+  shop_logo?: string;
   whatsapp_number?: string;
   phone_number?: string;
   country?: string;

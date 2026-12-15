@@ -30,6 +30,7 @@ type registerInput struct {
 	Gender         string `json:"gender"`
 	BusinessType   string `json:"business_type"`
 	BusinessName   string `json:"business_name"`
+	ShopLogo       string `json:"shop_logo"`
 	WhatsAppNumber string `json:"whatsapp_number"`
 	PhoneNumber    string `json:"phone_number"`
 	Country        string `json:"country"`
@@ -67,6 +68,11 @@ func parseProfile(input registerInput) (store.MerchantProfile, string) {
 		LegalDocName: strings.TrimSpace(input.LegalDocName),
 		LegalDocType: strings.TrimSpace(input.LegalDocType),
 	}
+	logo, logoProblem := normalizeShopLogo(input.ShopLogo)
+	if logoProblem != "" {
+		return p, logoProblem
+	}
+	p.ShopLogo = logo
 	if p.Gender != "" && !genderSet[p.Gender] {
 		return p, "invalid gender"
 	}
@@ -119,7 +125,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input registerInput
-	if err := decodeJSON(w, r, &input); err != nil {
+	if err := decodeJSONLimit(w, r, &input, maxProfileBody); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -145,7 +151,15 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	merchant, err := s.store.CreateMerchantWithProfile(r.Context(), email, passwordHash, profile)
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			writeError(w, http.StatusConflict, "an account with this email already exists")
+			// Do not reveal whether the email exists. Same public shape as a
+			// real signup, but no account and no session are created.
+			writeJSON(w, http.StatusCreated, map[string]any{
+				"merchant":       nil,
+				"email_accepted": true,
+				"email_verified": false,
+				"already_exists": false,
+				"message":        "If this email can be used, your account is ready. Sign in to continue.",
+			})
 			return
 		}
 		s.internalError(w, err)
@@ -173,12 +187,20 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := auth.NormalizeEmail(input.Email)
-	if !s.allow(r.Context(), "login-email:"+email, 8, 15*time.Minute) {
+	// Failed attempts are counted per email + IP pair, not per email alone, so
+	// an attacker cannot lock the real owner out by failing guesses from
+	// elsewhere. Only failures count; a correct password is never blocked here.
+	failKey := "login-fail:" + email + ":" + s.clientIP(r)
+	if s.limitReached(r.Context(), failKey, 8, 15*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
+	fail := func() {
+		_ = s.allow(r.Context(), failKey, 8, 15*time.Minute)
+	}
 	if auth.ValidateEmail(email) != nil {
 		crypto.VerifyPassword(input.Password, s.dummyHash)
+		fail()
 		writeError(w, http.StatusUnauthorized, "email or password is incorrect")
 		return
 	}
@@ -186,6 +208,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			crypto.VerifyPassword(input.Password, s.dummyHash)
+			fail()
 			writeError(w, http.StatusUnauthorized, "email or password is incorrect")
 			return
 		}
@@ -193,6 +216,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !crypto.VerifyPassword(input.Password, passwordHash) {
+		fail()
 		writeError(w, http.StatusUnauthorized, "email or password is incorrect")
 		return
 	}

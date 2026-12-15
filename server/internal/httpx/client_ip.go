@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"crypto/subtle"
 	"net"
 	"net/http"
 	"net/netip"
@@ -15,6 +16,17 @@ import (
 // address that is not a trusted proxy, so a client-supplied prefix on the left
 // cannot spoof the answer.
 func (s *Server) clientIP(r *http.Request) string {
+	// The web proxy signs the visitor address with a shared secret. This is the
+	// path used by the Vercel deployment, whose serverless egress addresses are
+	// not a stable proxy list. Without the matching secret the header is ignored.
+	if s.cfg.ProxySecret != "" {
+		header := r.Header.Get("X-Paylix-Proxy-Secret")
+		if subtle.ConstantTimeCompare([]byte(header), []byte(s.cfg.ProxySecret)) == 1 {
+			if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Paylix-Client-IP"))); err == nil {
+				return ip.Unmap().String()
+			}
+		}
+	}
 	peer := peerIP(r.RemoteAddr)
 	if !peer.IsValid() {
 		return r.RemoteAddr

@@ -49,7 +49,9 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := auth.NormalizeEmail(input.Email)
-	if !s.allow(r.Context(), "forgot-email:"+email, 3, time.Hour) {
+	// Count per email + IP pair so a stranger cannot exhaust the owner's reset
+	// mails. The generic answer is kept either way.
+	if !s.allow(r.Context(), "forgot-email-ip:"+email+":"+s.clientIP(r), 3, time.Hour) {
 		// Still the generic answer: rate limiting must not become the oracle.
 		writeJSON(w, http.StatusOK, map[string]string{"message": forgotPasswordGeneric})
 		return

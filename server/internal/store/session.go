@@ -54,11 +54,15 @@ func (s *Store) CreateSessionRecord(ctx context.Context, record SessionRecord) e
 }
 
 // SessionByToken resolves a session cookie. Revoked sessions and sessions whose
-// merchant is gone do not resolve.
+// merchant is gone do not resolve. For a member the session's stored role is
+// refreshed from the live member row on every request, so demoting a member
+// takes effect on the very next request instead of only after re-login. The
+// owner has no member row, so its stored role (owner) is used as-is.
 func (s *Store) SessionByToken(ctx context.Context, tokenHash []byte) (AuthSession, error) {
 	var session AuthSession
 	err := s.pool.QueryRow(ctx,
-		`SELECT s.id::text, s.merchant_id::text, COALESCE(s.member_id::text, ''), s.role,
+		`SELECT s.id::text, s.merchant_id::text, COALESCE(s.member_id::text, ''),
+		        CASE WHEN s.member_id IS NULL THEN s.role ELSE member.role END,
 		        s.csrf_token, COALESCE(member.email, m.email), m.created_at
 		 FROM sessions s
 		 JOIN merchants m ON m.id = s.merchant_id
@@ -82,7 +86,8 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 // revoked rows are omitted.
 func (s *Store) ListSessions(ctx context.Context, merchantID string, limit int) ([]SessionSummary, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT s.id::text, COALESCE(s.member_id::text, ''), COALESCE(member.email, m.email), s.role,
+		`SELECT s.id::text, COALESCE(s.member_id::text, ''), COALESCE(member.email, m.email),
+		        CASE WHEN s.member_id IS NULL THEN s.role ELSE member.role END,
 		        COALESCE(s.user_agent, ''), COALESCE(s.ip, ''), s.last_seen_at, s.created_at, s.expires_at
 		 FROM sessions s
 		 JOIN merchants m ON m.id = s.merchant_id

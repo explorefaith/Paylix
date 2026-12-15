@@ -804,6 +804,23 @@ await scenario("a publishable key opens a checkout session and cannot verify", a
     body: { order_id: "order-scope", amount: 100 },
   });
 
+  // An unregistered order is refused: the public pk_ cannot pick its amount.
+  await expectStatus("/v1/checkout/sessions", 403, {
+    method: "POST",
+    bearer: state.publishableKey,
+    body: { order_id: "A-7001", amount: 30000 },
+  });
+  await ok("/v1/checkout/orders", {
+    method: "POST",
+    bearer: state.apiKey,
+    body: { order_id: "A-7001", amount: 30000 },
+  });
+  // A wrong amount for a registered order is refused too.
+  await expectStatus("/v1/checkout/sessions", 403, {
+    method: "POST",
+    bearer: state.publishableKey,
+    body: { order_id: "A-7001", amount: 1 },
+  });
   const created = await ok("/v1/checkout/sessions", {
     method: "POST",
     bearer: state.publishableKey,
@@ -879,6 +896,11 @@ await scenario("a buyer's checkout verifies the payment and produces a receipt",
   assert.equal(reloaded.session.trx_id, trx, "the receipt lost the payment after a reload");
 
   // A real payment for the wrong amount closes the session as failed.
+  await ok("/v1/checkout/orders", {
+    method: "POST",
+    bearer: state.apiKey,
+    body: { order_id: "A-7002", amount: 500000 },
+  });
   const other = await ok("/v1/checkout/sessions", {
     method: "POST",
     bearer: state.publishableKey,

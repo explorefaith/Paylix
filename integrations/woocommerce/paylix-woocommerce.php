@@ -36,6 +36,7 @@ class Paylix_WooCommerce
         return wp_parse_args(is_array($saved) ? $saved : [], [
             'api_base' => '',
             'publishable_key' => '',
+            'secret_key' => '',
             'verified_status' => 'processing',
         ]);
     }
@@ -72,6 +73,7 @@ class Paylix_WooCommerce
         return [
             'api_base' => esc_url_raw(trim((string) ($input['api_base'] ?? ''))),
             'publishable_key' => sanitize_text_field((string) ($input['publishable_key'] ?? '')),
+            'secret_key' => sanitize_text_field((string) ($input['secret_key'] ?? '')),
             'verified_status' => sanitize_key((string) ($input['verified_status'] ?? 'processing')) ?: 'processing',
         ];
     }
@@ -100,7 +102,14 @@ class Paylix_WooCommerce
                         <th scope="row"><label for="paylix-publishable-key">Publishable key</label></th>
                         <td>
                             <input id="paylix-publishable-key" class="regular-text" type="text" name="<?php echo esc_attr(self::OPTION); ?>[publishable_key]" value="<?php echo esc_attr($settings['publishable_key']); ?>" placeholder="pk_..." autocomplete="off" />
-                            <p class="description">A publishable key (pk_) from Settings → API keys. It can only open a checkout with a server-set amount. Never paste a secret key (plx_) here.</p>
+                            <p class="description">A publishable key (pk_) from Settings → API keys. It is only sent from this server. Never paste a secret key (plx_) here.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="paylix-secret-key">Secret key (server only)</label></th>
+                        <td>
+                            <input id="paylix-secret-key" class="regular-text" type="password" name="<?php echo esc_attr(self::OPTION); ?>[secret_key]" value="<?php echo esc_attr($settings['secret_key']); ?>" placeholder="plx_..." autocomplete="new-password" />
+                            <p class="description">The secret key (plx_) stays only on this WordPress server. The plugin uses it to register each order and amount with Paylix before opening checkout. Never expose it in a page.</p>
                         </td>
                     </tr>
                     <tr>
@@ -141,7 +150,7 @@ class Paylix_WooCommerce
     private static function configured(): bool
     {
         $settings = self::settings();
-        return self::api_base($settings) !== '' && (string) $settings['publishable_key'] !== '';
+        return self::api_base($settings) !== '' && (string) $settings['publishable_key'] !== '' && (string) ($settings['secret_key'] ?? '') !== '';
     }
 
     public static function render_button($order): void
@@ -186,6 +195,27 @@ class Paylix_WooCommerce
         }
 
         $settings = self::settings();
+        $orderId = 'wc-' . $order->get_id();
+        $amount = (int) round((float) $order->get_total() * 100);
+        // Register the order server-side first with the secret key, so the
+        // public publishable key cannot choose an amount.
+        $reg = wp_remote_post(self::api_base($settings) . '/v1/checkout/orders', [
+            'timeout' => 15,
+            'headers' => [
+                'Authorization' => 'Bearer ' . $settings['secret_key'],
+                'Content-Type' => 'application/json',
+            ],
+            'body' => wp_json_encode(['order_id' => $orderId, 'amount' => $amount]),
+        ]);
+        if (is_wp_error($reg)) {
+            wp_send_json_error(['message' => 'Could not reach Paylix. Try again.'], 502);
+        }
+        $regCode = (int) wp_remote_retrieve_response_code($reg);
+        if ($regCode < 200 || $regCode >= 300) {
+            $regBody = json_decode((string) wp_remote_retrieve_body($reg), true);
+            $regMessage = is_array($regBody) && !empty($regBody['error']) ? (string) $regBody['error'] : 'Paylix could not register this order.';
+            wp_send_json_error(['message' => $regMessage], 502);
+        }
         $response = wp_remote_post(self::api_base($settings) . '/v1/checkout/sessions', [
             'timeout' => 15,
             'headers' => [
@@ -193,8 +223,8 @@ class Paylix_WooCommerce
                 'Content-Type' => 'application/json',
             ],
             'body' => wp_json_encode([
-                'order_id' => 'wc-' . $order->get_id(),
-                'amount' => (int) round((float) $order->get_total() * 100),
+                'order_id' => $orderId,
+                'amount' => $amount,
             ]),
         ]);
         if (is_wp_error($response)) {

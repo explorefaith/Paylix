@@ -61,7 +61,16 @@ Content-Security-Policy: script-src ... https://paylix.example; frame-src https:
 
 ### Server-side creation (no key in the page)
 
-Create the session from your own server with the publishable key, then open the link it returns:
+First register the order and amount from your server with a secret key, then create
+the session with the publishable key and open the link it returns:
+
+```http
+POST /v1/checkout/orders
+Authorization: Bearer plx_...
+Content-Type: application/json
+
+{ "order_id": "A-1021", "amount": 125000 }
+```
 
 ```http
 POST /v1/checkout/sessions
@@ -122,12 +131,13 @@ Webhook signature verification samples for Node.js and plain PHP live in
 
 ## What the buyer sees
 
-1. The amount, the merchant's name and phone, and the order reference.
+1. The merchant's shop name, shop logo and phone, the amount, and the order reference.
 2. A provider choice (only the providers the platform has enabled) and one TrxID field.
 3. A live answer: verified, still waiting for the payment, wrong amount, already used, or held for
    review.
-4. On success, a receipt with the merchant, order, amount, provider, TrxID, the payer's number
-   masked, and the verification time.
+4. On success, a receipt with the shop details (name, logo, phone, address and website), order,
+   amount, provider, TrxID, the payer's number masked, the verification time, and a QR code that
+   carries the receipt summary.
 
 **Print / Save as PDF** prints the receipt only — no buttons, no form, no site chrome — using the
 browser's own print-to-PDF. No PDF library is involved, so the buyer's page setup and scale are
@@ -150,7 +160,9 @@ a double click cannot settle twice.
 ## Notes and limits
 
 - The buyer-facing copy is translated (English, Bangla, Spanish, Hindi and Urdu) and can be changed from the
-  checkout header. The merchant name and order reference come from the merchant unchanged.
+  checkout header. The merchant name, logo and shop details come from the merchant profile unchanged.
+- The shop logo is saved on the merchant profile as a PNG, JPEG or WebP data URL up to 300 KB. SVG and
+  remote URLs are refused, so the checkout cannot load third-party images or scripts.
 - A session is one payment attempt. A buyer who abandoned the window needs a new link; the token
   cannot be reused after a decision.
 - The link carries the merchant's order reference, the amount and the masked payer, and nothing

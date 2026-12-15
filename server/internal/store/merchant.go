@@ -21,7 +21,7 @@ const merchantColumns = `id::text, email,
 	COALESCE(phone_number, ''), COALESCE(country, ''), COALESCE(city, ''),
 	COALESCE(address, ''), COALESCE(website, ''), COALESCE(tax_id, ''),
 	COALESCE(legal_document_name, ''), COALESCE(legal_document_type, ''),
-	profile_completed, created_at`
+	COALESCE(shop_logo, ''), profile_completed, created_at`
 
 func scanMerchant(row pgx.Row) (Merchant, error) {
 	var merchant Merchant
@@ -29,7 +29,7 @@ func scanMerchant(row pgx.Row) (Merchant, error) {
 		&merchant.DateOfBirth, &merchant.Gender, &merchant.BusinessType, &merchant.BusinessName,
 		&merchant.WhatsAppNumber, &merchant.PhoneNumber, &merchant.Country, &merchant.City,
 		&merchant.Address, &merchant.Website, &merchant.TaxID, &merchant.LegalDocName,
-		&merchant.LegalDocType, &merchant.ProfileComplete, &merchant.CreatedAt)
+		&merchant.LegalDocType, &merchant.ShopLogo, &merchant.ProfileComplete, &merchant.CreatedAt)
 	return merchant, err
 }
 
@@ -40,14 +40,14 @@ func (s *Store) CreateMerchantWithProfile(ctx context.Context, email, passwordHa
 			id, email, password_hash, full_name, username, dob, gender,
 			business_type, business_name, whatsapp_number, phone_number,
 			country, city, address, website, tax_id,
-			legal_document_name, legal_document_type, profile_completed)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+			legal_document_name, legal_document_type, shop_logo, profile_completed)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
 		 RETURNING `+merchantColumns,
 		id, email, passwordHash,
 		nullString(p.FullName), nullString(p.Username), p.DateOfBirth, nullString(p.Gender),
 		nullString(p.BusinessType), nullString(p.BusinessName), nullString(p.WhatsAppNumber), nullString(p.PhoneNumber),
 		nullString(p.Country), nullString(p.City), nullString(p.Address), nullString(p.Website), nullString(p.TaxID),
-		nullString(p.LegalDocName), nullString(p.LegalDocType), p.FullName != ""))
+		nullString(p.LegalDocName), nullString(p.LegalDocType), nullString(p.ShopLogo), p.FullName != ""))
 	if isUniqueViolation(err) {
 		return Merchant{}, ErrConflict
 	}
@@ -72,14 +72,14 @@ func (s *Store) UpdateMerchantProfile(ctx context.Context, id string, p Merchant
 		   full_name = $2, username = $3, dob = $4, gender = $5,
 		   business_type = $6, business_name = $7, whatsapp_number = $8, phone_number = $9,
 		   country = $10, city = $11, address = $12, website = $13, tax_id = $14,
-		   legal_document_name = $15, legal_document_type = $16, profile_completed = $17
+		   legal_document_name = $15, legal_document_type = $16, shop_logo = $17, profile_completed = $18
 		 WHERE id = $1
 		 RETURNING `+merchantColumns,
 		id,
 		nullString(p.FullName), nullString(p.Username), p.DateOfBirth, nullString(p.Gender),
 		nullString(p.BusinessType), nullString(p.BusinessName), nullString(p.WhatsAppNumber), nullString(p.PhoneNumber),
 		nullString(p.Country), nullString(p.City), nullString(p.Address), nullString(p.Website), nullString(p.TaxID),
-		nullString(p.LegalDocName), nullString(p.LegalDocType), p.FullName != ""))
+		nullString(p.LegalDocName), nullString(p.LegalDocType), nullString(p.ShopLogo), p.FullName != ""))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Merchant{}, ErrNotFound
 	}

@@ -42,19 +42,22 @@ func bearer(token string) requestOptions {
 
 type checkoutPayload struct {
 	Session struct {
-		Reference     string     `json:"reference"`
-		OrderID       string     `json:"order_id"`
-		AmountPaisa   int64      `json:"amount_paisa"`
-		State         string     `json:"state"`
-		Result        string     `json:"result"`
-		Provider      string     `json:"provider"`
-		ProviderName  string     `json:"provider_name"`
-		TrxID         string     `json:"trx_id"`
-		Payer         string     `json:"payer"`
-		Merchant      string     `json:"merchant"`
-		MerchantPhone string     `json:"merchant_phone"`
-		ExpiresAt     time.Time  `json:"expires_at"`
-		CompletedAt   *time.Time `json:"completed_at"`
+		Reference       string     `json:"reference"`
+		OrderID         string     `json:"order_id"`
+		AmountPaisa     int64      `json:"amount_paisa"`
+		State           string     `json:"state"`
+		Result          string     `json:"result"`
+		Provider        string     `json:"provider"`
+		ProviderName    string     `json:"provider_name"`
+		TrxID           string     `json:"trx_id"`
+		Payer           string     `json:"payer"`
+		Merchant        string     `json:"merchant"`
+		MerchantPhone   string     `json:"merchant_phone"`
+		MerchantLogo    string     `json:"merchant_logo"`
+		MerchantAddress string     `json:"merchant_address"`
+		MerchantWebsite string     `json:"merchant_website"`
+		ExpiresAt       time.Time  `json:"expires_at"`
+		CompletedAt     *time.Time `json:"completed_at"`
 	} `json:"session"`
 	Result    string `json:"result"`
 	Message   string `json:"message"`
@@ -94,7 +97,20 @@ func TestCheckoutScopesAreEnforced(t *testing.T) {
 		t.Fatalf("a secret key opened a checkout session: %d %s", open.Code, open.Body.String())
 	}
 
-	// The publishable key can.
+	// A publishable key alone cannot pick an order and amount.
+	unregistered := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer(publishable))
+	if unregistered.Code != http.StatusForbidden {
+		t.Fatalf("an unregistered order opened a session: %d %s", unregistered.Code, unregistered.Body.String())
+	}
+	// The merchant's server registers the order with the secret key first.
+	registerOrder(t, srv, secret, "order-scope-1", 125000)
+	// A different amount for the same order is still refused.
+	wrongAmount := doJSON(t, srv, "POST", "/v1/checkout/sessions",
+		map[string]any{"order_id": "order-scope-1", "amount": 1}, bearer(publishable))
+	if wrongAmount.Code != http.StatusForbidden {
+		t.Fatalf("a wrong amount opened a session: %d %s", wrongAmount.Code, wrongAmount.Body.String())
+	}
+	// The publishable key can now open it.
 	created := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer(publishable))
 	if created.Code != http.StatusCreated {
 		t.Fatalf("opening a session failed: %d %s", created.Code, created.Body.String())
@@ -114,7 +130,9 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
 	merchantID := merchantIDOf(t, srv, cookies)
+	secret := createKey(t, srv, cookies, "secret")
 	publishable := createKey(t, srv, cookies, "publishable")
+	registerOrder(t, srv, secret, "order-checkout-1", 125000)
 	token := openSession(t, srv, publishable, "order-checkout-1", 125000)
 
 	// The public read needs no key at all and hides the merchant's identifiers.
@@ -206,13 +224,76 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 	}
 }
 
+// The merchant's shop name, logo and contact details are saved on the profile and
+// carried to the public checkout so the buyer sees who they are paying.
+func TestCheckoutCarriesMerchantShopBranding(t *testing.T) {
+	srv := newTestServer(t)
+	cookies := registerMerchant(t, srv)
+	publishable := createKey(t, srv, cookies, "publishable")
+	logo := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	csrf := map[string]string{"X-CSRF-Token": csrfOf(cookies)}
+
+	// A logo format that can carry script is refused before it reaches the database.
+	bad := doJSON(t, srv, "PUT", "/v1/merchant/profile", map[string]any{
+		"full_name": "Shop Owner", "shop_logo": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+	}, requestOptions{cookies: cookies, headers: csrf})
+	if bad.Code != http.StatusBadRequest {
+		t.Fatalf("an SVG logo was accepted: %d %s", bad.Code, bad.Body.String())
+	}
+
+	saved := doJSON(t, srv, "PUT", "/v1/merchant/profile", map[string]any{
+		"full_name":     "Shop Owner",
+		"business_name": "Dhaka Threads",
+		"phone_number":  "01711000000",
+		"address":       "12 Dhanmondi, Dhaka",
+		"website":       "https://dhakathreads.example",
+		"shop_logo":     logo,
+	}, requestOptions{cookies: cookies, headers: csrf})
+	if saved.Code != http.StatusOK {
+		t.Fatalf("saving the shop branding failed: %d %s", saved.Code, saved.Body.String())
+	}
+	var profile struct {
+		Merchant struct {
+			BusinessName string `json:"business_name"`
+			ShopLogo     string `json:"shop_logo"`
+		} `json:"merchant"`
+	}
+	if err := json.Unmarshal(saved.Body.Bytes(), &profile); err != nil {
+		t.Fatal(err)
+	}
+	if profile.Merchant.BusinessName != "Dhaka Threads" || profile.Merchant.ShopLogo != logo {
+		t.Fatalf("the shop branding was not saved: %#v", profile.Merchant)
+	}
+
+	secret := createKey(t, srv, cookies, "secret")
+	registerOrder(t, srv, secret, "order-checkout-branding", 125000)
+	token := openSession(t, srv, publishable, "order-checkout-branding", 125000)
+	read := doJSON(t, srv, "GET", "/v1/checkout/sessions/"+token, nil, requestOptions{})
+	if read.Code != http.StatusOK {
+		t.Fatalf("reading the branded session failed: %d %s", read.Code, read.Body.String())
+	}
+	var opened checkoutPayload
+	if err := json.Unmarshal(read.Body.Bytes(), &opened); err != nil {
+		t.Fatal(err)
+	}
+	if opened.Session.Merchant != "Dhaka Threads" || opened.Session.MerchantLogo != logo {
+		t.Fatalf("the checkout does not show the shop name and logo: %#v", opened.Session)
+	}
+	if opened.Session.MerchantPhone != "01711000000" || opened.Session.MerchantAddress != "12 Dhanmondi, Dhaka" ||
+		opened.Session.MerchantWebsite != "https://dhakathreads.example" {
+		t.Fatalf("the checkout does not show the shop details: %#v", opened.Session)
+	}
+}
+
 // An amount that does not match the session closes it as failed, even though the
 // TrxID is real.
 func TestCheckoutAmountMismatchFailsTheSession(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
 	merchantID := merchantIDOf(t, srv, cookies)
+	secret := createKey(t, srv, cookies, "secret")
 	publishable := createKey(t, srv, cookies, "publishable")
+	registerOrder(t, srv, secret, "order-checkout-amount", 125000)
 	token := openSession(t, srv, publishable, "order-checkout-amount", 125000)
 	insertCheckoutTransaction(t, srv, merchantID, "CHECKOUT02", 100)
 
@@ -234,7 +315,9 @@ func TestCheckoutAmountMismatchFailsTheSession(t *testing.T) {
 func TestExpiredCheckoutSessionIsRefused(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
+	secret := createKey(t, srv, cookies, "secret")
 	publishable := createKey(t, srv, cookies, "publishable")
+	registerOrder(t, srv, secret, "order-checkout-expired", 125000)
 	token := openSession(t, srv, publishable, "order-checkout-expired", 125000)
 
 	if _, err := srv.store.Pool().Exec(context.Background(),
@@ -283,6 +366,17 @@ func TestUnknownCheckoutTokenIsNotFound(t *testing.T) {
 		if recorder.Code != http.StatusNotFound {
 			t.Fatalf("token %q returned %d", token, recorder.Code)
 		}
+	}
+}
+
+// registerOrder declares an order on the server with a secret key, which is
+// what a publishable key needs before it may open a checkout for that order.
+func registerOrder(t *testing.T, srv *Server, secretKey, orderID string, amount int64) {
+	t.Helper()
+	recorder := doJSON(t, srv, "POST", "/v1/checkout/orders",
+		map[string]any{"order_id": orderID, "amount": amount}, bearer(secretKey))
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("registering checkout order failed: %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 

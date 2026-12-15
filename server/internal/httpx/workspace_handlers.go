@@ -384,6 +384,7 @@ type profileBody struct {
 	Gender         string `json:"gender"`
 	BusinessType   string `json:"business_type"`
 	BusinessName   string `json:"business_name"`
+	ShopLogo       string `json:"shop_logo"`
 	WhatsAppNumber string `json:"whatsapp_number"`
 	PhoneNumber    string `json:"phone_number"`
 	Country        string `json:"country"`
@@ -400,7 +401,7 @@ type profileBody struct {
 func (b profileBody) parse() (store.MerchantProfile, string) {
 	return parseProfile(registerInput{
 		FullName: b.FullName, Username: b.Username, DateOfBirth: b.DateOfBirth, Gender: b.Gender,
-		BusinessType: b.BusinessType, BusinessName: b.BusinessName, WhatsAppNumber: b.WhatsAppNumber,
+		BusinessType: b.BusinessType, BusinessName: b.BusinessName, ShopLogo: b.ShopLogo, WhatsAppNumber: b.WhatsAppNumber,
 		PhoneNumber: b.PhoneNumber, Country: b.Country, City: b.City, Address: b.Address,
 		Website: b.Website, TaxID: b.TaxID, LegalDocName: b.LegalDocName, LegalDocType: b.LegalDocType,
 	})
@@ -419,7 +420,7 @@ func (s *Server) getMerchantProfile(w http.ResponseWriter, r *http.Request) {
 func (s *Server) updateMerchantProfile(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	var input profileBody
-	if err := decodeJSON(w, r, &input); err != nil {
+	if err := decodeJSONLimit(w, r, &input, maxProfileBody); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -592,6 +593,10 @@ func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.SaveTOTPSecret(r.Context(), session.MerchantID, session.MemberID, encrypted); err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			writeError(w, http.StatusConflict, "two-factor is already enabled; turn it off with a code before starting again")
+			return
+		}
 		s.internalError(w, err)
 		return
 	}
@@ -808,6 +813,27 @@ func csvTaka(paisa int64) string {
 	return fmt.Sprintf("%s%d.%02d", sign, paisa/100, paisa%100)
 }
 
+// csvSafeCell prefixes a leading formula character so a spreadsheet does not
+// run a merchant-written value (=cmd, +cmd, -cmd, @cmd, tab/CR-led) as code.
+func csvSafeCell(value string) string {
+	if value == "" {
+		return value
+	}
+	switch value[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + value
+	}
+	return value
+}
+
+func csvRow(cells []string) []string {
+	out := make([]string, len(cells))
+	for i, cell := range cells {
+		out[i] = csvSafeCell(cell)
+	}
+	return out
+}
+
 // writeCSVHeader sets up a download and returns the csv writer to fill in.
 func writeCSVHeader(w http.ResponseWriter, name string) *csv.Writer {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -851,13 +877,13 @@ func (s *Server) exportTransactions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, item := range items {
-			_ = out.Write([]string{
+			_ = out.Write(csvRow([]string{
 				item.CreatedAt.UTC().Format(time.RFC3339),
 				item.OccurredAt.UTC().Format(time.RFC3339),
 				item.Provider, item.TrxID, strconv.FormatInt(item.AmountPaisa, 10), csvTaka(item.AmountPaisa),
 				item.SenderNumber, item.Reference, item.State, item.RiskLevel,
 				strconv.Itoa(item.RiskScore), derefString(item.ClaimedOrderID), formatOptionalTime(item.ReviewedAt),
-			})
+			}))
 			written++
 			if written >= exportLimit {
 				break
@@ -907,12 +933,12 @@ func (s *Server) exportOrders(w http.ResponseWriter, r *http.Request) {
 				amount = strconv.FormatInt(*item.ExpectedAmountPaisa, 10)
 				taka = csvTaka(*item.ExpectedAmountPaisa)
 			}
-			_ = out.Write([]string{
+			_ = out.Write(csvRow([]string{
 				item.OrderID, item.State, amount, taka, item.Reference,
 				derefString(item.MatchedTransactionID), item.RiskLevel, strconv.Itoa(item.RiskScore),
 				formatOptionalTime(item.ReviewedAt), item.ReviewVerificationRef,
 				item.FirstSeenAt.UTC().Format(time.RFC3339), item.UpdatedAt.UTC().Format(time.RFC3339),
-			})
+			}))
 			written++
 			if written >= exportLimit {
 				break

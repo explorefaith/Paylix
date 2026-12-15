@@ -21,6 +21,10 @@ type Config struct {
 	// to find the visitor's address. Empty means the header is ignored and the
 	// socket peer is always the client, which is the safe default.
 	TrustedProxies []netip.Prefix
+	// ProxySecret authenticates the client IP forwarded by our own web proxy.
+	// Without it the forwarded client-IP header is ignored, so a direct caller
+	// cannot choose a rate-limit bucket.
+	ProxySecret string
 	// SharedRateLimits turns on the PostgreSQL-backed rate-limit counter. Load
 	// sets it so every process on the database shares one limit. A Server built
 	// directly from a Config literal (unit tests) keeps the in-memory limiter.
@@ -85,13 +89,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	envName := strings.ToLower(strings.TrimSpace(env("PAYLIX_ENV", "development")))
+	if envName != "development" && envName != "production" {
+		return Config{}, errors.New("PAYLIX_ENV must be development or production")
+	}
 	cfg := Config{
 		Addr:              env("PAYLIX_ADDR", ":8080"),
-		Env:               env("PAYLIX_ENV", "development"),
+		Env:               envName,
 		DatabaseURL:       env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
 		PublicURL:         strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
 		CORSOrigins:       split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
 		TrustedProxies:    trustedProxies,
+		ProxySecret:       os.Getenv("PAYLIX_PROXY_SECRET"),
 		SharedRateLimits:  true,
 		SessionTTL:        time.Duration(sessionHours) * time.Hour,
 		RetentionDays:     retentionDays,

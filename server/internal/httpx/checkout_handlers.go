@@ -36,20 +36,23 @@ type checkoutProviderView struct {
 // It carries no merchant id, no device and no API key: the token in the URL is
 // the whole credential, so the answer is limited to what the receipt needs.
 type checkoutSessionView struct {
-	Reference     string     `json:"reference"`
-	OrderID       string     `json:"order_id"`
-	AmountPaisa   int64      `json:"amount_paisa"`
-	State         string     `json:"state"`
-	Result        string     `json:"result,omitempty"`
-	Provider      string     `json:"provider,omitempty"`
-	ProviderName  string     `json:"provider_name,omitempty"`
-	TrxID         string     `json:"trx_id,omitempty"`
-	Payer         string     `json:"payer,omitempty"`
-	Merchant      string     `json:"merchant"`
-	MerchantPhone string     `json:"merchant_phone,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
-	ExpiresAt     time.Time  `json:"expires_at"`
-	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+	Reference       string     `json:"reference"`
+	OrderID         string     `json:"order_id"`
+	AmountPaisa     int64      `json:"amount_paisa"`
+	State           string     `json:"state"`
+	Result          string     `json:"result,omitempty"`
+	Provider        string     `json:"provider,omitempty"`
+	ProviderName    string     `json:"provider_name,omitempty"`
+	TrxID           string     `json:"trx_id,omitempty"`
+	Payer           string     `json:"payer,omitempty"`
+	Merchant        string     `json:"merchant"`
+	MerchantPhone   string     `json:"merchant_phone,omitempty"`
+	MerchantLogo    string     `json:"merchant_logo,omitempty"`
+	MerchantAddress string     `json:"merchant_address,omitempty"`
+	MerchantWebsite string     `json:"merchant_website,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	ExpiresAt       time.Time  `json:"expires_at"`
+	CompletedAt     *time.Time `json:"completed_at,omitempty"`
 }
 
 type checkoutSessionResponse struct {
@@ -60,9 +63,54 @@ type checkoutSessionResponse struct {
 	ServerTime time.Time `json:"server_time"`
 }
 
+// registerCheckoutOrder is the server-trusted step: a secret key (or a signed-in
+// dashboard session, server-side only) declares the order and amount before any
+// browser-facing publishable key may open a checkout for it. A publishable key
+// alone can never choose an amount.
+func (s *Server) registerCheckoutOrder(w http.ResponseWriter, r *http.Request) {
+	key, _ := apiKeyFrom(r.Context())
+	if !s.allow(r.Context(), "checkout-order-register:"+key.MerchantID, 300, time.Minute) {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "too many checkout orders, try again later")
+		return
+	}
+	var input struct {
+		OrderID string `json:"order_id"`
+		Amount  int64  `json:"amount"`
+	}
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	orderID := strings.TrimSpace(input.OrderID)
+	if err := verify.ValidateOrderID(orderID); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := verify.ValidateAmount(input.Amount); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	order, err := s.store.RegisterCheckoutOrder(r.Context(), key.MerchantID, orderID, input.Amount,
+		time.Now().UTC().Add(s.checkoutSessionTTL()))
+	if errors.Is(err, store.ErrConflict) {
+		writeError(w, http.StatusConflict, "this order was already registered with a different amount")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"order_id":     order.OrderID,
+		"amount_paisa": order.AmountPaisa,
+		"expires_at":   order.ExpiresAt,
+	})
+}
+
 // createCheckoutSession opens a payment window. It needs a publishable key, and
-// the amount and the order are taken from the merchant's own request — never
-// from a browser.
+// the amount and the order must match an order the merchant's server already
+// registered — a public pk_ key cannot invent its own amount any more.
 func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	key, _ := apiKeyFrom(r.Context())
 	if !s.allow(r.Context(), "checkout-create:"+key.MerchantID, 120, time.Minute) {
@@ -85,6 +133,15 @@ func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := verify.ValidateAmount(input.Amount); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	registered, err := s.store.RegisteredCheckoutOrder(r.Context(), key.MerchantID, orderID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && registered.AmountPaisa != input.Amount) {
+		writeError(w, http.StatusForbidden, "this checkout order is not registered on the server")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
 		return
 	}
 	token, err := crypto.RandomToken(32)
@@ -303,19 +360,22 @@ func (s *Server) checkoutResponse(r *http.Request, session store.CheckoutSession
 // the already-read catalog when the caller has one, so a request reads it once.
 func (s *Server) checkoutView(r *http.Request, session store.CheckoutSession, providers []checkoutProviderView) checkoutSessionView {
 	view := checkoutSessionView{
-		Reference:     checkoutReference(session.ID),
-		OrderID:       session.OrderID,
-		AmountPaisa:   session.ExpectedAmountPaisa,
-		State:         session.State,
-		Result:        session.Result,
-		Provider:      session.Provider,
-		ProviderName:  session.Provider,
-		TrxID:         session.TrxID,
-		Merchant:      session.MerchantDisplayName(),
-		MerchantPhone: session.MerchantPhone,
-		CreatedAt:     session.CreatedAt,
-		ExpiresAt:     session.ExpiresAt,
-		CompletedAt:   session.CompletedAt,
+		Reference:       checkoutReference(session.ID),
+		OrderID:         session.OrderID,
+		AmountPaisa:     session.ExpectedAmountPaisa,
+		State:           session.State,
+		Result:          session.Result,
+		Provider:        session.Provider,
+		ProviderName:    session.Provider,
+		TrxID:           session.TrxID,
+		Merchant:        session.MerchantDisplayName(),
+		MerchantPhone:   session.MerchantPhone,
+		MerchantLogo:    session.MerchantLogo,
+		MerchantAddress: session.MerchantAddress,
+		MerchantWebsite: session.MerchantWebsite,
+		CreatedAt:       session.CreatedAt,
+		ExpiresAt:       session.ExpiresAt,
+		CompletedAt:     session.CompletedAt,
 	}
 	for _, provider := range providers {
 		if provider.Provider == session.Provider {

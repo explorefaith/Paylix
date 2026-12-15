@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import { formatDate, formatSince } from "@/lib/format";
 import type { MerchantProfile, SessionSummary, TwoFactorState } from "@/lib/types";
@@ -197,6 +197,7 @@ function ProfileForm({
     gender: initial.gender ?? "",
     business_type: initial.business_type ?? "",
     business_name: initial.business_name ?? "",
+    shop_logo: initial.shop_logo ?? "",
     whatsapp_number: initial.whatsapp_number ?? "",
     phone_number: initial.phone_number ?? "",
     country: initial.country ?? "",
@@ -212,6 +213,33 @@ function ProfileForm({
 
   function set(field: keyof typeof form, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  // The logo is kept as a small data URL so the checkout and receipt can show it
+  // without a separate file host. Same rules as the server: PNG, JPEG or WebP,
+  // up to 300 KB.
+  function chooseLogo(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    onError("");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      onError("Shop logo must be a PNG, JPEG or WebP image.");
+      input.value = "";
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      onError("Shop logo is too large; use an image up to 300 KB.");
+      input.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") set("shop_logo", reader.result);
+    };
+    reader.onerror = () => onError("Could not read the logo file. Try another image.");
+    reader.readAsDataURL(file);
+    input.value = "";
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -252,7 +280,7 @@ function ProfileForm({
             </Field>
           </div>
           <div className="field-row">
-            <Field label="Business name">
+            <Field label="Shop name" hint="Shown at the top of the checkout window and on the invoice.">
               <Input
                 value={form.business_name}
                 onChange={(event) => set("business_name", event.target.value)}
@@ -270,6 +298,31 @@ function ProfileForm({
               </Select>
             </Field>
           </div>
+          <Field label="Shop logo" hint="PNG, JPEG or WebP, up to 300 KB. Shown on the checkout window and invoice.">
+            <div className="shop-logo-field">
+              {form.shop_logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.shop_logo} alt="Shop logo preview" className="shop-logo-preview" />
+              ) : (
+                <span className="shop-logo-placeholder" aria-hidden="true">
+                  {(form.business_name || form.full_name || "S").trim().charAt(0).toUpperCase()}
+                </span>
+              )}
+              <div className="shop-logo-actions">
+                <input
+                  id="shop-logo-upload"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={chooseLogo}
+                />
+                {form.shop_logo ? (
+                  <Button variant="quiet" size="sm" type="button" onClick={() => set("shop_logo", "")}>
+                    Remove logo
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </Field>
           <div className="field-row">
             <Field label="Date of birth">
               <Input type="date" value={form.dob} onChange={(event) => set("dob", event.target.value)} />

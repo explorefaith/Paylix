@@ -1017,9 +1017,18 @@ A checkout session is the server-side answer to "this merchant expects this amou
 It exists so that a buyer's browser never states the amount: the browser holds a token that stands
 for one amount and one order, and the only thing it can send back is a TrxID.
 
+### POST /v1/checkout/orders
+
+Requires a secret key (`Authorization: Bearer plx_...`), called from the merchant's own server.
+It registers one order and amount before any publishable key may open a checkout for it.
+Registering the same order with a different amount returns `409`.
+
+Request: `{ "order_id": "A-7001", "amount": 30000 }` (amount in paisa). Response `201`:
+`{ "order_id": "A-7001", "amount_paisa": 30000, "expires_at": "..." }`.
+
 ### POST /v1/checkout/sessions
 
-Requires a publishable key (`Authorization: Bearer pk_...`). The amount and the order come from
+Requires a publishable key (`Authorization: Bearer pk_...`). The order must already be registered with `POST /v1/checkout/orders`; otherwise the request is `403`. The amount and the order come from
 your server, never from the browser.
 
 ```json
@@ -1040,6 +1049,9 @@ the same rules `POST /v1/verify` uses.
     "state": "OPEN",
     "merchant": "Dhaka Threads",
     "merchant_phone": "01711000000",
+    "merchant_logo": "data:image/png;base64,...",
+    "merchant_address": "12 Dhanmondi, Dhaka",
+    "merchant_website": "https://dhakathreads.example",
     "created_at": "...",
     "expires_at": "..."
   },

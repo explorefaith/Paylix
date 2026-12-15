@@ -226,6 +226,13 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       // The dashboard's first question is "who am I?", and the answer is already
       // in this response. Seeding it means the shell paints at once and only
       // refreshes in the background.
+      if (registering && account && typeof account === "object" && "merchant" in account && !account.merchant) {
+        // The server accepted the email without saying whether an account
+        // already existed. Ask the visitor to sign in instead of navigating.
+        setError(t("auth.alreadyExistsHint"));
+        setBusy(false);
+        return;
+      }
       if (account && typeof account === "object" && "merchant" in account) {
         seedApiCache("/v1/auth/me", account);
       }

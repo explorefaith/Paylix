@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,8 +24,10 @@ const (
 )
 
 func main() {
-	if os.Getenv("PAYLIX_ENV") == "production" {
-		log.Fatal("refusing to seed demo data in production")
+	// Seed only in an explicitly named development environment. A missing or
+	// misspelled PAYLIX_ENV must never fall through to demo credentials.
+	if env := strings.ToLower(strings.TrimSpace(os.Getenv("PAYLIX_ENV"))); env != "development" {
+		log.Fatal("refusing to seed demo data: PAYLIX_ENV must be exactly \"development\"")
 	}
 	cfg, err := config.Load()
 	if err != nil {

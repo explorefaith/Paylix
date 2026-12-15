@@ -20,8 +20,12 @@ type TOTPCredential struct {
 	LastUsedStep    *int64
 }
 
-// SaveTOTPSecret replaces any existing credential for this person with a new,
-// unconfirmed secret. Enrolling again therefore always starts clean.
+// SaveTOTPSecret stores an unconfirmed secret only when the person has no
+// confirmed credential yet. When one is already confirmed the existing row is
+// kept untouched and ErrConflict is returned, so calling setup again can
+// never silently turn a protected account back into a password-only one.
+// To replace a confirmed credential the owner must first disable it with a
+// live code (see the disable handler).
 func (s *Store) SaveTOTPSecret(ctx context.Context, merchantID, memberID string, secretEncrypted []byte) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -29,6 +33,18 @@ func (s *Store) SaveTOTPSecret(ctx context.Context, merchantID, memberID string,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var confirmedAt *time.Time
+	err = tx.QueryRow(ctx,
+		`SELECT confirmed_at FROM totp_credentials
+		 WHERE merchant_id = $1 AND member_id IS NOT DISTINCT FROM $2
+		 FOR UPDATE`,
+		merchantID, nullIfEmpty(memberID)).Scan(&confirmedAt)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err == nil && confirmedAt != nil {
+		return ErrConflict
+	}
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM totp_credentials WHERE merchant_id = $1 AND member_id IS NOT DISTINCT FROM $2`,
 		merchantID, nullIfEmpty(memberID)); err != nil {
