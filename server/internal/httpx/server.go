@@ -146,7 +146,9 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /v1/orders/{id}/review", s.webReview(http.HandlerFunc(s.reviewOrder)))
 	mux.Handle("POST /v1/fraud/events/{id}/resolve", s.webReview(http.HandlerFunc(s.resolveFraudEvent)))
 	mux.Handle("POST /v1/fraud/restricted/{id}/lift", s.webReview(http.HandlerFunc(s.liftRestriction)))
-	mux.Handle("POST /v1/transactions/{id}/refunds", s.webReview(http.HandlerFunc(s.createRefund)))
+	// A refund record is an accounting action, not a payment review: only an
+	// owner or admin may add one. An operator can still review payments.
+	mux.Handle("POST /v1/transactions/{id}/refunds", s.webSettings(http.HandlerFunc(s.createRefund)))
 
 	// Reporting and reads: any signed-in role.
 	mux.Handle("GET /v1/dashboard/summary", s.web(http.HandlerFunc(s.dashboardSummary)))

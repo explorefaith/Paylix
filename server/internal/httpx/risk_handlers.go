@@ -3,6 +3,7 @@ package httpx
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"paylix/server/internal/fraud"
 	"paylix/server/internal/store"
@@ -24,6 +25,10 @@ func (s *Server) getRiskThresholds(w http.ResponseWriter, r *http.Request) {
 // is audited with the before and after values.
 func (s *Server) updateRiskThresholds(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allow(r.Context(), "risk-thresholds:"+session.MerchantID, 30, time.Hour) {
+		writeError(w, http.StatusTooManyRequests, "too many threshold changes, try again later")
+		return
+	}
 	var input struct {
 		ReviewFrom     string `json:"review_from"`
 		QuarantineFrom string `json:"quarantine_from"`

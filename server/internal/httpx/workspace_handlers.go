@@ -710,6 +710,10 @@ func (s *Server) listDeliveries(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) replayDelivery(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allow(r.Context(), "webhook-replay:"+session.MerchantID, 60, time.Hour) {
+		writeError(w, http.StatusTooManyRequests, "too many delivery replays, try again later")
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		writeError(w, http.StatusNotFound, "delivery not found")

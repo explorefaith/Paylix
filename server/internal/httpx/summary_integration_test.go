@@ -29,6 +29,14 @@ func TestDailySummaryMail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Only a verified inbox receives alert mail.
+	if _, err := srv.store.Pool().Exec(ctx, `UPDATE merchants SET email_verified_at = now() WHERE id = $1`, merchant.ID); err != nil {
+		t.Fatal(err)
+	}
+	unverifiedEmail := fmt.Sprintf("summary-unverified-%s@example.test", uuid.NewString())
+	if _, err := srv.store.CreateMerchant(ctx, unverifiedEmail, hash); err != nil {
+		t.Fatal(err)
+	}
 
 	start, end, date := summaryDateWindow(time.Now())
 	at := start.Add(2 * time.Hour)
@@ -94,5 +102,10 @@ func TestDailySummaryMail(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatalf("daily summary sent %d times in one day, want 1", count)
+	}
+	for _, message := range mail.snapshot() {
+		if message.to == unverifiedEmail {
+			t.Fatal("a daily summary was mailed to an unverified inbox")
+		}
 	}
 }

@@ -157,3 +157,86 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 		t.Fatalf("after delete %d endpoints remain, want 1", remaining)
 	}
 }
+
+// Deleting the first endpoint moves the legacy single-webhook target to the next
+// remaining endpoint. Deleting every endpoint makes the legacy read return null,
+// and a legacy save creates a fresh Default endpoint with a new secret.
+func TestLegacyWebhookAfterEndpointDelete(t *testing.T) {
+	srv := newTestServer(t)
+	ctx := context.Background()
+	email := fmt.Sprintf("hooks-legacy-%s@example.test", uuid.NewString())
+	password := "a-perfectly-long-password"
+	hash, err := crypto.HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.CreateMerchant(ctx, email, hash); err != nil {
+		t.Fatal(err)
+	}
+	login := doJSON(t, srv, "POST", "/v1/auth/login", map[string]string{"email": email, "password": password}, requestOptions{})
+	if login.Code != http.StatusOK {
+		t.Fatalf("login failed: %d %s", login.Code, login.Body.String())
+	}
+	cookies := login.Result().Cookies()
+	auth := requestOptions{cookies: cookies, headers: map[string]string{"X-CSRF-Token": csrfOf(cookies)}}
+
+	first := doJSON(t, srv, "PUT", "/v1/webhook", map[string]any{"url": "https://example.com/first", "active": true}, auth)
+	if first.Code != http.StatusOK || !strings.Contains(first.Body.String(), `"name":"Default"`) || !strings.Contains(first.Body.String(), `"secret"`) {
+		t.Fatalf("legacy first save: %d %s", first.Code, first.Body.String())
+	}
+	var firstBody struct {
+		Webhook struct {
+			ID string `json:"id"`
+		} `json:"webhook"`
+	}
+	if err := json.Unmarshal(first.Body.Bytes(), &firstBody); err != nil {
+		t.Fatal(err)
+	}
+	second := doJSON(t, srv, "POST", "/v1/webhooks", map[string]any{"name": "Second", "url": "https://example.org/second", "active": true}, auth)
+	if second.Code != http.StatusCreated {
+		t.Fatalf("second endpoint: %d %s", second.Code, second.Body.String())
+	}
+	var secondBody struct {
+		Webhook struct {
+			ID string `json:"id"`
+		} `json:"webhook"`
+	}
+	if err := json.Unmarshal(second.Body.Bytes(), &secondBody); err != nil {
+		t.Fatal(err)
+	}
+
+	if del := doJSON(t, srv, "DELETE", "/v1/webhooks/"+firstBody.Webhook.ID, nil, auth); del.Code != http.StatusOK {
+		t.Fatalf("delete first endpoint: %d %s", del.Code, del.Body.String())
+	}
+	legacy := doJSON(t, srv, "GET", "/v1/webhook", nil, requestOptions{cookies: cookies})
+	if legacy.Code != http.StatusOK || !strings.Contains(legacy.Body.String(), secondBody.Webhook.ID) {
+		t.Fatalf("legacy read after deleting the first endpoint: %d %s", legacy.Code, legacy.Body.String())
+	}
+	update := doJSON(t, srv, "PUT", "/v1/webhook", map[string]any{"url": "https://example.org/moved", "active": true}, auth)
+	if update.Code != http.StatusOK || !strings.Contains(update.Body.String(), "moved") || strings.Contains(update.Body.String(), "secret") {
+		t.Fatalf("legacy update of the remaining endpoint: %d %s", update.Code, update.Body.String())
+	}
+
+	if del := doJSON(t, srv, "DELETE", "/v1/webhooks/"+secondBody.Webhook.ID, nil, auth); del.Code != http.StatusOK {
+		t.Fatalf("delete last endpoint: %d %s", del.Code, del.Body.String())
+	}
+	empty := doJSON(t, srv, "GET", "/v1/webhook", nil, requestOptions{cookies: cookies})
+	if empty.Code != http.StatusOK || !strings.Contains(empty.Body.String(), `"webhook":null`) {
+		t.Fatalf("legacy read with no endpoints: %d %s", empty.Code, empty.Body.String())
+	}
+	recreated := doJSON(t, srv, "PUT", "/v1/webhook", map[string]any{"url": "https://example.com/new", "active": true}, auth)
+	if recreated.Code != http.StatusOK || !strings.Contains(recreated.Body.String(), `"name":"Default"`) || !strings.Contains(recreated.Body.String(), `"secret"`) {
+		t.Fatalf("legacy save after deleting every endpoint: %d %s", recreated.Code, recreated.Body.String())
+	}
+
+	// An 80-character non-ASCII name is valid; the check counts characters, not bytes.
+	banglaName := strings.Repeat("ন", 80)
+	named := doJSON(t, srv, "POST", "/v1/webhooks", map[string]any{"name": banglaName, "url": "https://example.com/bangla", "active": true}, auth)
+	if named.Code != http.StatusCreated {
+		t.Fatalf("80-character Unicode endpoint name refused: %d %s", named.Code, named.Body.String())
+	}
+	tooLong := doJSON(t, srv, "POST", "/v1/webhooks", map[string]any{"name": strings.Repeat("ন", 81), "url": "https://example.com/long", "active": true}, auth)
+	if tooLong.Code != http.StatusBadRequest {
+		t.Fatalf("81-character endpoint name accepted: %d", tooLong.Code)
+	}
+}

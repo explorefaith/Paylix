@@ -130,6 +130,10 @@ func (s *Server) getAlertSettings(w http.ResponseWriter, r *http.Request) {
 // any other account setting.
 func (s *Server) updateAlertSettings(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allow(r.Context(), "alerts:"+session.MerchantID, 30, time.Hour) {
+		writeError(w, http.StatusTooManyRequests, "too many alert setting changes, try again later")
+		return
+	}
 	var input struct {
 		Enabled *bool `json:"enabled"`
 	}

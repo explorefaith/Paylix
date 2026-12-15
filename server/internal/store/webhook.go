@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -26,21 +27,46 @@ func (s *Store) GetWebhook(ctx context.Context, merchantID string) (Webhook, err
 // endpoint if one exists, and otherwise creates the first endpoint (returning a
 // fresh secret).
 func (s *Store) SaveWebhook(ctx context.Context, merchantID, url string, secretEncrypted []byte, active bool) (Webhook, bool, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Webhook{}, false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// Serialize legacy saves for one merchant. Without the lock, two concurrent
+	// first-time PUTs both see no endpoint and both insert, leaving two defaults.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, "webhooks:"+merchantID); err != nil {
+		return Webhook{}, false, err
+	}
 	var hook Webhook
-	err := s.pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		`UPDATE webhooks SET url = $2, active = $3
 		 WHERE id = (SELECT id FROM webhooks WHERE merchant_id = $1 ORDER BY created_at, id LIMIT 1)
 		 RETURNING id::text, name, url, active, created_at`,
 		merchantID, url, active).
 		Scan(&hook.ID, &hook.Name, &hook.URL, &hook.Active, &hook.CreatedAt)
 	if err == nil {
+		if err := tx.Commit(ctx); err != nil {
+			return Webhook{}, false, err
+		}
 		return hook, false, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Webhook{}, false, err
 	}
-	hook, err = s.CreateWebhook(ctx, merchantID, "Default", url, secretEncrypted, active)
+	err = tx.QueryRow(ctx,
+		`INSERT INTO webhooks (id, merchant_id, name, url, secret_encrypted, active)
+		 SELECT $1, $2, 'Default', $3, $4, $5
+		 WHERE (SELECT count(*) FROM webhooks WHERE merchant_id = $2) < $6
+		 RETURNING id::text, name, url, active, created_at`,
+		uuid.NewString(), merchantID, url, secretEncrypted, active, MaxWebhooksPerMerchant).
+		Scan(&hook.ID, &hook.Name, &hook.URL, &hook.Active, &hook.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Webhook{}, false, ErrLimit
+	}
 	if err != nil {
+		return Webhook{}, false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return Webhook{}, false, err
 	}
 	return hook, true, nil

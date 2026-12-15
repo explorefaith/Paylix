@@ -58,10 +58,14 @@ func (s *Store) SetAlertSettings(ctx context.Context, merchantID string, enabled
 	return stored, err
 }
 
-// AlertRecipients lists the merchants that have alert mail turned on.
+// AlertRecipients lists the merchants that have alert mail turned on and a
+// verified inbox. Mail is sent only to an addressed the account proved it
+// controls, so a registration with someone else's address cannot send payment
+// alerts or daily summaries to that inbox.
 func (s *Store) AlertRecipients(ctx context.Context) ([]AlertRecipient, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id::text, email FROM merchants WHERE alert_emails = true ORDER BY created_at`)
+		`SELECT id::text, email FROM merchants
+		 WHERE alert_emails = true AND email_verified_at IS NOT NULL ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}

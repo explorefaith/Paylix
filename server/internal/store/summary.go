@@ -40,19 +40,23 @@ func (s *Store) DailySummaryFor(ctx context.Context, merchantID string, start, e
 	return summary, err
 }
 
-// DailySummaryAlreadySent reports whether the summary for one day is recorded.
-func (s *Store) DailySummaryAlreadySent(ctx context.Context, merchantID, date string) (bool, error) {
-	var sent bool
-	err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM merchant_daily_summaries WHERE merchant_id = $1 AND summary_date = $2::date)`,
-		merchantID, date).Scan(&sent)
-	return sent, err
-}
-
-// MarkDailySummarySent records that the summary for one day was mailed.
-func (s *Store) MarkDailySummarySent(ctx context.Context, merchantID, date string) error {
-	_, err := s.pool.Exec(ctx,
+// ClaimDailySummary reserves the one send for a merchant and day. It returns
+// true only to the caller that inserted the row, so two API instances cannot
+// both mail the same summary. A failed send releases the claim for the next tick.
+func (s *Store) ClaimDailySummary(ctx context.Context, merchantID, date string) (bool, error) {
+	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO merchant_daily_summaries (merchant_id, summary_date) VALUES ($1, $2::date)
 		 ON CONFLICT (merchant_id, summary_date) DO NOTHING`, merchantID, date)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// ReleaseDailySummary removes a claim after a failed send or query.
+func (s *Store) ReleaseDailySummary(ctx context.Context, merchantID, date string) error {
+	_, err := s.pool.Exec(ctx,
+		`DELETE FROM merchant_daily_summaries WHERE merchant_id = $1 AND summary_date = $2::date`,
+		merchantID, date)
 	return err
 }

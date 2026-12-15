@@ -398,7 +398,11 @@ with no endpoints gets none.
   that endpoint.
 
 A name is 1 to 80 characters. When `name` is empty it becomes `Default`. The old single-webhook
-calls below keep working on the merchant's first endpoint.
+calls below keep working on the merchant's first endpoint. Deleting the first endpoint makes the
+next remaining endpoint the legacy target; deleting every endpoint makes `GET /v1/webhook` return
+`{ "webhook": null }`, and `PUT /v1/webhook` creates a new `Default` endpoint with a fresh secret.
+Deleting an endpoint also deletes its delivery log. Webhook changes share a limit of 60 per hour
+per merchant, and delivery replays share a limit of 60 per hour per merchant.
 
 ### GET /v1/webhook
 
@@ -490,7 +494,7 @@ records cannot be more than the payment amount.
 
 #### POST /v1/transactions/{id}/refunds
 
-Requires an owner, admin or analyst session and CSRF.
+Requires an owner or admin session and CSRF. An operator can review payments but cannot record a refund. Rate limited to 60 records per hour per merchant.
 
 ```json
 { "amount_paisa": 125000, "reason": "Customer returned the item", "reference": "REF-1" }
@@ -594,7 +598,9 @@ published sender addresses are unverified placeholders.
   CSRF. Audited as `merchant.alerts_updated`. When on, the worker mails a payment that needs review,
   a new open fraud event, an offline monitoring phone, and one daily summary at the start of each
   Dhaka day. The daily summary has English and Bangla counts: verified count and amount, under
-  review, rejected, suspicious and offline phones. It is sent once per merchant per day.
+  review, rejected, suspicious and offline phones. It is sent once per merchant per day, and only
+  to a merchant whose email address is verified. Setting changes share a limit of 30 per hour per
+  merchant.
 - `GET /v1/merchant/risk-thresholds` — `{ "thresholds": { "review_from": "low", "quarantine_from": "high" }, "defaults": { ... } }`.
 - `PUT /v1/merchant/risk-thresholds` — body `{ "review_from": "high", "quarantine_from": "critical" }`.
   `review_from` is one of `low`, `medium`, `elevated`, `high`; `quarantine_from` is one of

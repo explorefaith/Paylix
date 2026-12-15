@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"paylix/server/internal/crypto"
+	"paylix/server/internal/store"
 	"paylix/server/internal/verify"
 )
 
@@ -145,5 +146,37 @@ func TestRefundRequiresVerifiedPayment(t *testing.T) {
 		map[string]any{"amount_paisa": 50000, "reason": "Customer returned the item", "reference": "REF-3"}, auth)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("refund on a payment under review: %d %s", response.Code, response.Body.String())
+	}
+}
+
+// Recording a refund is an accounting action. An operator reviews payments but
+// cannot add a refund; only an owner or an admin can.
+func TestRefundRequiresOwnerOrAdmin(t *testing.T) {
+	srv := newTestServer(t)
+	ctx := context.Background()
+	ownerCookies := registerMerchant(t, srv)
+	merchantID := ownerMerchantID(t, srv, ownerCookies)
+
+	var transactionID string
+	trxID := "ROLE" + strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", "")[:8])
+	if err := srv.store.Pool().QueryRow(ctx,
+		`INSERT INTO transactions (merchant_id, provider, trx_id, amount_paisa, sender_number, occurred_at, state, risk_score, risk_level)
+		 VALUES ($1, 'bkash', $2, 40000, '01700000000', now(), 'VERIFIED', 0, 'none')
+		 RETURNING id::text`, merchantID, trxID).Scan(&transactionID); err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"amount_paisa": 40000, "reason": "Customer returned the item", "reference": "ROLE-1"}
+
+	_, operatorCookies := memberSession(t, srv, merchantID, store.RoleOperator, "operator-password-123")
+	operatorAuth := requestOptions{cookies: operatorCookies, headers: map[string]string{"X-CSRF-Token": csrfOf(operatorCookies)}}
+	denied := doJSON(t, srv, "POST", "/v1/transactions/"+transactionID+"/refunds", body, operatorAuth)
+	if denied.Code != http.StatusForbidden {
+		t.Fatalf("an operator recorded a refund: %d %s", denied.Code, denied.Body.String())
+	}
+
+	ownerAuth := requestOptions{cookies: ownerCookies, headers: map[string]string{"X-CSRF-Token": csrfOf(ownerCookies)}}
+	allowed := doJSON(t, srv, "POST", "/v1/transactions/"+transactionID+"/refunds", body, ownerAuth)
+	if allowed.Code != http.StatusCreated {
+		t.Fatalf("the owner could not record a refund: %d %s", allowed.Code, allowed.Body.String())
 	}
 }

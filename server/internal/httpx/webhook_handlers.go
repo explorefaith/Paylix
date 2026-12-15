@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -25,8 +27,22 @@ func (s *Server) getWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"webhook": hook})
 }
 
+// allowWebhookWrite rate limits webhook management per merchant. Saving or
+// updating an endpoint resolves DNS and writes an audit row, so a loop of calls
+// must not become a free database and network amplifier.
+func (s *Server) allowWebhookWrite(w http.ResponseWriter, r *http.Request, session sessionState) bool {
+	if !s.allow(r.Context(), "webhooks:"+session.MerchantID, 60, time.Hour) {
+		writeError(w, http.StatusTooManyRequests, "too many webhook changes, try again later")
+		return false
+	}
+	return true
+}
+
 func (s *Server) saveWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	var input struct {
 		URL    string `json:"url"`
 		Active bool   `json:"active"`
@@ -53,6 +69,9 @@ func (s *Server) saveWebhook(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) rotateWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	secret, err := s.hooks.Rotate(r.Context(), session.MerchantID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -71,7 +90,7 @@ func normalizeWebhookName(raw, fallback string) (string, bool) {
 	if name == "" {
 		name = fallback
 	}
-	if len(name) > 80 {
+	if utf8.RuneCountInString(name) > 80 {
 		return "", false
 	}
 	return name, true
@@ -92,6 +111,9 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
 // and nowhere else.
 func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	var input struct {
 		Name   string `json:"name"`
 		URL    string `json:"url"`
@@ -130,6 +152,9 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 // updateWebhook handles PUT /v1/webhooks/{id}.
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		writeError(w, http.StatusNotFound, "webhook not found")
@@ -173,6 +198,9 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 // deleteWebhook handles DELETE /v1/webhooks/{id}.
 func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		writeError(w, http.StatusNotFound, "webhook not found")
@@ -193,6 +221,9 @@ func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 // rotateWebhookByID handles POST /v1/webhooks/{id}/rotate.
 func (s *Server) rotateWebhookByID(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allowWebhookWrite(w, r, session) {
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		writeError(w, http.StatusNotFound, "webhook not found")

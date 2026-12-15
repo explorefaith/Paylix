@@ -119,3 +119,37 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 		t.Fatalf("with raised thresholds the same test payment resulted in %q, want verified", after.Result)
 	}
 }
+
+// The database constraints and the API check must accept and refuse the same
+// pairs. These probe the database directly with the pairs the API rejects and
+// with a valid non-default pair.
+func TestRiskThresholdDatabaseMatchesAPI(t *testing.T) {
+	srv := newTestServer(t)
+	ctx := context.Background()
+	cookies := registerMerchant(t, srv)
+	merchantID := ownerMerchantID(t, srv, cookies)
+
+	invalid := [][2]string{
+		{"high", "medium"}, // review above quarantine
+		{"low", "low"},     // quarantine not above review
+		{"none", "high"},   // review cannot be none
+		{"low", "none"},    // quarantine cannot be none
+		{"critical", "high"},
+	}
+	for _, pair := range invalid {
+		_, err := srv.store.Pool().Exec(ctx,
+			`UPDATE merchants SET risk_review_from = $2, risk_quarantine_from = $3 WHERE id = $1`,
+			merchantID, pair[0], pair[1])
+		if err == nil {
+			t.Fatalf("the database accepted invalid thresholds review=%s quarantine=%s", pair[0], pair[1])
+		}
+	}
+	if _, err := srv.store.Pool().Exec(ctx,
+		`UPDATE merchants SET risk_review_from = 'medium', risk_quarantine_from = 'critical' WHERE id = $1`, merchantID); err != nil {
+		t.Fatalf("the database refused a valid pair: %v", err)
+	}
+	stored, err := srv.store.GetRiskThresholds(ctx, merchantID)
+	if err != nil || stored.ReviewFrom != "medium" || stored.QuarantineFrom != "critical" {
+		t.Fatalf("stored thresholds = %+v, err=%v", stored, err)
+	}
+}

@@ -58,9 +58,10 @@ func dailySummaryMail(summary store.DailySummary, publicURL string) (string, str
 	return subject, body
 }
 
-// sendDailySummaries mails yesterday's summary to every merchant with alerts on
-// and marks the day sent. It is safe to call on every tick: the sent row and
-// the insert check keep it to one mail per merchant per day.
+// sendDailySummaries mails yesterday's summary to every verified merchant with
+// alerts on. It is safe to call on every tick and from several instances: the
+// claim row keeps it to one mail per merchant per day, and a failed send
+// releases the claim for the next tick.
 func (s *Server) sendDailySummaries(ctx context.Context) {
 	recipients, err := s.store.AlertRecipients(ctx)
 	if err != nil {
@@ -74,17 +75,18 @@ func (s *Server) sendDailySummaries(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		sent, err := s.store.DailySummaryAlreadySent(ctx, recipient.MerchantID, date)
+		claimed, err := s.store.ClaimDailySummary(ctx, recipient.MerchantID, date)
 		if err != nil {
-			log.Printf("daily summary check: %v", err)
+			log.Printf("daily summary claim: %v", err)
 			continue
 		}
-		if sent {
+		if !claimed {
 			continue
 		}
 		summary, err := s.store.DailySummaryFor(ctx, recipient.MerchantID, start, end)
 		if err != nil {
 			log.Printf("daily summary query: %v", err)
+			_ = s.store.ReleaseDailySummary(ctx, recipient.MerchantID, date)
 			continue
 		}
 		summary.Date = date
@@ -93,10 +95,8 @@ func (s *Server) sendDailySummaries(ctx context.Context) {
 			if !errors.Is(err, mailer.ErrNotConfigured) {
 				log.Printf("send daily summary: %v", err)
 			}
+			_ = s.store.ReleaseDailySummary(ctx, recipient.MerchantID, date)
 			continue
-		}
-		if err := s.store.MarkDailySummarySent(ctx, recipient.MerchantID, date); err != nil {
-			log.Printf("record daily summary sent: %v", err)
 		}
 	}
 }

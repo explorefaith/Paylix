@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -39,6 +40,10 @@ func (s *Server) listRefunds(w http.ResponseWriter, r *http.Request) {
 // change the transaction state.
 func (s *Server) createRefund(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
+	if !s.allow(r.Context(), "refund:"+session.MerchantID, 60, time.Hour) {
+		writeError(w, http.StatusTooManyRequests, "too many refund records, try again later")
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		writeError(w, http.StatusNotFound, "transaction not found")
