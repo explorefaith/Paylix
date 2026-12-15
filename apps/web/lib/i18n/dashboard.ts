@@ -45,6 +45,12 @@ const en = {
   "role.admin": "Admin",
   "role.operator": "Operator",
   "role.viewer": "Viewer",
+  "verify.banner": "Your email is not verified yet. Send yourself a link so a forgotten password can be recovered.",
+  "verify.resend": "Send the link",
+  "verify.sending": "Sending…",
+  "verify.sent": "Sent. Check your inbox.",
+  "verify.failed": "Could not send the link. Try again in a minute.",
+  "verify.dismiss": "Dismiss",
 } as const;
 
 export type DashboardKey = keyof typeof en;
@@ -83,6 +89,12 @@ const partial: Record<Locale, Partial<Record<DashboardKey, string>>> = {
     "role.admin": "অ্যাডমিন",
     "role.operator": "অপারেটর",
     "role.viewer": "দর্শক",
+    "verify.banner": "আপনার ইমেইল এখনো যাচাই হয়নি। একটা লিংক পাঠান, যাতে পাসওয়ার্ড ভুলে গেলে উদ্ধার করা যায়।",
+    "verify.resend": "লিংক পাঠান",
+    "verify.sending": "পাঠানো হচ্ছে…",
+    "verify.sent": "পাঠানো হয়েছে। ইনবক্স দেখুন।",
+    "verify.failed": "লিংক পাঠানো যায়নি। এক মিনিট পরে আবার চেষ্টা করুন।",
+    "verify.dismiss": "সরিয়ে দিন",
   },
   hi: {
     "nav.group.payments": "भुगतान",
@@ -116,6 +128,12 @@ const partial: Record<Locale, Partial<Record<DashboardKey, string>>> = {
     "role.admin": "एडमिन",
     "role.operator": "ऑपरेटर",
     "role.viewer": "दर्शक",
+    "verify.banner": "आपका ईमेल अभी जाँचा नहीं गया। एक लिंक भेजें, ताकि पासवर्ड भूलने पर खाता वापस मिल सके।",
+    "verify.resend": "लिंक भेजें",
+    "verify.sending": "भेजा जा रहा है…",
+    "verify.sent": "भेज दिया। अपना इनबॉक्स देखें।",
+    "verify.failed": "लिंक नहीं भेजा जा सका। एक मिनट बाद फिर कोशिश करें।",
+    "verify.dismiss": "हटाएँ",
   },
   ur: {
     "nav.group.payments": "ادائیگیاں",
@@ -149,6 +167,12 @@ const partial: Record<Locale, Partial<Record<DashboardKey, string>>> = {
     "role.admin": "ایڈمن",
     "role.operator": "آپریٹر",
     "role.viewer": "ناظر",
+    "verify.banner": "آپ کی ای میل ابھی تصدیق شدہ نہیں۔ ایک لنک بھیجیں تاکہ پاس ورڈ بھولنے پر اکاؤنٹ واپس مل سکے۔",
+    "verify.resend": "لنک بھیجیں",
+    "verify.sending": "بھیجا جا رہا ہے…",
+    "verify.sent": "بھیج دیا۔ اپنا اِن باکس دیکھیں۔",
+    "verify.failed": "لنک نہیں بھیجا جا سکا۔ ایک منٹ بعد دوبارہ کوشش کریں۔",
+    "verify.dismiss": "ہٹا دیں",
   },
   es: {
     "nav.group.payments": "Pagos",
@@ -182,7 +206,14 @@ const partial: Record<Locale, Partial<Record<DashboardKey, string>>> = {
     "role.admin": "Administrador",
     "role.operator": "Operador",
     "role.viewer": "Lector",
+    "verify.banner": "Tu correo aún no está verificado. Envíate un enlace para poder recuperar una contraseña olvidada.",
+    "verify.resend": "Enviar el enlace",
+    "verify.sending": "Enviando…",
+    "verify.sent": "Enviado. Revisa tu correo.",
+    "verify.failed": "No se pudo enviar el enlace. Inténtalo de nuevo en un minuto.",
+    "verify.dismiss": "Descartar",
   },
+
 };
 
 export type DashboardTranslate = (key: DashboardKey) => string;

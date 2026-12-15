@@ -119,12 +119,13 @@ func (s *Store) FindFingerprintAnywhere(ctx context.Context, fingerprint, exclud
 }
 
 type CleanupResult struct {
-	Messages int64
-	Nonces   int64
-	Sessions int64
-	Evidence int64
-	Audit    int64
-	Checkout int64
+	Messages   int64
+	Nonces     int64
+	Sessions   int64
+	Evidence   int64
+	Audit      int64
+	Checkout   int64
+	AuthTokens int64
 }
 
 func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
@@ -165,6 +166,14 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err != nil {
 		return result, err
 	}
+	// A recovery token is dead once it expires or is spent, so the row only
+	// records that a link once existed. The week of grace keeps a recent
+	// incident answerable without hoarding dead links for ever.
+	authTokenTag, err := tx.Exec(ctx,
+		`DELETE FROM auth_tokens WHERE expires_at < now() - interval '7 days'`)
+	if err != nil {
+		return result, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return result, err
 	}
@@ -174,6 +183,7 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	result.Sessions = sessionTag.RowsAffected()
 	result.Audit = auditTag.RowsAffected()
 	result.Checkout = checkoutTag.RowsAffected()
+	result.AuthTokens = authTokenTag.RowsAffected()
 	return result, nil
 }
 

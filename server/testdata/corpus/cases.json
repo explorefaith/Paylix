@@ -1,0 +1,220 @@
+{
+  "$comment": [
+    "The parser corpus: one case per real provider message shape.",
+    "",
+    "Every case here is either a fake message that mirrors a real wording, or a real",
+    "message that has been anonymised with docs/parser-corpus.md. `source` records",
+    "which: \"fake\" for the invented ones the project started with, \"real\" for a",
+    "message that came off a phone and had its data replaced. A parser stays",
+    "unconfirmed in the provider catalog until real cases for it pass.",
+    "",
+    "expected_error is a sentinel name from the parser package, so a case can pin a",
+    "refusal as firmly as a parse."
+  ],
+  "cases": [
+    {
+      "name": "bkash received, reference present",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "You have received Tk 1,250.00 from 01700000000. TrxID FAKE12345A. Reference: order-8. Your new balance is Tk 500.00.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKE12345A",
+        "amount_paisa": 125000,
+        "sender_number": "01700000000",
+        "reference": "order-8",
+        "timestamp_source": "received"
+      }
+    },
+    {
+      "name": "bkash lower-case trx marker is uppercased",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bkash",
+      "body": "You have received Tk 500.00 from 01811223344. trxid fake99ab12. Reference: order-9.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKE99AB12",
+        "amount_paisa": 50000,
+        "sender_number": "01811223344",
+        "timestamp_source": "received"
+      }
+    },
+    {
+      "name": "bkash amount with BDT marker",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "You have received BDT 1,000.00 from 01911556677. TrxID BDTMARK01Z. Reference: order-bdt.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "BDTMARK01Z",
+        "amount_paisa": 100000,
+        "sender_number": "01911556677",
+        "timestamp_source": "received"
+      }
+    },
+    {
+      "name": "bkash credited wording",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "Tk 750.00 has been credited to your account from 01755667788. TrxID CREDITED1X. Reference: order-credit.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "CREDITED1X",
+        "amount_paisa": 75000,
+        "sender_number": "01755667788"
+      }
+    },
+    {
+      "name": "bkash message carries its own timestamp",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "You have received Tk 300.00 from 01700000000. TrxID FAKEWITH1B. Reference: order-1. At 15/03/2026 14:32.",
+      "received_at": "2026-03-15T08:35:00Z",
+      "expect": {
+        "trx_id": "FAKEWITH1B",
+        "amount_paisa": 30000,
+        "sender_number": "01700000000",
+        "timestamp_source": "message"
+      }
+    },
+    {
+      "name": "bkash timestamp far in the future falls back to received",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "You have received Tk 300.00 from 01700000000. TrxID FAKEFUTURE. Reference: order-2. At 15/03/2099 14:32.",
+      "received_at": "2026-03-15T08:35:00Z",
+      "expect": {
+        "trx_id": "FAKEFUTURE",
+        "amount_paisa": 30000,
+        "timestamp_source": "received"
+      }
+    },
+    {
+      "name": "nagad received, Reference wording",
+      "provider": "nagad",
+      "source": "fake",
+      "sender_id": "Nagad",
+      "body": "Nagad: Money Received. Tk 750.00 from 01800000000. TxnID: FAKENAGAD1. Ref: order-nagad.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKENAGAD1",
+        "amount_paisa": 75000,
+        "sender_number": "01800000000",
+        "reference": "order-nagad"
+      }
+    },
+    {
+      "name": "nagad transaction id wording",
+      "provider": "nagad",
+      "source": "fake",
+      "sender_id": "Nagad",
+      "body": "You have received Tk 1,500.00 from 01800000000. Transaction ID FAKENAGAD2. Reference: order-nagad-2.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKENAGAD2",
+        "amount_paisa": 150000,
+        "sender_number": "01800000000"
+      }
+    },
+    {
+      "name": "nagad deposited wording",
+      "provider": "nagad",
+      "source": "fake",
+      "sender_id": "Nagad",
+      "body": "Tk 2,000.00 has been deposited from 01812345678. TxnID FAKENAGAD3. Ref: order-nagad-3.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKENAGAD3",
+        "amount_paisa": 200000,
+        "sender_number": "01812345678"
+      }
+    },
+    {
+      "name": "rocket received, reference present",
+      "provider": "rocket",
+      "source": "fake",
+      "sender_id": "Rocket",
+      "body": "Rocket: You have received Tk 1,000.00 from 01711111111. TxnID: FAKEROCKET1. Reference: order-rocket.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "FAKEROCKET1",
+        "amount_paisa": 100000,
+        "sender_number": "01711111111",
+        "reference": "order-rocket"
+      }
+    },
+    {
+      "name": "rocket long transaction id",
+      "provider": "rocket",
+      "source": "fake",
+      "sender_id": "Rocket",
+      "body": "You have received Tk 450.00 from 01711111111. TxnID: 1234ABCD5678EFGH. Ref: order-rocket-2.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect": {
+        "trx_id": "1234ABCD5678EFGH",
+        "amount_paisa": 45000,
+        "sender_number": "01711111111"
+      }
+    },
+    {
+      "name": "provider wording does not decide the provider",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "Nagad: Money Received. Tk 300.00 from 01800000000. TxnID: LOOKALIKE1.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrUnrecognized"
+    },
+    {
+      "name": "an OTP message is refused before anything else",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "Your bKash OTP is 123456. Do not share it with anyone.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrSensitive"
+    },
+    {
+      "name": "a PIN message is refused",
+      "provider": "nagad",
+      "source": "fake",
+      "sender_id": "Nagad",
+      "body": "Your PIN has been reset. Call 16247 for help.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrSensitive"
+    },
+    {
+      "name": "a balance-only message is not a payment",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "Your bKash account balance is Tk 500.00.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrNotReceived"
+    },
+    {
+      "name": "a TrxID of the wrong shape is refused",
+      "provider": "bkash",
+      "source": "fake",
+      "sender_id": "bKash",
+      "body": "You have received Tk 300.00 from 01700000000. TrxID abc. Reference: order-short.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrUnrecognized"
+    },
+    {
+      "name": "an unknown provider has no parser",
+      "provider": "upay",
+      "source": "fake",
+      "sender_id": "upay",
+      "body": "You have received Tk 300.00 from 01700000000. TrxID FAKEUPAAY1.",
+      "received_at": "2026-01-02T03:04:05Z",
+      "expect_error": "ErrUnknownProvider"
+    }
+  ]
+}

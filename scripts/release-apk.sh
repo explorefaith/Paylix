@@ -10,6 +10,12 @@ if [ ! -f "$SRC" ]; then
   echo "error: no APK at $SRC — run scripts/build-apk.sh first" >&2
   exit 1
 fi
+
+# This file is about to become the download on the public website, so it is
+# checked here even though the build already checked it: the point of this copy
+# is publication, and a wrongly signed APK must not reach it.
+bash "$ROOT/scripts/verify-apk-signature.sh" "$SRC"
+
 mkdir -p "$(dirname "$DST")"
 cp "$SRC" "$DST"
 ls -lh "$DST"

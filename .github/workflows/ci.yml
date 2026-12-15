@@ -1,0 +1,125 @@
+name: CI
+
+# The keep-api-awake workflow was the only automation in this repository, which
+# meant nothing a merge brought in was ever checked. This runs the gate that
+# already existed locally (scripts/test.sh) on every push and pull request, plus
+# the two checks that only make sense in CI: a vulnerability scan of the Go
+# dependencies and a secret scan of the diff.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push makes the previous run irrelevant; cancelling it saves the free
+# minutes this project runs on.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (vet, unit tests, vulnerability scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: gofmt
+        working-directory: server
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "these files are not gofmt'd:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go vet
+        working-directory: server
+        run: go vet ./...
+      - name: unit tests
+        working-directory: server
+        run: go test ./... -count=1
+      - name: vulnerability scan
+        working-directory: server
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+  go-integration:
+    name: Go integration tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: paylix
+          POSTGRES_PASSWORD: paylix-ci-password
+          POSTGRES_DB: paylix
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylix"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PAYLIX_TEST_DATABASE_URL: postgres://paylix:paylix-ci-password@localhost:5432/paylix?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      # These tests create accounts and exercise the real schema, so they are
+      # where a migration mistake shows up. Without this job the suite only ever
+      # ran on the machine that wrote the migration.
+      - name: integration tests
+        working-directory: server
+        run: go test ./internal/httpx/ ./internal/store/ ./internal/integration/ -count=1
+
+  web:
+    name: Web (typecheck, lint, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - name: typecheck
+        working-directory: apps/web
+        run: npx tsc --noEmit
+      - name: lint
+        working-directory: apps/web
+        run: npm run lint
+      - name: build
+        working-directory: apps/web
+        run: npm run build
+        env:
+          # The build reads no secrets; these are here so a missing variable
+          # fails the build in CI the same way it would in production.
+          NEXT_PUBLIC_SITE_URL: https://verify-paylix.vercel.app
+          INTERNAL_API_URL: http://localhost:8080
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # History, not just the working tree: a key that was committed and then
+      # removed is still in the repository and still valid.
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

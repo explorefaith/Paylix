@@ -32,6 +32,9 @@
 - Phase 12: complete. The hosted checkout: a publishable key, a server-decided amount, a buyer-facing window and a
   printable receipt, embedded with one script tag. Two verification bugs on that path were found and fixed. See
   "Hosted checkout and printable receipt".
+- Phase 13: complete locally. Account recovery (email verification and password reset) on a real SMTP mailer, a
+  0.4.0 self-review that hardened webhooks, release signing and CI, and a parser corpus. See "Account recovery and
+  the 0.4.0 review pass". Six defects were found and fixed while verifying it.
 
 ## Monitoring, verification and fraud prevention (0.3.0)
 
@@ -481,6 +484,118 @@ plus one `html[dir="rtl"]` rule for the rotation origin.
   The digest, the reference line and the note appear in the right order — the note used to say "quote
   the reference above" while the reference sat below it.
 
+## Account recovery and the 0.4.0 review pass
+
+A forgotten password used to be the end of an account, its devices and its payment history: there was no
+verification, no reset and no mailer. This pass adds the way back in, then reads the rest of the code the
+way an attacker would and fixes what it finds.
+
+### Account recovery
+
+- `000010_account_recovery` (mirrored into Supabase) adds `email_verified_at` to `merchants` and
+  `merchant_members`, and `auth_tokens`: SHA-256 of the token only, single-use, expiring, and bound to
+  a purpose. A verification token cannot reset a password because the purpose is part of the consume
+  query, not a hint the caller passes along.
+- `POST /v1/auth/forgot-password` answers identically for a known account, an unknown one, a malformed
+  address and a rate-limited one, and sends one mail only when there is something to send.
+- `POST /v1/auth/reset-password` sets the password, ends every session for that principal (owner or
+  member, not the whole merchant), and marks the inbox verified because receiving the link proved it.
+- `POST /v1/auth/verify-email` spends a verification token; `POST /v1/auth/resend-verification` needs a
+  session and CSRF and supersedes any older live link.
+- `internal/mailer` speaks plain SMTP with the standard library: port 465 uses implicit TLS, anything
+  else negotiates STARTTLS, a relay that will not do TLS is refused rather than sent a password, and TLS
+  1.2 is the floor. In development the link is logged instead of sent, which is what made the browser
+  test below possible without a mailbox.
+- Verification is soft. The account and payments work; the dashboard shows a dismissible strip that can
+  resend the link, and it disappears when `/v1/auth/me` (or the login response) says the inbox is proved.
+- The web app has `/forgot-password`, `/reset-password` and `/verify-email`, a "Forgot password?" link
+  on sign-in, and the banner. All strings are in the five dictionaries; `DictKey` makes a missing one a
+  compile error.
+
+### Review pass (the P0s)
+
+- Webhook SSRF became an `IsGlobalUnicast` allowlist instead of a denylist of ranges that looked
+  internal, so carrier-grade NAT (`100.64.0.0/10`), the documentation and benchmarking ranges and
+  `240.0.0.0/4` are refused. The stored URL is checked again immediately before the request, and the
+  relay connection has a TLS 1.2 floor.
+- A delivery that cannot succeed (undecryptable secret, unbuildable request, URL that no longer passes)
+  is finished as failed rather than left due, so the worker cannot spin on it for ever.
+- Release builds fail closed without `key.properties` instead of quietly falling back to the debug key,
+  and `scripts/verify-apk-signature.sh` checks the signer against the expected certificate before an
+  APK can be published. The emulator's cleartext exception moved to `src/debug`, so release builds have
+  no cleartext exception at all.
+- `.gitignore` now covers keystores and generic environment files, not just the exact `key.properties`
+  path. `.github/workflows/ci.yml` runs formatting, vet, unit tests, PostgreSQL integration tests,
+  `govulncheck`, the web typecheck/lint/build and a history secret scan; Dependabot is configured.
+- `docs/security.md` was corrected where it claimed `READ_SMS` never reads a body (the trusted-sender
+  import does, which is what that feature is for) and now records the review findings.
+- `server/testdata/corpus/cases.json` and `TestCorpus` give the bKash, Nagad and Rocket patterns one
+  place where wording is pinned; `docs/parser-corpus.md` says how a real, anonymized message is added
+  and why a case is not evidence until it is `"source": "real"`.
+
+### Defects found and fixed while verifying
+
+1. **The login response lacked `email_verified`.** The dashboard seeds its account cache from that
+   response, so a freshly signed-in, unverified account showed no banner until a full reload — the
+   exact user the banner exists for. The field is now in the login response, and
+   `TestLoginReportsEmailVerification` pins both states.
+2. **Expired recovery tokens were never cleaned up.** Every forgot/resend request added a row that
+   stayed for ever. The retention job now removes tokens expired for more than a week (a short grace
+   for investigating an incident) and reports the count. The existing retention test now covers both
+   an old and a recently expired token.
+3. **The fail-closed keystore check broke every debug build.** The check lived in the release signing
+   config, which Gradle evaluates for every variant, so `assembleDebug` — including `scripts/test.sh`
+   and CI — failed on a machine with no release key. It is now a check task wired into the release
+   packaging tasks only: debug builds configure and run without a key, and a release build stops with
+   the setup instructions before producing anything.
+4. **`verify-apk-signature.sh` could not run `java`.** It exported `JAVA_HOME` but apksigner's launcher
+   execs `java` by name, so the check failed with "java: not found" on a machine where Java is only
+   reachable through `JAVA_HOME`. `$JAVA_HOME/bin` is now on `PATH`; the script was then run against
+   the existing release APK and reported the documented certificate.
+5. **Forgot-password had a timing oracle.** The handler sent the mail inside the request, so an
+   existing account waited for SMTP while an unknown one returned at once — a slow relay made the
+   difference seconds long, and the comment above the handler claimed the opposite. The token is still
+   created in the request, but the response is written first and the mail is sent from a detached
+   goroutine. Registration's verification mail got the same treatment, so sign-up does not wait for a
+   relay either. The tests now poll a locked capture mailer instead of assuming a synchronous send.
+6. **`MAIL FROM` carried the display name.** The setup docs recommend
+   `PAYLIX_MAIL_FROM=Paylix <you@gmail.com>` so the From header reads well, but the mailer passed the
+   same string to `MAIL FROM`, producing `MAIL FROM:<Paylix <you@gmail.com>>` — a malformed command a
+   relay rejects. The header keeps the name; the envelope now unwraps the bare address, with a test
+   for the documented forms.
+
+`docs/setup.md` was also corrected: it still promised the debug-key fallback and said the release
+network config allowed cleartext, both of which this pass changed. `key.properties.example` and the
+setup docs now include `expectedCertSha256`, without which the new publish check refuses the APK.
+
+### Verification performed
+
+- `gofmt -l` and `go vet ./...` are clean, and `scripts/test.sh` (Go, web build and the Android debug
+  build, Rust tests) passes end to end.
+- `go test ./... -count=1` passes with
+  `PAYLIX_TEST_DATABASE_URL` against PostgreSQL 16.4, including the new recovery, forgot-password
+  enumeration, member-reset, resend and login-flag tests, and the extended retention test. The
+  recovery tests also pass under `go test -race`, which the detached sends made worth running; the
+  capture mailer is locked for the same reason.
+- `tsc --noEmit`, `eslint` and `next build` pass; the three new routes are in the build output.
+- `scripts/e2e.mjs` passes **40/40** against a live API on the same database, adding a scenario that
+  proves known, unknown and malformed addresses get the same answer, that a new account is flagged
+  unverified, that resend needs a session, and that rubbish tokens are refused.
+- Real Chromium, against the dev server and live API: forgot-password gives the conditional answer;
+  the logged reset link opens, sets a new password, and the old password stops working; signing in with
+  the new one reaches the dashboard; an unverified account shows the banner after login (this is where
+  defect 1 surfaced), the resend answers "Sent", the verification link flips the page to "verified",
+  and the banner is gone back on the dashboard.
+- Gradle 8.9 with Java 21: `assembleDebug --dry-run` and configuration succeed with no key; the release
+  keystore check fails with the instructions and no key; `assembleRelease --dry-run` succeeds with the
+  key, and the check task is in the release graph. The app now reports `0.4.0` (versionCode 7), and the
+  merged debug manifest was checked to confirm it.
+- `scripts/verify-apk-signature.sh` ran against the existing `app-release.apk` and reported
+  `075dff52…3df5` — the certificate `docs/setup.md` records — so the check works on a real artifact,
+  not only on the no-key failure path.
+- Not verified: a real SMTP relay (development logs the mail), a real provider message in the corpus,
+  and the APK build/device run (unchanged from the environment limitations below).
+
 ## Verification performed
 
 - Go formatting and `go vet` pass.
@@ -557,7 +672,8 @@ plus one `html[dir="rtl"]` rule for the rotation origin.
 - Real, anonymized bKash, Nagad and Rocket messages for the parser, and a verified provider address list; the catalog
   addresses are still unverified placeholders and every parser stays unconfirmed.
 - A separate security audit, including the Android app and webhook worker.
-- Shared rate limiting, email verification, password reset and MFA.
+- Shared rate limiting. The per-IP and per-email limits live in the process, so a second API instance counts on its
+  own; email verification, password reset and TOTP two-factor exist now (phases 12 and 13).
 - A real Android release build and device testing.
 - `READ_SMS` is a Play-restricted permission, so distribution is expected to be a sideload or an enterprise install.
 - No device attestation, so a modified client can upload text and declare trust for itself.

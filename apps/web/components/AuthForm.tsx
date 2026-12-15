@@ -212,7 +212,12 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         body.legal_document_type = legalDocType;
         body.legal_document_name = legalDoc.trim();
       }
-      const account = await api<{ merchant?: unknown; role?: string; csrf_token?: string }>(
+      const account = await api<{
+        merchant?: unknown;
+        role?: string;
+        csrf_token?: string;
+        email_verified?: boolean;
+      }>(
         registering ? "/v1/auth/register" : "/v1/auth/login",
         { method: "POST", body },
       );
@@ -288,6 +293,9 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
           {waking ? t("auth.waking") : busy ? t("auth.working") : t("auth.signin")}
           {!busy ? <ArrowRightIcon /> : null}
         </button>
+        <p className="auth-switch">
+          <Link href="/forgot-password">{t("auth.forgotLink")}</Link>
+        </p>
         <p className="auth-switch">
           {t("auth.newHere")}
           <Link href="/register">{t("auth.createLink")}</Link>

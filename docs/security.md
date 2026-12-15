@@ -51,6 +51,29 @@ Out of scope for this MVP:
   session row. Cross-origin requests are rejected.
 - Sessions expire after seven days by default. Logout deletes the session.
 
+### Account recovery
+
+- A forgotten password is recoverable by proving control of the inbox: a single-use token, stored
+  only as a SHA-256 hash, expiring an hour after it is sent, spent by one conditional `UPDATE` so two
+  submissions of the same link cannot both succeed.
+- The token carries its purpose, and a consume checks it: a verification link cannot reset a
+  password. That separation is the whole reason an inbox is trusted, so it is enforced in the query
+  rather than by the caller.
+- Requesting a new link supersedes the old one, so an old email cannot be used after a newer reset.
+- A completed reset ends **every** session for that principal — the owner's or the member's, not the
+  whole merchant — and marks the inbox verified, because receiving the link proved it.
+- `POST /v1/auth/forgot-password` answers identically for an account that exists, one that does not
+  and a malformed address, and stays identical when the per-address rate limit is hit. Anything that
+  varied would make it an account finder. The mail is sent after the response, so a slow or broken
+  relay does not make an existing account's answer take longer than an unknown one's either.
+- Recovery mail goes out over SMTP from the operator's own relay. Credentials live in the
+  environment, never in the repository, and a relay that does not offer STARTTLS is refused rather
+  than sent a password over cleartext.
+- Expired tokens are deleted by the daily retention job once they have been dead for a week, so a
+  history of dead links does not accumulate.
+- Verification is soft: an unverified account works and shows a dismissible reminder with a resend
+  button. What it cannot do is receive a reset link, which is stated plainly where it matters.
+
 ### API keys
 
 - Keys are 32 random bytes, prefixed with `plx_`, and shown once.
@@ -152,23 +175,38 @@ Out of scope for this MVP:
 ### Device pairing and local app data
 
 - The Android app drops OTP and PIN messages and non-allowlisted senders before queueing.
-- `READ_SMS` is requested for one purpose only: the inbox reader projects **only** the address and
-  date columns, so the message body is never read, shown or uploaded. The seller picks the senders to
-  trust; the server validates every address before it becomes trusted.
+- `READ_SMS` serves two reads, and both are deliberate. Listing senders projects **only** the address
+  and date columns, so no body is read while the seller picks who to trust. Importing a trusted
+  sender's earlier messages does read bodies — for addresses on the trusted list only, with the same
+  OTP/PIN filter the live receiver uses — because importing those messages is the point of the
+  feature. Nothing else is read, shown or uploaded.
 - The local queue is encrypted with a key in Android Keystore and capped at 1,000 messages.
 - The device secret is encrypted with Android Keystore for the native service and also kept in
   the native Android Keystore for the UI.
-- Cleartext network traffic is disabled except for the local emulator and loopback hosts.
+- Cleartext network traffic is disabled in release builds. The emulator and loopback exceptions live
+  in the debug source set (`src/debug/res/xml/network_security_config.xml`), so they cannot ship.
 - The foreground service is visible in the notification shade. There is no hidden mode.
 - Android backup is disabled for app data.
+- Release builds fail closed without `key.properties`: there is no silent fall back to the debug
+  signing key, and `scripts/verify-apk-signature.sh` checks the signer certificate of every APK
+  before it reaches the public download.
 
 ### Webhooks
 
 - URLs must use HTTPS outside development.
 - Credentials in URLs, non-standard ports, private addresses, loopback, link-local, multicast and
   unspecified addresses are blocked.
-- DNS is resolved when saving and again when dialing. The connection uses a checked public address.
+- Only a globally routable unicast address is allowed. Loopback, private, link-local, multicast,
+  carrier-grade NAT (`100.64.0.0/10`), and the documentation and benchmarking ranges are all refused,
+  so the rule is an allowlist rather than a list of ranges that looked dangerous.
+- DNS is resolved when saving and again when dialing, and the stored URL is checked once more
+  immediately before the request is built — the URL comes back from the database, so it is not
+  trusted just because it was validated on the way in.
+- TLS 1.2 is the floor for the relay connection.
 - Redirects are not followed.
+- A delivery that cannot succeed — an undecryptable secret, a URL that no longer passes, a request
+  that cannot be built — is finished as failed rather than left due, so the worker cannot spin on it
+  for ever.
 - Deliveries are HMAC-SHA256 signed with the webhook secret over the timestamp and exact body.
 - The receiver can reject old timestamps and deduplicate with the delivery ID.
 - Delivery attempts stop after five tries. Response bodies are read with a 4 KiB limit and a
@@ -207,6 +245,41 @@ Out of scope for this MVP:
 9. **A phone retry could look like fraud.** An identical upload retry originally created a second
    evidence row. The fingerprint is now unique per merchant and an identical retry is idempotent.
 
+## Review findings fixed in the 0.4.0 pass
+
+A second self-review, this time reading the code for what an attacker would use rather than checking
+the controls it claimed. The P0 items it produced are fixed; the external audit is still outstanding
+and nothing here replaces it.
+
+1. **A forgotten password was unrecoverable.** There was no email verification, no reset and no
+   recovery: an account that lost its password — or its password and second factor — was gone, along
+   with its devices and payment history. Recovery now runs on single-use purpose-bound tokens over
+   SMTP, with a forgot-password answer that does not reveal whether an account exists.
+2. **Webhook SSRF was a denylist.** `100.64.0.0/10` (where host proxies live), the documentation
+   ranges and `240.0.0.0/4` were all reachable because the check listed the ranges that looked
+   internal instead of allowing only what is globally routable. It is an `IsGlobalUnicast` allowlist
+   now, with the reserved blocks named explicitly.
+3. **The stored webhook URL was trusted after the fact.** It was validated when saved and then read
+   back from the database and dialled. It is validated again immediately before the request is built,
+   and the relay connection now has a TLS 1.2 floor.
+4. **A dead delivery retried for ever.** An undecryptable secret or an unbuildable request returned
+   without finishing the row, so the worker picked it up on every tick and the queue filled with
+   deliveries that could never succeed. Those are now finished as failed.
+5. **Release APKs could be signed with the debug key.** A missing `key.properties` silently fell back
+   to the debug signing config, producing an APK that can never be updated and that nothing in a
+   directory listing would reveal. The build fails closed, and every APK is signature-checked against
+   the expected certificate before it can reach the public download.
+6. **The emulator's cleartext exception shipped in release builds.** The network security config that
+   permits plain HTTP to loopback addresses lived in `src/main`. It moved to `src/debug`.
+7. **A keystore dropped in the tree would have been committed.** `.gitignore` covered the exact
+   `key.properties` path but no `*.jks`, `*.keystore` or `*.p12`, and no generic `.env.*`.
+8. **CI ran nothing.** The only workflow pinged the API to keep it awake, so no merge was ever
+   tested. There is now a workflow for Go (format, vet, unit, `govulncheck`), integration tests
+   against PostgreSQL, the web typecheck/lint/build, and a history secret scan, plus Dependabot.
+9. **`docs/security.md` claimed the SMS body is never read.** The inbox reader reads bodies for
+   trusted senders when importing their history — which is what that feature is for. The document now
+   describes both reads, and the manifest comment, which was already correct, is the wording used.
+
 ## Known gaps and launch risks
 
 - **Real provider samples are missing.** The bKash, Nagad and Rocket regexes are unconfirmed, and the
@@ -228,10 +301,14 @@ Out of scope for this MVP:
 - **Client IP address comes from the socket.** The API deliberately ignores `X-Forwarded-For`. Behind
   a reverse proxy, all requests appear to come from the proxy, so per-IP limits become shared. Set up
   a trusted-proxy strategy before launch.
-- **No email verification, password reset or account recovery.** A real launch needs these. TOTP two-factor
-  is available per identity with single-use recovery codes, but it is optional and off by default, and there
-  is still no way to recover an account that loses both its password and its second factor without an
-  operator.
+- **Verification does not gate anything.** An unverified account can sign in and take payments; it is
+  told about the gap and can resend the link. Making verification mandatory is a product decision nobody
+  has taken yet.
+- **Losing the password *and* the second factor still needs an operator.** Email recovery covers a
+  forgotten password; it does not replace the recovery codes, and there is no self-service path for
+  someone who has lost both.
+- **Recovery mail depends on the operator's own relay.** If that mailbox is suspended or its app
+  password is revoked, reset mail stops and the only symptom is in the logs.
 - **Team roles are enforced by the API, not by the database.** The role gate lives in the HTTP middleware,
   and every query is merchant-scoped, but a future endpoint that forgets the gate would not be caught by the
   schema. The integration tests cover the settings and review gates.
@@ -257,6 +334,9 @@ Out of scope for this MVP:
   nonce-based CSP is a follow-up.
 - **The seed uses public credentials.** It refuses production, but the demo database must not be
   exposed.
+- **CI covers the code, not the artifact.** Every push runs formatting, vet, unit and integration
+  tests, the web build and a vulnerability scan. The APK is built and verified by hand
+  (`scripts/build-apk.sh`, which now checks the signer), and nothing exercises a live device.
 - **No production backup, HA, integrity monitoring or alerting is provided.**
 - **The webhook signing secret and master key are not automatically rotated.** Rotate the webhook
   secret in the dashboard. Master-key rotation needs a migration plan.

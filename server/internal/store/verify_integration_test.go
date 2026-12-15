@@ -141,18 +141,46 @@ func TestCleanupDeletesExpiredMessages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Recovery tokens are dead once they expire, so the retention job should
+	// remove an old one and keep a live one. A week of grace means only a token
+	// expired for longer than that is collected.
+	oldTokenID := uuid.NewString()
+	liveTokenID := uuid.NewString()
+	for _, item := range []struct {
+		id      string
+		expires time.Time
+	}{
+		{oldTokenID, time.Now().Add(-8 * 24 * time.Hour)},
+		{liveTokenID, time.Now().Add(-time.Hour)},
+	} {
+		if _, err := st.Pool().Exec(ctx,
+			`INSERT INTO auth_tokens (id, merchant_id, purpose, token_hash, expires_at)
+			 VALUES ($1, $2, 'email_verify', $3, $4)`,
+			item.id, merchant.ID, []byte(uuid.NewString()), item.expires); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := st.Cleanup(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var expiredExists, freshExists bool
+	var expiredExists, freshExists, oldTokenExists, liveTokenExists bool
 	if err := st.Pool().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE id = $1)`, expiredID).Scan(&expiredExists); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Pool().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE id = $1)`, freshID).Scan(&freshExists); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.Pool().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth_tokens WHERE id = $1)`, oldTokenID).Scan(&oldTokenExists); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Pool().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth_tokens WHERE id = $1)`, liveTokenID).Scan(&liveTokenExists); err != nil {
+		t.Fatal(err)
+	}
 	if expiredExists || !freshExists {
 		t.Fatalf("unexpected retention result: expired=%v fresh=%v", expiredExists, freshExists)
+	}
+	if oldTokenExists || !liveTokenExists {
+		t.Fatalf("unexpected token retention: expired=%v live=%v", oldTokenExists, liveTokenExists)
 	}
 }
 

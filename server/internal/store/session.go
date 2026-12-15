@@ -136,6 +136,23 @@ func (s *Store) RevokeOtherSessions(ctx context.Context, merchantID, keepSession
 	return tag.RowsAffected(), nil
 }
 
+// RevokeAllSessions ends every session for one principal — the owner when
+// memberID is empty, otherwise that member. A password reset does this: whoever
+// holds an old session, including the person who forgot the password, has to
+// sign in again with the new one.
+func (s *Store) RevokeAllSessions(ctx context.Context, merchantID, memberID string) (int64, error) {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE sessions SET revoked_at = now()
+		 WHERE merchant_id = $1
+		   AND ((member_id IS NULL AND $2 = '') OR member_id = NULLIF($2, '')::uuid)
+		   AND revoked_at IS NULL AND expires_at > now()`,
+		merchantID, memberID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 // TouchSession records activity and, when it is missing, fills in the address and
 // user agent the session was actually used from. It writes at most once every
 // few minutes so that a busy dashboard does not turn every request into a write.

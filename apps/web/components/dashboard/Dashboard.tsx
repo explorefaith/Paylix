@@ -22,6 +22,7 @@ import { ConfigHistoryPanel } from "./ConfigHistoryPanel";
 import { ConnectedPhonePanel } from "./ConnectedPhonePanel";
 import { PairPhonePanel } from "./PairPhonePanel";
 import { TrustedSendersPanel } from "./TrustedSendersPanel";
+import { VerifyEmailBanner } from "./VerifyEmailBanner";
 
 type Section =
   | "overview"
@@ -181,7 +182,10 @@ export function Dashboard() {
   // The account is the shell's only own request. It goes through the shared
   // cache so a login that just seeded it paints instantly, then refreshes.
   // Merchant, role and error are derived from that state during render.
-  const meState = useApi<{ merchant: Merchant; role: string }>("/v1/auth/me", "Could not load your account.");
+  const meState = useApi<{ merchant: Merchant; role: string; email_verified?: boolean }>(
+    "/v1/auth/me",
+    "Could not load your account.",
+  );
   const merchant = meState.data?.merchant ?? null;
   const role = meState.data?.role ?? "";
   const error = meState.error;
@@ -334,6 +338,12 @@ export function Dashboard() {
             only, so the content region stays left to right: an untranslated
             sentence in an RTL block puts its full stop on the wrong side. */}
         <main className="app-main" id="main" dir="ltr">
+          {/* Soft verification: only once the account answered, and only while the
+              server says the inbox is unproven. A refresh after verifying (or the
+              resend button's own answer) takes it away. */}
+          {meState.data?.email_verified === false ? (
+            <VerifyEmailBanner onVerified={() => meState.reload()} />
+          ) : null}
           <PageHeader title={active.title} description={active.intro} />
           <div className="dashboard-section">
             {section === "overview" ? <HomePanel /> : null}

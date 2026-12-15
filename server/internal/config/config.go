@@ -30,7 +30,21 @@ type Config struct {
 	// purpose: the link stands for one amount and one order, and a stale link is a
 	// stale promise about a price.
 	CheckoutTTL time.Duration
-	SkipMigrate bool
+	// SMTP settings for account-recovery mail. Any relay that speaks SMTP works —
+	// the operator's own mailbox, Resend, SendGrid, a company server. All of them
+	// are optional as a set: with no host configured, recovery mail is logged
+	// instead of sent in development and refused in production (see mailer).
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	MailFrom     string
+	SkipMigrate  bool
+}
+
+// SMTPConfigured reports whether a complete relay was configured.
+func (c Config) SMTPConfigured() bool {
+	return c.SMTPHost != "" && c.MailFrom != ""
 }
 
 func Load() (Config, error) {
@@ -50,6 +64,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	smtpPort, err := envInt("PAYLIX_SMTP_PORT", 587)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:              env("PAYLIX_ADDR", ":8080"),
 		Env:               env("PAYLIX_ENV", "development"),
@@ -60,6 +78,11 @@ func Load() (Config, error) {
 		RetentionDays:     retentionDays,
 		MessageMaxAgeDays: messageMaxAgeDays,
 		CheckoutTTL:       time.Duration(checkoutMinutes) * time.Minute,
+		SMTPHost:          env("PAYLIX_SMTP_HOST", ""),
+		SMTPPort:          smtpPort,
+		SMTPUsername:      env("PAYLIX_SMTP_USERNAME", ""),
+		SMTPPassword:      os.Getenv("PAYLIX_SMTP_PASSWORD"),
+		MailFrom:          env("PAYLIX_MAIL_FROM", ""),
 	}
 	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
 	if err != nil {
@@ -87,6 +110,17 @@ func Load() (Config, error) {
 	}
 	if cfg.CheckoutTTL < time.Minute || cfg.CheckoutTTL > 24*time.Hour {
 		return Config{}, errors.New("PAYLIX_CHECKOUT_TTL_MINUTES must be between 1 and 1440")
+	}
+	if cfg.SMTPPort < 1 || cfg.SMTPPort > 65535 {
+		return Config{}, errors.New("PAYLIX_SMTP_PORT must be a valid port")
+	}
+	// SMTP is configured as a set. A host without a sender (or the reverse) would
+	// silently drop recovery mail, which is worse than not configuring it at all.
+	if (cfg.SMTPHost == "") != (cfg.MailFrom == "") {
+		return Config{}, errors.New("PAYLIX_SMTP_HOST and PAYLIX_MAIL_FROM must be set together")
+	}
+	if cfg.SMTPUsername != "" && cfg.SMTPPassword == "" {
+		return Config{}, errors.New("PAYLIX_SMTP_USERNAME is set without PAYLIX_SMTP_PASSWORD")
 	}
 	if cfg.Env == "production" {
 		if string(cfg.MasterKey) == "dev-only-32-byte-key-do-not-use-" {

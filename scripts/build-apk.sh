@@ -48,5 +48,14 @@ else
   ./gradlew :app:assembleRelease
 fi
 
+echo "== 3/3 Verify the release signature"
+# Every release APK produced here is checked before it is called done: a build
+# signed by the wrong key cannot be updated over an installed app, and nothing
+# in a directory listing shows that.
+for apk in "$MOBILE"/android/app/build/outputs/apk/release/*-release.apk; do
+  [ -f "$apk" ] || continue
+  bash "$ROOT/scripts/verify-apk-signature.sh" "$apk"
+done
+
 echo "Done. APKs in: $MOBILE/android/app/build/outputs/apk/release/"
 ls -lh "$MOBILE"/android/app/build/outputs/apk/release/*.apk 2>/dev/null || true

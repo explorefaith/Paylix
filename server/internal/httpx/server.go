@@ -9,6 +9,7 @@ import (
 	"paylix/server/internal/config"
 	"paylix/server/internal/crypto"
 	"paylix/server/internal/device"
+	"paylix/server/internal/mailer"
 	"paylix/server/internal/message"
 	"paylix/server/internal/store"
 	"paylix/server/internal/verify"
@@ -23,6 +24,7 @@ type Server struct {
 	messages  *message.Service
 	verify    *verify.Service
 	hooks     *webhook.Service
+	mail      mailer.Sender
 	limiter   *rateLimiter
 	handler   http.Handler
 	dummyHash string
@@ -41,8 +43,12 @@ func New(cfg config.Config, st *store.Store, encryptor *crypto.Encryptor) (*Serv
 		messages:  message.NewService(st, encryptor, cfg.MasterKey, cfg.RetentionDays),
 		verify:    verify.NewService(st, cfg.MasterKey),
 		hooks:     webhook.NewService(st, encryptor, cfg.Env == "development"),
+		mail:      mailer.NewService(cfg),
 		limiter:   newRateLimiter(),
 		dummyHash: dummyHash,
+	}
+	if !cfg.SMTPConfigured() && cfg.Env == "production" {
+		log.Printf("warning: no SMTP relay configured (PAYLIX_SMTP_HOST/PAYLIX_MAIL_FROM); password-reset and verification mail cannot be delivered")
 	}
 	s.handler = s.routes()
 	return s, nil
@@ -88,7 +94,8 @@ func (s *Server) runRetention(ctx context.Context) {
 		log.Printf("retention job: %v", err)
 		return
 	}
-	log.Printf("retention job removed %d messages, %d nonces and %d sessions", result.Messages, result.Nonces, result.Sessions)
+	log.Printf("retention job removed %d messages, %d nonces, %d sessions and %d recovery tokens",
+		result.Messages, result.Nonces, result.Sessions, result.AuthTokens)
 }
 
 func (s *Server) routes() http.Handler {
@@ -96,6 +103,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("POST /v1/auth/register", s.register)
 	mux.HandleFunc("POST /v1/auth/login", s.login)
+	// Account recovery. Forgot-password is enumeration-safe by design (see
+	// recovery_handlers.go); the others act only on a token or a session.
+	mux.HandleFunc("POST /v1/auth/forgot-password", s.forgotPassword)
+	mux.HandleFunc("POST /v1/auth/reset-password", s.resetPassword)
+	mux.HandleFunc("POST /v1/auth/verify-email", s.verifyEmail)
+	mux.Handle("POST /v1/auth/resend-verification", s.session(http.HandlerFunc(s.resendVerification)))
 	mux.Handle("POST /v1/auth/logout", s.web(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /v1/auth/me", s.session(http.HandlerFunc(s.me)))
 

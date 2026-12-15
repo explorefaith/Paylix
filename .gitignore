@@ -53,3 +53,16 @@ apps/mobile/android/app/src/main/jniLibs/
 # are rebuilt from reel.html and the scripts.
 promo/reel/frames/
 promo/reel/audio/
+
+# Signing material and local secrets. A keystore dropped anywhere in the tree
+# must never be committed: it is the identity of the app, and losing it to a
+# repository is unrecoverable.
+*.jks
+*.keystore
+*.p12
+*.key
+keystore.properties
+# Environment files, except the examples that document them.
+.env.*
+!.env.example
+!.env.production.example

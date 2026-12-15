@@ -37,8 +37,28 @@ Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 | `PAYLIX_RETENTION_DAYS` | Raw SMS retention, default 30 |
 | `PAYLIX_MESSAGE_MAX_AGE_DAYS` | How old a device may claim a message is, default 31. Keep it at or above the app's 30-day import lookback and at least `PAYLIX_RETENTION_DAYS`, or imported messages are refused when they arrive |
 | `PAYLIX_CHECKOUT_TTL_MINUTES` | How long a hosted checkout link stays usable, default 30 (1–1440). The link stands for one amount and one order, so a short window is a stale-price guard |
+| `PAYLIX_SMTP_HOST`, `PAYLIX_SMTP_PORT` | Relay for account-recovery mail. Port 465 uses implicit TLS, anything else negotiates STARTTLS. Default port 587 |
+| `PAYLIX_SMTP_USERNAME`, `PAYLIX_SMTP_PASSWORD` | Relay credentials, if it needs any. A relay that will not do TLS is refused rather than sent a password |
+| `PAYLIX_MAIL_FROM` | The address recovery mail is sent from. Must be set together with `PAYLIX_SMTP_HOST` |
 | `INTERNAL_API_URL` | Web server's private API URL |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL for metadata and HSTS |
+
+### Recovery mail (optional, needed in production)
+
+Without a relay, `POST /v1/auth/forgot-password` still answers and still stores the token — but the
+link goes nowhere, so a forgotten password cannot be recovered. In development the link is printed to
+the API log, which is enough to test the flow. In production, configure your own mailbox:
+
+```bash
+PAYLIX_SMTP_HOST=smtp.gmail.com
+PAYLIX_SMTP_PORT=587
+PAYLIX_SMTP_USERNAME=you@gmail.com
+PAYLIX_SMTP_PASSWORD=            # an app password, not your account password
+PAYLIX_MAIL_FROM=Paylix <you@gmail.com>
+```
+
+Generate the app password in your mail provider's security settings and put it only in the host's
+environment. The API logs a warning at startup when production has no relay configured.
 
 ## 2. Start the stack
 
@@ -178,8 +198,10 @@ cd apps/mobile/android
 Point the app at the API. The default server is `https://verify-paylix.vercel.app/backend`. During pairing you can change the server URL on the pair screen. A local emulator reaches the host at `10.0.2.2` (`http://10.0.2.2:8080`).
 
 For a phone on the same network, use the host's LAN URL and set a matching
-`PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The Android network security config
-allows cleartext only to `10.0.2.2`, `localhost` and `127.0.0.1`.
+`PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The release Android network security
+config allows no cleartext at all; the debug source set
+(`apps/mobile/android/app/src/debug/res/xml/network_security_config.xml`) adds `10.0.2.2`,
+`localhost` and `127.0.0.1` for local development, and never ships.
 
 Build an APK:
 
@@ -187,9 +209,12 @@ Build an APK:
 ./scripts/build-apk.sh universal
 ```
 
-The Gradle release block signs with `android/key.properties` when that file is present, and falls back
-to the debug key when it is not — so an unsigned-for-release build still runs, but Android will refuse
-to install it over a build signed with another key.
+A release build requires `android/key.properties` and fails with setup instructions without it: there
+is no silent fall back to the debug key, because an APK signed with the wrong key can never update an
+installed app and nothing in a directory listing shows the difference. Debug builds do not need the
+file. After packaging, `scripts/build-apk.sh` runs `scripts/verify-apk-signature.sh`, which refuses an
+APK whose signer does not match `expectedCertSha256`; the first run prints the actual fingerprint for
+you to record.
 
 The published APK is signed with the release key `CN=Paylix, O=Paylix, C=BD`
 (SHA-256 `075dff525e9faead593bd60606449dfae21981f7d4ac2d22a45ff8945d3a3df5`). Keep that keystore and
@@ -203,6 +228,7 @@ storeFile=/home/<you>/.cache/paylix-keys/paylix-release.jks
 storePassword=…
 keyAlias=…
 keyPassword=…
+expectedCertSha256=…   # lowercase hex, no colons; verify-apk-signature.sh needs it
 ```
 
 The app's server address defaults to the site proxy, `https://verify-paylix.vercel.app/backend`, and

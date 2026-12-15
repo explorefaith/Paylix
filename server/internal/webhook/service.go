@@ -11,11 +11,20 @@ import (
 	"strconv"
 	"time"
 
+	"crypto/tls"
+	"fmt"
+
 	"paylix/server/internal/crypto"
 	"paylix/server/internal/store"
 )
 
 var backoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
+
+// maxAttempts matches the attempt cap in the queue query (store/webhook.go), so
+// a delivery marked as given up here is one the worker would never pick up again
+// anyway. A delivery that failed for a reason retrying cannot fix is finished
+// with this count rather than left due for ever.
+const maxAttempts = 5
 
 type Service struct {
 	store     *store.Store
@@ -36,6 +45,9 @@ func NewService(st *store.Store, encryptor *crypto.Encryptor, allowHTTP bool) *S
 			return dialer.DialContext(ctx, network, safe)
 		},
 		TLSHandshakeTimeout: 5 * time.Second,
+		// A webhook carries payment data to a URL a merchant typed. There is no
+		// reason to accept an old TLS version for that, and every reason not to.
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 	return &Service{
 		store:     st,
@@ -137,16 +149,32 @@ func (s *Service) process(ctx context.Context) {
 }
 
 func (s *Service) deliver(ctx context.Context, delivery store.Delivery) {
+	// A dead end must be recorded as one. Returning without finishing the row
+	// leaves it due, so the worker retries it every tick for ever and the queue
+	// fills with deliveries that can never succeed.
+	giveUp := func(reason string) {
+		log.Printf("webhook %s cannot be delivered: %s", delivery.ID, reason)
+		if err := s.store.FinishDelivery(ctx, delivery.ID, 0, maxAttempts, time.Time{}, false); err != nil {
+			log.Printf("webhook finish: %v", err)
+		}
+	}
+	// The stored URL was checked when it was saved, but it is read back from the
+	// database and could have been changed there. This is the last point before
+	// the request leaves the process, so the same rule is applied again.
+	if err := ValidateURL(delivery.URL, s.allowHTTP); err != nil {
+		giveUp(fmt.Sprintf("stored URL is no longer allowed: %v", err))
+		return
+	}
 	secret, err := s.encryptor.Decrypt(delivery.EncryptedSecret, []byte("webhook-secret"))
 	if err != nil {
-		log.Printf("webhook secret: %v", err)
+		giveUp(fmt.Sprintf("secret cannot be decrypted: %v", err))
 		return
 	}
 	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
 	signature := crypto.HMACHex(secret, []byte(timestamp+"."+string(delivery.Payload)))
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, delivery.URL, bytes.NewReader(delivery.Payload))
 	if err != nil {
-		log.Printf("webhook request: %v", err)
+		giveUp(fmt.Sprintf("request cannot be built: %v", err))
 		return
 	}
 	request.Header.Set("Content-Type", "application/json")

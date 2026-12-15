@@ -21,8 +21,8 @@ android {
         applicationId = "bd.paylix.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3"
+        versionCode = 7
+        versionName = "0.4.0"
     }
 
     signingConfigs {
@@ -38,9 +38,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig =
-                if (keystorePropertiesFile.exists()) signingConfigs.getByName("release")
-                else signingConfigs.getByName("debug")
+            // Only attach the config when a keystore exists. With no key the
+            // release packaging tasks are still created, and the check below
+            // stops the build before they can produce an unsigned APK.
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            // Debuggable is off by default for release; pinned so a future change
+            // to the defaults cannot quietly turn it on in a shipped build.
+            isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -64,6 +70,29 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+// Fail closed, but only when a release artifact is actually being built. A
+// release build with no keystore used to fall back to the debug key, which
+// produces an APK that can never be updated over a properly signed one — and
+// nothing in a directory listing shows it. The check is a dependency of the
+// release packaging tasks, not configuration of every build, so `assembleDebug`
+// on a machine with no release key still works.
+val checkReleaseKeystore by tasks.registering {
+    doFirst {
+        if (!keystorePropertiesFile.exists()) {
+            throw GradleException(
+                "apps/mobile/android/key.properties is missing. A release build needs a real " +
+                    "keystore: copy key.properties.example, point storeFile at your .jks, and " +
+                    "keep both outside version control. See docs/setup.md.",
+            )
+        }
+    }
+}
+tasks.matching {
+    it.name == "packageRelease" || it.name == "packageReleaseBundle" || it.name == "signReleaseBundle"
+}.configureEach {
+    dependsOn(checkReleaseKeystore)
 }
 
 dependencies {

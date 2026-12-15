@@ -136,11 +136,14 @@ Limits are in memory and reset when the API restarts.
 ```json
 {
   "merchant": { "id": "uuid", "email": "seller@example.com", "created_at": "2026-12-09T12:00:00Z" },
-  "csrf_token": "..."
+  "csrf_token": "...",
+  "role": "owner",
+  "email_verified": false
 }
 ```
 
-409 if the email already exists. Passwords are 12 to 256 bytes and are hashed with Argon2id.
+409 if the email already exists. Passwords are 12 to 256 bytes and are hashed with Argon2id. A new
+account is unverified: a soft verification mail is sent, and nothing is gated on it.
 
 ### POST /v1/auth/login
 
@@ -148,7 +151,9 @@ Limits are in memory and reset when the API restarts.
 { "email": "seller@example.com", "password": "..." }
 ```
 
-200, with the same response shape as register. Invalid credentials return one generic 401.
+200, with the same response shape as register (including the current `email_verified`). Invalid
+credentials return one generic 401. `code` carries a two-factor code when the account has confirmed
+TOTP.
 
 ### POST /v1/auth/logout
 
@@ -161,9 +166,50 @@ Requires a session. Returns:
 ```json
 {
   "merchant": { "id": "uuid", "email": "seller@example.com", "created_at": "..." },
-  "csrf_token": "..."
+  "csrf_token": "...",
+  "role": "owner",
+  "email_verified": false,
+  "user": { "email": "seller@example.com", "role": "owner", "owner": true, "member_id": "" }
 }
 ```
+
+### Account recovery
+
+`POST /v1/auth/forgot-password`
+
+```json
+{ "email": "seller@example.com" }
+```
+
+200 with `{ "message": "If an account exists for that email, a reset link is on its way." }` for a
+known account, an unknown one, a malformed address and a rate-limited one. The message is the same on
+purpose: anything that varied would make this endpoint an account finder. Rate limits: 10 requests per
+IP per hour, 3 per address per hour. The link is single-use and expires after an hour.
+
+`POST /v1/auth/reset-password`
+
+```json
+{ "token": "...", "password": "at-least-12-characters" }
+```
+
+200 `{ "ok": true }`. The token is spent on success, every session for that principal is ended, and the
+inbox is marked verified. 400 for a missing, spent or expired token, or a password that fails the
+policy.
+
+`POST /v1/auth/verify-email`
+
+```json
+{ "token": "..." }
+```
+
+200 `{ "ok": true, "email_verified": true }`, or 400 for a spent or expired token. A verification token
+cannot be used at `/reset-password`: the token's purpose is checked when it is spent.
+
+`POST /v1/auth/resend-verification`
+
+Requires a session and `X-CSRF-Token`. 200 `{ "ok": true, "email_verified": false }` after sending a
+fresh link (an older live one stops working), or `{ "ok": true, "email_verified": true }` when the inbox
+is already proved. Rate limit: 3 per principal per hour.
 
 ## Dashboard endpoints
 

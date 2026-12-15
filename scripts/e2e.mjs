@@ -5,6 +5,8 @@
 // the monitoring, trust, fraud and review behaviour:
 //
 //   registration, session and CSRF
+//   account recovery: an answer that does not reveal whether an account exists,
+//   an unverified flag and a resend that needs a session
 //   the website can no longer change the trusted sender list
 //   pairing, one-time codes and signed device requests
 //   device-owned trust: set, disable, re-enable, version bumps and retries
@@ -286,6 +288,40 @@ await scenario("register a merchant and open a session", async () => {
   const me = await ok("/v1/auth/me");
   assert.equal(me.merchant.email, state.email);
   return state.email;
+});
+
+// Account recovery, over the public surface. The token journey itself (mail,
+// single use, expiry, both principals) is covered by the Go integration tests
+// with a captured mailer; what belongs here is what the visitor can observe.
+await scenario("recovery does not reveal whether an account exists", async () => {
+  const known = await ok("/v1/auth/forgot-password", { method: "POST", body: { email: state.email } });
+  const unknown = await ok("/v1/auth/forgot-password", {
+    method: "POST",
+    body: { email: `nobody-${Date.now()}@example.test` },
+  });
+  const malformed = await ok("/v1/auth/forgot-password", { method: "POST", body: { email: "not-an-email" } });
+  assert.deepEqual(known, unknown, "the answer differs for an account that exists");
+  assert.deepEqual(known, malformed, "the answer differs for a malformed address");
+  assert.ok(known.message, "no message in the answer");
+
+  // A new account is unverified, and the resend works while signed in.
+  const me = await ok("/v1/auth/me");
+  assert.equal(me.email_verified, false, `email_verified ${me.email_verified}`);
+  const resent = await ok("/v1/auth/resend-verification", { method: "POST", csrf: state.csrf });
+  assert.equal(resent.ok, true, `resend ${JSON.stringify(resent)}`);
+  assert.equal(resent.email_verified, false, "resend claims the inbox is already verified");
+
+  // The token endpoints refuse rubbish, and the resend needs a session — checked
+  // from a visitor with no cookies at all.
+  await isolated(async () => {
+    await expectStatus("/v1/auth/resend-verification", 401, { method: "POST" });
+    await expectStatus("/v1/auth/verify-email", 400, { method: "POST", body: { token: "not-a-real-token" } });
+    await expectStatus("/v1/auth/reset-password", 400, {
+      method: "POST",
+      body: { token: "", password: "a-long-enough-password" },
+    });
+  });
+  return "same answer for known, unknown and malformed; unverified flagged";
 });
 
 await scenario("the website cannot change the trusted sender list", async () => {

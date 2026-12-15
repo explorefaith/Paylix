@@ -236,4 +236,34 @@ export const es: Dict = {
   "error.dashboard": "Abrir el panel",
   "error.policy": "Política",
 
+  "auth.forgotLink": "¿Olvidaste tu contraseña?",
+  "auth.forgotTitle": "Restablece tu contraseña.",
+  "auth.forgotIntro":
+    "Escribe el correo con el que creaste la cuenta. Si existe una cuenta para él, te enviaremos un enlace para elegir una contraseña nueva.",
+  "auth.forgotSubmit": "Enviar el enlace",
+  "auth.forgotSent":
+    "Si existe una cuenta para ese correo, el enlace va en camino. Funciona una sola vez, dentro de una hora.",
+  "auth.backToSignin": "Volver a entrar",
+  "auth.newPassword": "Contraseña nueva",
+  "auth.resetTitle": "Elige una contraseña nueva.",
+  "auth.resetIntro":
+    "Este enlace funciona una vez y caduca una hora después de enviarse. Al cambiarla se cierran todas las demás sesiones.",
+  "auth.resetSubmit": "Guardar la contraseña nueva",
+  "auth.resetDone": "Tu contraseña cambió. Entra con la nueva.",
+  "auth.codeIntro":
+    "Escribe el correo y el código de seis dígitos del mensaje, y luego elige una contraseña nueva.",
+  "auth.code": "Código de seis dígitos",
+  "auth.codeHint": "El código del correo. Como el enlace, sirve una sola vez.",
+  "auth.useCode": "Usar el código",
+  "auth.useLink": "Usar el enlace",
+  "auth.resetCodeSubmit": "Cambiar con el código",
+  "auth.verifyHeading": "Verifica tu correo.",
+  "auth.verifyTitle": "Verificando tu correo…",
+  "auth.verifyIntro":
+    "Verificarlo permite que Paylix te envíe restablecimientos. Hasta entonces, una contraseña olvidada no se puede recuperar.",
+  "auth.verifyCodeIntro": "Escribe el correo y el código de seis dígitos del mensaje.",
+  "auth.verifyCodeSubmit": "Verificar con el código",
+  "auth.verifyLinkProblem": "Este enlace no vale o ha caducado. Prueba con el código del correo.",
+  "auth.verifyDone": "Tu correo está verificado. Paylix ya puede escribirte sobre esta cuenta.",
+  "auth.openDashboard": "Abrir el panel",
 };

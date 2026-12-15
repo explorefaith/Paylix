@@ -1,0 +1,23 @@
+# Signing material for a release APK. Copy this to key.properties (same folder),
+# fill in the real values, and keep BOTH files out of version control — the
+# keystore and this file are in .gitignore.
+#
+# Generate the keystore once, outside the repository, and back it up somewhere
+# you will still have it in five years. Losing it means no further updates to an
+# installed app, ever: Android only accepts an update signed by the same key.
+#
+#   keytool -genkeypair -v -keystore ~/.keys/paylix-release.jks \
+#     -alias paylix -keyalg RSA -keysize 4096 -validity 10000
+#
+# Then verify what a build produced with:
+#   scripts/verify-apk-signature.sh <path-to-apk>
+storeFile=/absolute/path/to/paylix-release.jks
+storePassword=change-me
+keyAlias=paylix
+keyPassword=change-me
+
+# SHA-256 of the release certificate, lowercase hex without colons. Both
+# scripts/build-apk.sh and scripts/release-apk.sh refuse an APK signed by any
+# other key. Leave it empty for the first build: the check prints the actual
+# fingerprint and the line to paste here.
+expectedCertSha256=

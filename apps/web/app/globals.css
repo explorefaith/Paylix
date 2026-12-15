@@ -3344,3 +3344,51 @@ html[dir="rtl"] .oops-note {
     transform: none;
   }
 }
+
+/* The soft verification reminder. A strip above the panel rather than a dialog:
+   it is a nudge about a future problem, not a decision the seller has to make
+   before they can work. */
+.verify-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--state-review);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--state-review) 8%, var(--surface));
+}
+
+.verify-banner p {
+  margin: 0;
+  font-size: var(--step-0);
+  color: var(--ink);
+  max-width: 62ch;
+}
+
+.verify-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .verify-banner {
+    align-items: stretch;
+  }
+
+  .verify-banner-actions {
+    justify-content: space-between;
+  }
+}
+
+/* The six-digit recovery code. Spaced and tabular so it reads as one code, not
+   as an amount or an order id. */
+.code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.32em;
+  font-variant-numeric: tabular-nums;
+}

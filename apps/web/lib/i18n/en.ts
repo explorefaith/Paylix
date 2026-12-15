@@ -234,4 +234,34 @@ export const en = {
   "error.dashboard": "Open the dashboard",
   "error.policy": "Policy",
 
+  "auth.forgotLink": "Forgot password?",
+  "auth.forgotTitle": "Reset your password.",
+  "auth.forgotIntro":
+    "Enter the email you signed up with. If an account exists for it, we will send a link to choose a new password.",
+  "auth.forgotSubmit": "Send the reset link",
+  "auth.forgotSent":
+    "If an account exists for that email, a reset link is on its way. The link works once, within an hour.",
+  "auth.backToSignin": "Back to sign in",
+  "auth.newPassword": "New password",
+  "auth.resetTitle": "Choose a new password.",
+  "auth.resetIntro":
+    "This link works once and expires an hour after it was sent. Setting a new password signs out every other device.",
+  "auth.resetSubmit": "Set the new password",
+  "auth.resetDone": "Your password is changed. Sign in with the new one.",
+  "auth.codeIntro":
+    "Enter the email and the six-digit code from the message, then choose a new password.",
+  "auth.code": "Six-digit code",
+  "auth.codeHint": "The code in the email. Like the link, it works once.",
+  "auth.useCode": "Enter the code instead",
+  "auth.useLink": "Use the link instead",
+  "auth.resetCodeSubmit": "Reset with the code",
+  "auth.verifyHeading": "Verify your email.",
+  "auth.verifyTitle": "Verifying your email…",
+  "auth.verifyIntro":
+    "Verifying lets Paylix send you password resets. Until then, a forgotten password cannot be recovered.",
+  "auth.verifyCodeIntro": "Enter the email and the six-digit code from the message.",
+  "auth.verifyCodeSubmit": "Verify with the code",
+  "auth.verifyLinkProblem": "This link is invalid or has expired. Enter the code from the email instead.",
+  "auth.verifyDone": "Your email is verified. Paylix can now reach you about this account.",
+  "auth.openDashboard": "Open the dashboard",
 } as const;

@@ -156,7 +156,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"merchant": merchant, "csrf_token": csrf, "role": store.RoleOwner})
+	// Soft verification: the account works now, and the inbox gets a link to
+	// prove itself. Mail failure must never fail a registration that succeeded.
+	s.issueVerificationAfterRegister(r.Context(), principal{merchantID: merchant.ID, role: store.RoleOwner, email: email})
+	writeJSON(w, http.StatusCreated, map[string]any{"merchant": merchant, "csrf_token": csrf, "role": store.RoleOwner, "email_verified": false})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -201,6 +204,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	// The dashboard seeds its account cache from this response, so a field the
+	// dashboard reads must be here: without it the verification banner would not
+	// appear until the next full load.
+	verified, err := s.store.EmailVerified(r.Context(), who.merchantID, who.memberID)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
 	if who.memberID != "" {
 		if err := s.store.TouchMemberLogin(r.Context(), who.memberID); err != nil {
 			s.internalError(w, err)
@@ -213,10 +224,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"merchant":   merchant,
-		"csrf_token": csrf,
-		"role":       who.role,
-		"user":       who.userJSON(),
+		"merchant":       merchant,
+		"csrf_token":     csrf,
+		"role":           who.role,
+		"email_verified": verified,
+		"user":           who.userJSON(),
 	})
 }
 
@@ -361,11 +373,17 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := principal{merchantID: session.MerchantID, memberID: session.MemberID, role: session.Role, email: session.Email}
+	verified, err := s.store.EmailVerified(r.Context(), session.MerchantID, session.MemberID)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"merchant":   merchant,
-		"csrf_token": session.CSRF,
-		"role":       session.Role,
-		"user":       who.userJSON(),
+		"merchant":       merchant,
+		"csrf_token":     session.CSRF,
+		"role":           session.Role,
+		"email_verified": verified,
+		"user":           who.userJSON(),
 	})
 }
 
