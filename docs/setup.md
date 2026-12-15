@@ -34,6 +34,8 @@ Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 | `PAYLIX_COOKIE_SECURE` | Must be `true` in production |
 | `PAYLIX_SESSION_TTL_HOURS` | Session lifetime |
 | `PAYLIX_MASTER_KEY` | Base64 32-byte key for encrypting SMS, device and webhook secrets |
+| `PAYLIX_MASTER_KEY_PREVIOUS` | Optional previous master key, accepted only while rotating keys (see Operations) |
+| `PAYLIX_TRUSTED_PROXIES` | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` is trusted for client IP limits. Leave empty when clients connect directly |
 | `PAYLIX_RETENTION_DAYS` | Raw SMS retention, default 30 |
 | `PAYLIX_MESSAGE_MAX_AGE_DAYS` | How old a device may claim a message is, default 31. Keep it at or above the app's 30-day import lookback and at least `PAYLIX_RETENTION_DAYS`, or imported messages are refused when they arrive |
 | `PAYLIX_CHECKOUT_TTL_MINUTES` | How long a hosted checkout link stays usable, default 30 (1–1440). The link stands for one amount and one order, so a short window is a stale-price guard |
@@ -301,3 +303,62 @@ cd apps/mobile
 - Configure alerting for 5xx errors, webhook failures, database health, and disk usage.
 - Android release: use a private keystore, review foreground service behavior on current Android
   versions, and test on the seller's actual phone model.
+
+
+## 9. Operations
+
+### Environment additions
+
+- `PAYLIX_TRUSTED_PROXIES`: comma-separated proxy addresses or CIDRs. Set this only when a reverse
+  proxy sits in front of the API. Example: `PAYLIX_TRUSTED_PROXIES=10.0.0.10,172.16.0.0/12`.
+- `PAYLIX_MASTER_KEY_PREVIOUS`: optional previous base64 32-byte master key. Set it during a key
+  rotation and clear it after the rekey finishes.
+
+Both variables are in `.env.example` and `.env.production.example`.
+
+### Health and operations CLI
+
+- `GET /health` returns database status and the last tick of the webhook, alert and retention
+  workers. Use it as the readiness check and alert when it fails.
+- `go run ./cmd/paylix-admin ops` (or the built binary) shows migration, table and worker counters.
+- Other admin commands: `list-members`, `verify-email <email>`, `revoke-sessions <email>` and
+  `reset-totp <email>`. Every change writes an audit row with `actor_type='admin'`.
+
+### Rotate the master key
+
+1. Generate a new key: `openssl rand -base64 32`. Keep the old value.
+2. Stop the API or set both keys: `PAYLIX_MASTER_KEY` is the new key and
+   `PAYLIX_MASTER_KEY_PREVIOUS` is the old key. Start the API. It can now decrypt old rows and
+   encrypt new rows with the new key.
+3. Run `go run ./cmd/rekey` against the same `DATABASE_URL`. It rewrites devices, messages,
+   webhooks and TOTP credentials in batches, then verifies that every row decrypts with the new
+   key. It is safe to run again; `-verify-only` checks without writing.
+4. Clear `PAYLIX_MASTER_KEY_PREVIOUS` and restart the API.
+
+Caveat: identifier hashes in `restricted_identifiers` (used for restricted payers) are keyed by the
+master key and are **not** rewritten by `rekey`. Restrictions created under the old key stop matching
+after rotation. Review or clear restricted identifiers before rotating.
+
+### Backups and restore check
+
+- `scripts/backup.sh /path/to/backups` dumps the database in custom format with `pg_dump`.
+- `scripts/restore-check.sh <dump-file>` restores the dump into a scratch database with `pg_restore`
+  and checks core tables.
+- Both scripts need PostgreSQL client tools and were not executed in this environment (they are
+  absent here). Run them once on the real host and schedule the backup.
+
+### Alerts and daily summary
+
+- Alert emails are on by default for a new merchant. A merchant can turn them off in Settings →
+  Alerts (`PUT /v1/merchant/alerts`). The worker mails review-needed payments, new fraud events,
+  offline monitoring phones and one daily summary per Dhaka day for yesterday. The daily summary has
+  English and Bangla counts.
+- Configure `PAYLIX_SMTP_*` and `PAYLIX_MAIL_FROM` for real mail. Without a relay, development logs
+  mail instead.
+
+### Webhooks and refunds
+
+- A merchant can manage up to 10 webhook endpoints from the Webhook panel; each has its own signing
+  secret shown once. Node.js and PHP verification samples are in `docs/integrations/`.
+- Payments can be marked refunded from the payment drawer. A refund is a record only: it does not
+  move money or change the payment state. A fully refunded TrxID cannot settle a new order.

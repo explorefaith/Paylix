@@ -367,6 +367,7 @@ Returns up to 100 transactions, newest first. `state` filters by one of the nine
       "occurred_at": "2026-12-09T12:00:00Z",
       "claimed_order_id": "order-8",
       "claimed_at": "2026-12-09T12:00:02Z",
+      "refunded_paisa": 0,
       "state": "VERIFIED",
       "risk_score": 0,
       "risk_level": "none",
@@ -382,6 +383,22 @@ Returns up to 100 transactions, newest first. `state` filters by one of the nine
 ```
 
 Unparsed SMS never appear here.
+
+### Multiple webhook endpoints
+
+A merchant can keep up to 10 webhook endpoints. Each has its own name, URL, active switch, signing
+secret and delivery log, and every active endpoint gets its own signed copy of an event. A merchant
+with no endpoints gets none.
+
+- `GET /v1/webhooks` — `{ "webhooks": [ { "id", "name", "url", "active", "created_at" } ] }`.
+- `POST /v1/webhooks` — body `{ "name", "url", "active" }`; returns 201 with `{ "webhook", "secret" }`.
+- `PUT /v1/webhooks/{id}` — body `{ "name", "url", "active" }`; returns `{ "webhook" }`.
+- `DELETE /v1/webhooks/{id}` — removes the endpoint and its deliveries.
+- `POST /v1/webhooks/{id}/rotate` — returns `{ "secret" }` once and invalidates the old secret for
+  that endpoint.
+
+A name is 1 to 80 characters. When `name` is empty it becomes `Default`. The old single-webhook
+calls below keep working on the merchant's first endpoint.
 
 ### GET /v1/webhook
 
@@ -406,7 +423,7 @@ The secret is never returned here.
 { "url": "https://example.com/paylix", "active": true }
 ```
 
-Creates or updates the merchant's one webhook. The signing secret is generated when the webhook is
+Creates or updates the merchant's first webhook endpoint. The signing secret is generated when the webhook is
 first created and returned once:
 
 ```json
@@ -457,10 +474,35 @@ risk signals.
 The full detail for one transaction.
 
 ```json
-{ "transaction": { "...": "..." }, "evidence": [ "..." ], "orders": [ "..." ], "fraud_events": [ "..." ] }
+{ "transaction": { "...": "..." }, "evidence": [ "..." ], "orders": [ "..." ], "fraud_events": [ "..." ], "refunds": [ "..." ] }
 ```
 
+`transaction.refunded_paisa` is the sum of the manual refund records for this payment. A payment with a
+non-zero value shows as refunded in the dashboard.
+
 404 if the transaction is not this merchant's.
+
+### Manual refund records
+
+A refund record says the merchant paid the customer back. It does not move money and does not change
+`transaction.state`. Only a verified payment can be recorded as refunded, and the total of its
+records cannot be more than the payment amount.
+
+#### POST /v1/transactions/{id}/refunds
+
+Requires an owner, admin or analyst session and CSRF.
+
+```json
+{ "amount_paisa": 125000, "reason": "Customer returned the item", "reference": "REF-1" }
+```
+
+`reference` and `reason` are required. 201 returns `{ "refund": { "id", "transaction_id", "amount_paisa", "reason", "reference", "actor_type", "actor_id", "created_at" } }`. The action is
+audited as `refund.recorded`. A fully refunded TrxID cannot settle another order; a verify for a new
+order answers `already_used`.
+
+#### GET /v1/transactions/{id}/refunds
+
+Returns `{ "refunds": [ ... ] }`, newest first. Any signed-in role may read it.
 
 ### GET /v1/evidence?parse_status=rejected&state=SENDER_REJECTED&limit=50
 
@@ -544,6 +586,21 @@ Read-only provider catalog. There is no write method (a `POST` returns 405).
 
 `confirmed` is `false` for every provider: no real provider sample has been verified, and the
 published sender addresses are unverified placeholders.
+
+### Merchant alerts, risk thresholds and daily summary
+
+- `GET /v1/merchant/alerts` — `{ "alert_emails": true }`. New merchants default to on.
+- `PUT /v1/merchant/alerts` — body `{ "enabled": true }`. Requires an owner or admin session and
+  CSRF. Audited as `merchant.alerts_updated`. When on, the worker mails a payment that needs review,
+  a new open fraud event, an offline monitoring phone, and one daily summary at the start of each
+  Dhaka day. The daily summary has English and Bangla counts: verified count and amount, under
+  review, rejected, suspicious and offline phones. It is sent once per merchant per day.
+- `GET /v1/merchant/risk-thresholds` — `{ "thresholds": { "review_from": "low", "quarantine_from": "high" }, "defaults": { ... } }`.
+- `PUT /v1/merchant/risk-thresholds` — body `{ "review_from": "high", "quarantine_from": "critical" }`.
+  `review_from` is one of `low`, `medium`, `elevated`, `high`; `quarantine_from` is one of
+  `medium`, `elevated`, `high`, `critical`, and must be higher than `review_from`. The scoring table
+  does not change; only the level boundaries move. Audited as
+  `merchant.risk_thresholds_updated`. Requires an owner or admin session and CSRF.
 
 ## Workspace, security and developer tools
 
@@ -1077,7 +1134,16 @@ deduplicate. Replaying a verified order can queue another delivery.
 ### GET /health
 
 ```json
-{ "status": "ok" }
+{
+  "status": "ok",
+  "database": "ok",
+  "workers": {
+    "webhooks_last_tick": "2026-12-15T12:00:00Z",
+    "alerts_last_tick": "2026-12-15T12:00:00Z",
+    "retention_last_tick": "2026-12-15T12:00:00Z"
+  }
+}
 ```
 
-Returns 503 if the database is unavailable.
+Each worker tick is `null` until that worker has run once. Returns 503 with `status: "degraded"` if
+the database is unavailable.

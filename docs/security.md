@@ -163,9 +163,11 @@ Out of scope for this MVP:
 - The API sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, a restrictive API CSP, `Cache-Control: no-store`, `Pragma: no-cache` and HSTS
   when secure cookies are enabled.
-- The web app sets nosniff, frame denial, referrer policy, COOP, a restrictive permissions policy and
-  a CSP. The CSP allows inline scripts because Next.js uses inline bootstrap data in the HTML. This is
-  not as strong as a nonce-based CSP and needs a follow-up review.
+- The web app sets nosniff, referrer policy, COOP, a restrictive permissions policy and a CSP with a
+  fresh per-request script nonce. The proxy generates the nonce and sets the CSP header; Next.js reads
+  the same nonce, so inline bootstrap scripts run without `unsafe-inline`. The checkout page alone
+  allows framing (`frame-ancestors *`) because merchants embed it. Frame denial stays on for the
+  dashboard and the site.
 - CORS is an explicit allowlist with credentials. Unknown origins are rejected before routing.
 - The web app reaches the API through a same-origin server route. That route accepts only a fixed set
   of forwarded headers and a server-configured internal API base.
@@ -207,7 +209,11 @@ Out of scope for this MVP:
 - A delivery that cannot succeed — an undecryptable secret, a URL that no longer passes, a request
   that cannot be built — is finished as failed rather than left due, so the worker cannot spin on it
   for ever.
-- Deliveries are HMAC-SHA256 signed with the webhook secret over the timestamp and exact body.
+- A merchant can keep several endpoints (up to 10). Each endpoint has its own secret and delivery
+  log, and every active endpoint gets its own signed copy of an event. Rotating or deleting one
+  endpoint does not change the others.
+- Deliveries are HMAC-SHA256 signed with the endpoint's webhook secret over the timestamp and exact
+  body.
 - The receiver can reject old timestamps and deduplicate with the delivery ID.
 - Delivery attempts stop after five tries. Response bodies are read with a 4 KiB limit and a
   10-second timeout.
@@ -296,11 +302,13 @@ and nothing here replaces it.
   payments.
 - **Legal review is incomplete.** The policy is a draft. The service model, provider terms, data
   processing and liability need a Bangladesh-qualified lawyer.
-- **Rate limits are per process and in memory.** Restarts reset them. Multiple API instances do not
-  share counters. Use a shared store at launch.
-- **Client IP address comes from the socket.** The API deliberately ignores `X-Forwarded-For`. Behind
-  a reverse proxy, all requests appear to come from the proxy, so per-IP limits become shared. Set up
-  a trusted-proxy strategy before launch.
+- **Trusted proxies must be configured behind a reverse proxy.** When the API sits behind a proxy,
+  set `PAYLIX_TRUSTED_PROXIES` to the proxy addresses. Without it every request looks like it came
+  from the proxy, so per-IP limits share one bucket. The API never trusts forwarding headers from an
+  address outside that list.
+- **The shared rate limiter needs a database.** When `SharedRateLimits` is on (normal server
+  startup), counters live in PostgreSQL and coordinate instances. Tests without a database use the
+  in-memory limiter. The database limiter adds one small row write per limited request.
 - **Verification does not gate anything.** An unverified account can sign in and take payments; it is
   told about the gap and can resend the link. Making verification mandatory is a product decision nobody
   has taken yet.
@@ -330,16 +338,23 @@ and nothing here replaces it.
 - **`not_found` is cached per order.** A seller must not reuse an order ID after a not-found result if
   the SMS may arrive later. The API contract is deliberately idempotent; the store integration must
   use a new order ID for a new attempt.
-- **The web CSP allows inline scripts.** Next.js inline bootstrap data requires this for now. A
-  nonce-based CSP is a follow-up.
+- **A strict CSP can break a third-party script.** The dashboard CSP uses a per-request nonce and
+  no `unsafe-inline`; a new inline script added outside Next.js needs the nonce.
 - **The seed uses public credentials.** It refuses production, but the demo database must not be
   exposed.
 - **CI covers the code, not the artifact.** Every push runs formatting, vet, unit and integration
   tests, the web build and a vulnerability scan. The APK is built and verified by hand
   (`scripts/build-apk.sh`, which now checks the signer), and nothing exercises a live device.
-- **No production backup, HA, integrity monitoring or alerting is provided.**
-- **The webhook signing secret and master key are not automatically rotated.** Rotate the webhook
-  secret in the dashboard. Master-key rotation needs a migration plan.
+- **Backups are scripts, not a managed service.** `scripts/backup.sh` dumps the database and
+  `scripts/restore-check.sh` checks a dump on a scratch database. They were not run in this
+  environment because the PostgreSQL client tools are absent here. Wire them to a schedule and
+  storage you trust before launch.
+- **Master-key rotation has a known caveat.** `cmd/rekey` rewrites encrypted columns while
+  `PAYLIX_MASTER_KEY_PREVIOUS` is set, but identifier hashes in `restricted_identifiers` stay keyed
+  by the old key. Existing restrictions stop matching after rotation; review them first. Webhook
+  secrets rotate per endpoint from the dashboard.
+- **There is no external uptime alerting yet.** `/health` reports database and worker ticks, but
+  nobody is paged when it fails. Connect it to the monitoring service you use.
 - **Android release signing uses the debug key by default.** Replace it before any distribution.
 
 ## Deployment hardening checklist
@@ -347,10 +362,10 @@ and nothing here replaces it.
 1. Set `PAYLIX_ENV=production`, `PAYLIX_COOKIE_SECURE=true`, HTTPS everywhere, and a new master key.
 2. Use a private network for PostgreSQL, TLS to the database, least-privilege credentials and tested
    backups.
-3. Use a shared rate limiter and add edge DDoS protection.
-4. Put the API behind a TLS reverse proxy. Do not trust client-supplied forwarding headers unless the
-   proxy strips and rewrites them.
-5. Add nonce-based CSP for the web app.
+3. Use the PostgreSQL rate limiter (the default at server startup) and add edge DDoS protection.
+4. Put the API behind a TLS reverse proxy, set `PAYLIX_TRUSTED_PROXIES` to its address, and make the
+   proxy strip and rewrite forwarding headers.
+5. Keep the nonce CSP in place. If a new inline script is added, give it the request nonce.
 6. Run a separate security audit, including the Android app and the webhook worker.
 7. Replace fake parser samples with anonymized real messages and add a parser regression corpus.
 8. Add account recovery and email verification before accepting real sellers.
@@ -361,3 +376,38 @@ and nothing here replaces it.
 
 Do not include PINs, OTPs, passwords, API keys or SMS content in a report. Contact the developer
 through https://github.com/explorearafat.
+
+## Controls added in the improvement pass
+
+- **Rate limits are shared.** Every fixed-window limit is stored in `rate_limits` (key, window, count)
+  and checked in one atomic upsert, so several API instances count together and a restart does not
+  reset a limit. Old windows are deleted by the daily retention job. A small in-memory limiter stays
+  for unit tests with no database.
+- **Client IP comes from a trusted proxy only.** `PAYLIX_TRUSTED_PROXIES` is a comma-separated list
+  of proxy addresses or CIDRs. A forwarded address is read only when the direct connection is on that
+  list; otherwise the socket address is used, so a client cannot choose its rate-limit bucket.
+- **The web cookie path has a nonce CSP.** See Transport above.
+- **Master keys can rotate.** `PAYLIX_MASTER_KEY_PREVIOUS` lets the API decrypt old ciphertext while
+  `cmd/rekey` rewrites devices, messages, webhooks and TOTP credentials and verifies them. Only two
+  keys are accepted at once. The identifier-hash caveat is in `docs/decisions.md` and
+  `docs/setup.md`.
+- **Operator tools are explicit.** `cmd/paylix-admin` can show operations health (`ops`), list team
+  members, mark an email verified, revoke sessions and reset a second factor. Every change writes an
+  audit row with `actor_type='admin'`. The commands refuse to guess a database URL and require the
+  target principal to exist.
+- **Health exposes worker liveness.** `GET /health` returns `database` and the last tick of the
+  webhook, alert and retention workers. It answers 503 when the database is down.
+- **Backups have a restore check.** `scripts/backup.sh` writes a custom-format dump;
+  `scripts/restore-check.sh` loads the newest dump into a scratch database and counts core tables.
+  Neither script was run here because `pg_dump` and `psql` are not installed in this environment.
+- **Alert mail is per merchant and optional.** New accounts start with alert emails on. A merchant
+  can turn them off from Settings → Alerts, which is audited. Mail covers payments waiting for
+  review, new open fraud events, offline monitoring phones, and one daily summary with real counts
+  (verified count and amount, under review, rejected, suspicious, offline phones) in English and
+  Bangla. Sends are guarded by a per-event or per-day row so retries do not repeat mail.
+- **Risk thresholds are bounded and audited.** Merchant settings can move the review and quarantine
+  levels only inside the scoring table's order, with review always below quarantine and defaults
+  unchanged.
+- **Refund records do not change payment state.** Only verified payments can receive a refund
+  record with a required reference and reason, the total cannot exceed the amount, the actor is
+  stored, and the action is audited. A fully refunded TrxID is refused for a new order.

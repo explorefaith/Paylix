@@ -7,9 +7,10 @@
    keep a backup and migration review step.
 3. **Money is an integer in paisa.** No floating point is used for money in storage or the verify
    API. The web UI formats paisa for display only.
-4. **A webhook belongs to one merchant.** The schema has one webhook row per merchant. The secret can
-   be rotated. Multiple endpoints per merchant adds routing and delivery complexity that the MVP
-   does not need.
+4. **Webhooks belong to one merchant, with several endpoints allowed.** A merchant can keep up to
+   10 named endpoints, each with its own URL, active switch, signing secret and delivery log. Every
+   active endpoint gets its own signed copy of an event. The older single-webhook calls still work
+   on the first endpoint.
 5. **Order IDs are permanently idempotent.** A verification row is unique per merchant and order.
    A repeat returns the first result, including `not_found`, as required. A new business attempt
    should use a new order ID.
@@ -57,8 +58,11 @@
     `server/testdata` and the README marks the parser unconfirmed until anonymized real samples are
     tested. Amount extraction is anchored to the received clause so a balance cannot be mistaken for
     the payment amount.
-21. **Rate limits are in memory.** They are simple and dependency-free, but reset on restart and do
-    not coordinate across instances. A production deployment needs a shared limiter.
+21. **Rate limits live in PostgreSQL when a database is present.** A window counter row per key and
+    window coordinates several API instances; tests without a database keep the small in-memory
+    limiter. Cleanup deletes old windows. The client IP comes from the connection address unless it
+    is a configured trusted proxy (`PAYLIX_TRUSTED_PROXIES`), so a forwarded header cannot choose
+    the bucket.
 22. **Additions to the MVP API.** A signed `GET /v1/device/senders` endpoint lets the phone show and
     filter the server allowlist. It does not change the store verification contract.
 23. **No fake seed identities.** The seed clearly names itself demo, uses fake SMS and transaction
@@ -91,3 +95,31 @@
     address list is marked unconfirmed until real samples are tested.
 33. **The palette is warm-neutral off-white on both clients.** The web CSS tokens and the Android
     `PaylixPalette` share the same values, and the ruled-notebook landing direction is kept.
+34. **The dashboard CSP uses a per-request nonce.** The web proxy creates a nonce for each request,
+    sets the CSP header with it, and Next.js receives the same nonce, so script tags do not need
+    `unsafe-inline`. The checkout page alone allows framing (`frame-ancestors *`) because merchants
+    embed it. The API keeps its own restrictive CSP.
+35. **Master key rotation is a separate command.** `PAYLIX_MASTER_KEY_PREVIOUS` lets the API decrypt
+    old ciphertext while `cmd/rekey` rewrites devices, messages, webhooks and TOTP credentials in
+    batches and verifies them. Identifier hashes (`restricted_identifiers`) are keyed by the master
+    key and are not rewritten, so restrictions created under the old key stop matching after a
+    rotation. This is documented in `docs/setup.md`.
+36. **Health reports worker ticks.** `GET /health` returns database status and the last run time of
+    the webhook, alert and retention workers, so an operator can see a dead worker before a
+    merchant does.
+37. **Risk thresholds are per merchant and audited.** The fixed signal table scores payments; each
+    merchant chooses the review and quarantine level boundaries. Defaults stay `low` and `high`, so
+    existing behaviour is unchanged until a merchant saves new values. Each change is audited with
+    before and after values. A missing or unreadable setting falls back to the defaults.
+38. **Refunds are manual records.** A refund row stores payment, amount, reason, reference, actor and
+    time. It never moves money and never changes `transactions.state`. Only verified payments can be
+    refunded, and the total cannot pass the payment amount. A fully refunded TrxID cannot settle a
+    new order. The old claim already blocks reuse; the claim check now also rejects a fully refunded
+    payment directly.
+39. **Alert mail includes a daily summary.** When a merchant leaves alert emails on, the worker sends
+    one summary per Dhaka day for yesterday: verified count and amount, under review, rejected,
+    suspicious and offline phones. The body has English and Bangla versions because the merchant's
+    inbox language is unknown. A per-day row makes the send once-only.
+40. **Recognising a merchant's risk is explainable and adjustable only in bounds.** Review starts at
+    `low`..`high`, quarantine starts at `medium`..`critical`, and quarantine must be stricter than
+    review. A payment with no signal is always verified and cannot be moved to review.

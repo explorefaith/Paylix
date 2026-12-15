@@ -677,3 +677,70 @@ setup docs now include `expectedCertSha256`, without which the new publish check
 - A real Android release build and device testing.
 - `READ_SMS` is a Play-restricted permission, so distribution is expected to be a sideload or an enterprise install.
 - No device attestation, so a modified client can upload text and declare trust for itself.
+
+## Improvement plan pass (0.5.0 work, branch `improvements`)
+
+All phases of `docs/improvement-plan.md` that code can finish were implemented and committed on the
+local `improvements` branch (not pushed, not deployed).
+
+- **1.1–1.3 Checkout and alerts.** Checkout copy is translated for all five locales with a language
+  picker. The expiry countdown uses the API `server_time`. Receipts can be shared or copied.
+  Merchant email alerts cover review-needed payments, new fraud events, offline phones and an
+  optional daily summary. Settings → Alerts turns them on or off (default on).
+- **1.4 Integration samples.** `docs/integrations/node-verify-webhook.mjs` and
+  `docs/integrations/php-verify-webhook.php` verify `X-Paylix-Signature`. `docs/checkout.md` now has
+  Node and PHP server-side checkout session samples. The Node sample was checked against a signed
+  test delivery with the same HMAC construction as the server: valid delivery accepted, wrong
+  signature rejected, stale timestamp rejected. PHP is not installed here, so the PHP sample was not
+  run.
+- **2.1–2.2 Shared rate limits and trusted proxies.** Fixed-window counters moved to PostgreSQL with
+  an in-memory fallback for tests. `PAYLIX_TRUSTED_PROXIES` limits which proxy forwarding headers
+  are believed.
+- **2.3 Nonce CSP.** The web proxy sets a per-request nonce CSP; the checkout route keeps
+  `frame-ancestors *`. Checked with curl against `next start`: all script tags carried the nonce and
+  the header was present.
+- **2.4 Key rotation.** Keyring encryptor, `PAYLIX_MASTER_KEY_PREVIOUS`, `cmd/rekey` with
+  verify-only and idempotent runs. Identifier-hash caveat documented in `docs/setup.md` and
+  `docs/decisions.md`.
+- **2.5 Reliability tools.** `/health` now reports database status and worker ticks.
+  `scripts/backup.sh` and `scripts/restore-check.sh` were added (shell syntax checked; not run
+  because `pg_dump`/`pg_restore` are absent here). `cmd/paylix-admin` adds `ops`, `list-members`,
+  `verify-email`, `revoke-sessions` and `reset-totp`, audited as `admin`.
+- **2.6 Docs.** `docs/security.md`, `docs/setup.md`, `docs/api.md`, `docs/decisions.md`,
+  `docs/checkout.md`, `.env.example` and `.env.production.example` updated.
+- **3.1 Multiple webhook endpoints.** Up to 10 named endpoints per merchant, each with its own
+  secret and delivery log. Legacy single-webhook calls use the first endpoint. Webhook panel manages
+  the list; integration test covers delivery to every active endpoint, rotate, delete and the legacy
+  path.
+- **3.2 Per-merchant risk thresholds.** `GET/PUT /v1/merchant/risk-thresholds`, audited changes,
+  Settings → Risk thresholds. Integration test proves one payment goes to review under defaults and
+  verifies after raising the thresholds, and that invalid combinations are refused.
+- **3.3 Manual refund records.** `refunds` table, `GET/POST /v1/transactions/{id}/refunds`, refund
+  badge and form in Payments, `refunded_paisa` in the ledger. Integration test proves the reference
+  is required, a full refund blocks a new order claim, and the transaction state does not change.
+- **3.4 WooCommerce plugin.** `integrations/woocommerce/` adds a settings page, a Pay with Paylix
+  button, server-side session creation with the publishable key, polling and an order-status update
+  on `VERIFIED`. `checkout.js` passes `node --check`. PHP is not installed here, so the plugin was
+  not linted with `php -l` and no manual WordPress walk-through was done.
+- **3.5 Daily summary.** One email per merchant per Dhaka day for yesterday, built from real count
+  queries, with English and Bangla text, reusing alert settings and the mailer. Integration test
+  covers the counts, both languages and the once-per-day rule.
+
+### Checks run in this pass
+
+- `gofmt -l .` clean, `go vet ./...` clean, full Go test suite with
+  `PAYLIX_TEST_DATABASE_URL` pointing at local PostgreSQL.
+- `npx tsc --noEmit`, `npm run lint` and `npm run build` in `apps/web`.
+- `node --check` on the Node sample and WooCommerce JS; Node sample run on signed test data.
+- Supabase mirrors for migrations `000012`–`000017` were added.
+
+### Not checked here
+
+- No browser was available: new dashboard tabs, the webhook list, refund form and checkout language
+  picker were not visually reviewed.
+- PHP is not installed: PHP webhook sample and WooCommerce plugin were not executed or linted.
+- PostgreSQL client tools are absent: backup and restore scripts were not run.
+- The WooCommerce manual walk-through against WordPress was not done.
+- Phase 4 owner actions remain open: real SMS samples, physical phone test, real SMTP relay, legal
+  review, external security audit, Play Integrity, Upay provider, production alerting, and the
+  email-verification policy decision.
