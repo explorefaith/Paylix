@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"paylix/server/internal/config"
@@ -28,6 +29,9 @@ type Server struct {
 	limiter   *rateLimiter
 	handler   http.Handler
 	dummyHash string
+	// Worker ticks, read by /health. A zero value means "not yet run".
+	lastAlertTick     atomic.Int64
+	lastRetentionTick atomic.Int64
 }
 
 func New(cfg config.Config, st *store.Store, encryptor *crypto.Encryptor) (*Server, error) {
@@ -95,6 +99,7 @@ func (s *Server) runRetention(ctx context.Context) {
 		log.Printf("retention job: %v", err)
 		return
 	}
+	s.lastRetentionTick.Store(time.Now().UnixNano())
 	log.Printf("retention job removed %d messages, %d nonces, %d sessions and %d recovery tokens",
 		result.Messages, result.Nonces, result.Sessions, result.AuthTokens)
 }

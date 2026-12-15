@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"crypto/tls"
@@ -32,6 +33,7 @@ type Service struct {
 	client    *http.Client
 	allowHTTP bool
 	wake      chan struct{}
+	lastTick  atomic.Int64
 }
 
 func NewService(st *store.Store, encryptor *crypto.Encryptor, allowHTTP bool) *Service {
@@ -137,6 +139,17 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
+// LastTick is the end of the last successful queue pass. A zero time means the
+// worker has not completed a pass yet; /health reports it so a stopped worker is
+// visible before deliveries back up.
+func (s *Service) LastTick() time.Time {
+	ns := s.lastTick.Load()
+	if ns == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, ns).UTC()
+}
+
 func (s *Service) process(ctx context.Context) {
 	deliveries, err := s.store.DueDeliveries(ctx, 20)
 	if err != nil {
@@ -146,6 +159,7 @@ func (s *Service) process(ctx context.Context) {
 	for _, delivery := range deliveries {
 		s.deliver(ctx, delivery)
 	}
+	s.lastTick.Store(time.Now().UnixNano())
 }
 
 func (s *Service) deliver(ctx context.Context, delivery store.Delivery) {

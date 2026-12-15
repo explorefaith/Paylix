@@ -100,6 +100,7 @@ func (s *Server) runAlerts(ctx context.Context) {
 			}
 			s.sendAlertsFor(ctx, recipient)
 		}
+		s.lastAlertTick.Store(time.Now().UnixNano())
 	}
 	run()
 	ticker := time.NewTicker(time.Minute)
