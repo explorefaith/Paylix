@@ -78,6 +78,7 @@ func (s *Server) messageMaxAge() time.Duration {
 func (s *Server) RunJobs(ctx context.Context) {
 	go s.hooks.Run(ctx)
 	go s.runAlerts(ctx)
+	go s.runDailySummaries(ctx)
 	go func() {
 		s.runRetention(ctx)
 		ticker := time.NewTicker(24 * time.Hour)
