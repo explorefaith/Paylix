@@ -42,6 +42,7 @@ Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 | `PAYLIX_SMTP_HOST`, `PAYLIX_SMTP_PORT` | Relay for account-recovery mail. Port 465 uses implicit TLS, anything else negotiates STARTTLS. Default port 587 |
 | `PAYLIX_SMTP_USERNAME`, `PAYLIX_SMTP_PASSWORD` | Relay credentials, if it needs any. A relay that will not do TLS is refused rather than sent a password |
 | `PAYLIX_MAIL_FROM` | The address recovery mail is sent from. Must be set together with `PAYLIX_SMTP_HOST` |
+| `PAYLIX_MAIL_RELAY_URL`, `PAYLIX_MAIL_RELAY_SECRET` | Optional HTTPS relay for hosts that block outbound SMTP ports. The API posts the message here instead of dialing SMTP directly; the Vercel project serves `/api/internal/mail` and holds `PAYLIX_MAIL_SECRET` plus the SMTP settings |
 | `INTERNAL_API_URL` | Web server's private API URL |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL for metadata and HSTS |
 

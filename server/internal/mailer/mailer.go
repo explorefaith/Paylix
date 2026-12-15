@@ -11,12 +11,16 @@
 package mailer
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
+	"net/http"
 	"net/smtp"
 	"strings"
 	"time"
@@ -50,7 +54,7 @@ func NewService(cfg config.Config) *Service {
 }
 
 func (s *Service) Configured() bool {
-	return s.cfg.SMTPConfigured()
+	return s.cfg.SMTPConfigured() || s.cfg.MailRelayConfigured()
 }
 
 // Send delivers one plain-text message. The context bounds the whole exchange;
@@ -73,6 +77,10 @@ func (s *Service) Send(ctx context.Context, to, subject, text string) error {
 
 	result := make(chan error, 1)
 	go func() {
+		if s.cfg.MailRelayConfigured() {
+			result <- s.sendRelay(ctx, to, subject, text)
+			return
+		}
 		result <- s.sendSMTP(to, subject, text)
 	}()
 	select {
@@ -81,6 +89,37 @@ func (s *Service) Send(ctx context.Context, to, subject, text string) error {
 	case err := <-result:
 		return err
 	}
+}
+
+// sendRelay posts the message to the HTTPS mail relay (the Vercel route). The
+// API host may block outbound SMTP ports, so this is the path that still works
+// there; direct SMTP remains for hosts that allow it.
+func (s *Service) sendRelay(ctx context.Context, to, subject, text string) error {
+	payload, err := json.Marshal(struct {
+		To      string `json:"to"`
+		Subject string `json:"subject"`
+		Text    string `json:"text"`
+	}{To: to, Subject: subject, Text: text})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cfg.MailRelayURL, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+s.cfg.MailRelaySecret)
+	resp, err := (&http.Client{Timeout: sendTimeout}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		return fmt.Errorf("mail relay answered %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+	return nil
 }
 
 func (s *Service) sendSMTP(to, subject, text string) error {

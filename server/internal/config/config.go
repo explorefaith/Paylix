@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -56,12 +57,22 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	MailFrom     string
-	SkipMigrate  bool
+	// MailRelayURL is an HTTPS relay (the Vercel route when the API host blocks
+	// outbound SMTP ports). When set it is used instead of direct SMTP, and the
+	// shared secret authenticates the API to the relay.
+	MailRelayURL    string
+	MailRelaySecret string
+	SkipMigrate     bool
 }
 
-// SMTPConfigured reports whether a complete relay was configured.
+// SMTPConfigured reports whether a complete SMTP relay was configured.
 func (c Config) SMTPConfigured() bool {
 	return c.SMTPHost != "" && c.MailFrom != ""
+}
+
+// MailRelayConfigured reports whether an HTTPS mail relay was configured.
+func (c Config) MailRelayConfigured() bool {
+	return c.MailRelayURL != "" && c.MailRelaySecret != ""
 }
 
 func Load() (Config, error) {
@@ -111,6 +122,8 @@ func Load() (Config, error) {
 		SMTPUsername:      env("PAYLIX_SMTP_USERNAME", ""),
 		SMTPPassword:      os.Getenv("PAYLIX_SMTP_PASSWORD"),
 		MailFrom:          env("PAYLIX_MAIL_FROM", ""),
+		MailRelayURL:      env("PAYLIX_MAIL_RELAY_URL", ""),
+		MailRelaySecret:   os.Getenv("PAYLIX_MAIL_RELAY_SECRET"),
 	}
 	secure, err := strconv.ParseBool(env("PAYLIX_COOKIE_SECURE", "false"))
 	if err != nil {
@@ -160,6 +173,18 @@ func Load() (Config, error) {
 	}
 	if cfg.SMTPUsername != "" && cfg.SMTPPassword == "" {
 		return Config{}, errors.New("PAYLIX_SMTP_USERNAME is set without PAYLIX_SMTP_PASSWORD")
+	}
+	if (cfg.MailRelayURL == "") != (cfg.MailRelaySecret == "") {
+		return Config{}, errors.New("PAYLIX_MAIL_RELAY_URL and PAYLIX_MAIL_RELAY_SECRET must be set together")
+	}
+	if cfg.MailRelayURL != "" {
+		parsed, err := url.Parse(cfg.MailRelayURL)
+		if err != nil || parsed.Host == "" {
+			return Config{}, errors.New("PAYLIX_MAIL_RELAY_URL must be a valid URL")
+		}
+		if cfg.Env == "production" && parsed.Scheme != "https" {
+			return Config{}, errors.New("PAYLIX_MAIL_RELAY_URL must use https in production")
+		}
 	}
 	if cfg.Env == "production" {
 		if string(cfg.MasterKey) == "dev-only-32-byte-key-do-not-use-" {

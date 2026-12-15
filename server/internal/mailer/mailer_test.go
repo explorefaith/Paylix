@@ -2,7 +2,10 @@ package mailer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"paylix/server/internal/config"
@@ -86,5 +89,54 @@ func TestDotStuff(t *testing.T) {
 	want := "line one\r\n..hidden\r\nnormal\r\n"
 	if got != want {
 		t.Fatalf("dotStuff = %q, want %q", got, want)
+	}
+}
+
+// The HTTPS relay path is what carries mail on a host that blocks SMTP ports.
+// It must send the shared secret and fail loudly when the relay refuses.
+func TestSendThroughRelay(t *testing.T) {
+	var gotAuth string
+	var got struct {
+		To      string `json:"to"`
+		Subject string `json:"subject"`
+		Text    string `json:"text"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	service := NewService(config.Config{
+		Env:             "production",
+		MailRelayURL:    server.URL,
+		MailRelaySecret: "shared-secret",
+	})
+	if !service.Configured() {
+		t.Fatal("an HTTPS relay was not reported as configured")
+	}
+	if err := service.Send(context.Background(), "someone@example.test", "Subject", "body"); err != nil {
+		t.Fatalf("relay send returned %v", err)
+	}
+	if gotAuth != "Bearer shared-secret" {
+		t.Fatalf("relay Authorization = %q", gotAuth)
+	}
+	if got.To != "someone@example.test" || got.Subject != "Subject" || got.Text != "body" {
+		t.Fatalf("relay payload = %+v", got)
+	}
+}
+
+func TestSendThroughRelayFailsOnRefusal(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	service := NewService(config.Config{
+		Env:             "production",
+		MailRelayURL:    server.URL,
+		MailRelaySecret: "wrong",
+	})
+	if err := service.Send(context.Background(), "someone@example.test", "Subject", "body"); err == nil {
+		t.Fatal("a refused relay send reported success")
 	}
 }
