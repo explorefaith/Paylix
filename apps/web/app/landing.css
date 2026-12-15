@@ -1333,3 +1333,26 @@ details[open] .faq-plus {
     padding-bottom: 64px;
   }
 }
+
+/* Paylix design system: neutral fintech landing overrides. Kept here so they
+   win over the earlier warm notebook hero rules in this same file. */
+.hero {
+  background-color: var(--bg);
+  background-image: none;
+  min-height: auto;
+  padding-block: 120px 56px;
+}
+.hero::before {
+  background: none !important;
+  background-image:
+    radial-gradient(circle at 82% 18%, rgba(37, 99, 235, 0.12), transparent 42%),
+    radial-gradient(circle at 66% 82%, rgba(22, 132, 91, 0.07), transparent 38%) !important;
+  width: 100%;
+}
+.hero::after {
+  background: linear-gradient(to bottom, rgba(244, 246, 248, 0.2), rgba(244, 246, 248, 0.82) 86%) !important;
+}
+.hero-lede, .hero-proof { color: var(--text-secondary); }
+.hero-caption { color: var(--text-muted); }
+.hero h1 { font-weight: 700; letter-spacing: -0.03em; }
+.phone { background: linear-gradient(150deg, #2b3545, #172033 45%, #243044 75%, #10141c); border-color: var(--border-strong); }

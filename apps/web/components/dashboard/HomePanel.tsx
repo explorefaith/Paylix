@@ -24,6 +24,7 @@ import {
   Toolbar,
 } from "@/components/ui/Primitives";
 import { BarList, StackedBar, TrendChart } from "./Charts";
+import { BadgeCheck, Clock, ShieldAlert, Wallet } from "lucide-react";
 import { ProviderLabel } from "@/components/ui/ProviderLogo";
 
 const RANGES = [
@@ -103,25 +104,36 @@ export function HomePanel() {
         <Loading label="Loading payment activity" />
       ) : (
         <>
-          {/* One row of numbers across the width, the way a statement is read:
-              the totals first, then the shape of the period beneath them. */}
-          <div className="stat-grid stat-grid-wide">
+          {/* Four primary summary cards, all from live dashboard data. */}
+          <div className="stat-grid stat-grid-primary">
             <StatTile
               label="Verified payments"
               value={data.verified_payments}
-              note={`${formatBDT(data.verified_amount_paisa)} in total`}
+              note={`${percent(data.verification_success_rate)} success rate`}
               tone="verified"
+              icon={BadgeCheck}
             />
             <StatTile
-              label="Success rate"
-              value={percent(data.verification_success_rate)}
-              note="Of the payments that reached a decision"
+              label="Verified amount"
+              value={formatBDT(data.verified_amount_paisa)}
+              note="Confirmed in this period"
               tone="verified"
+              icon={Wallet}
             />
-            <StatTile label="Awaiting review" value={data.under_review} note="Needs your decision" tone="review" />
-            <StatTile label="Suspicious" value={data.suspicious_transactions} note="Quarantined by the checks" tone="fraud" />
-            <StatTile label="Rejected" value={data.rejected_transactions} note="Amount or reference mismatch" tone="rejected" />
-            <StatTile label="Transactions" value={data.total_transactions} note="In this period" />
+            <StatTile
+              label="Pending transactions"
+              value={totals?.pending_payments ?? 0}
+              note={`${data.under_review} need review`}
+              tone="pending"
+              icon={Clock}
+            />
+            <StatTile
+              label="Suspicious transactions"
+              value={data.suspicious_transactions}
+              note={`${data.rejected_transactions} rejected`}
+              tone="fraud"
+              icon={ShieldAlert}
+            />
           </div>
 
           <div className="overview-grid">
@@ -141,14 +153,14 @@ export function HomePanel() {
             </Panel>
 
             <Panel
-              title="Payment states"
-              description="Where the payments in this period ended up."
+              title="Verification activity"
+              description="How the payments in this period were decided."
               className="span-4"
             >
               <StackedBar segments={stateSegments} />
             </Panel>
 
-            <Panel title="By provider" description="Verified payments per provider." className="span-6">
+            <Panel title="Payment provider overview" description="Verified payments per provider." className="span-6">
               <BarList items={providerRows} emptyLabel="No payment arrived in this period." />
             </Panel>
 
@@ -180,7 +192,7 @@ export function HomePanel() {
             </Panel>
 
             <Panel
-              title="Recent payments"
+              title="Recent transactions"
               description="The newest messages the phone forwarded."
               className="span-8"
               actions={
@@ -216,7 +228,7 @@ export function HomePanel() {
             </Panel>
 
             <Panel
-              title="Monitoring"
+              title="Connected device status"
               description="Whether the phone that reads payments is connected."
               className="span-4"
             >

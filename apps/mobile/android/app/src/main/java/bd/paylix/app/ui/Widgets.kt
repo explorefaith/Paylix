@@ -11,6 +11,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -118,8 +124,9 @@ fun PaylixCard(
     onTap: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
     val m = modifier
+        .shadow(1.dp, shape, clip = false)
         .clip(shape)
         .background(color)
         .border(1.dp, palette.line, shape)
@@ -164,16 +171,21 @@ fun SettingTile(
 
 @Composable
 fun StatusPill(label: String, tone: String = "neutral", compact: Boolean = false) {
-    val (bg, fg) = when (tone) {
-        "success" -> palette.pineSoft to palette.pine
-        "warn" -> palette.bronzeSoft to palette.bronze
-        "error" -> Color(0xFFF6E3DC) to palette.clay
-        else -> palette.tint to palette.inkSoft
+    val (bg, fg, icon) = when (tone) {
+        "success" -> Triple(palette.pineSoft, palette.pine, Icons.Filled.CheckCircle)
+        "warn" -> Triple(palette.pendingSoft, palette.pending, Icons.Filled.Schedule)
+        "error" -> Triple(palette.failedSoft, palette.clay, Icons.Filled.Error)
+        "suspicious" -> Triple(palette.suspiciousSoft, palette.suspicious, Icons.Filled.Shield)
+        "progress" -> Triple(palette.progressSoft, palette.progress, Icons.Filled.Sync)
+        else -> Triple(palette.offlineSoft, palette.offline, Icons.Filled.Schedule)
     }
-    Box(
-        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 5.dp),
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 4.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = if (compact) 11.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = fg)
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 12.dp else 14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, fontSize = if (compact) 11.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
 

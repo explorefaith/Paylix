@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import {
   Caveat,
-  Fraunces,
-  Instrument_Sans,
+  DM_Sans,
+  JetBrains_Mono,
   Noto_Naskh_Arabic,
   Noto_Sans_Bengali,
   Noto_Sans_Devanagari,
@@ -14,18 +14,17 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import { isRtl } from "@/lib/i18n/core";
 import { getServerLocale } from "@/lib/i18n/server";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-display",
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const instrument = Instrument_Sans({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-sans",
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-mono",
   weight: ["400", "500", "600"],
 });
 
@@ -70,7 +69,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getServerLocale();
-  const fonts = `${fraunces.variable} ${instrument.variable} ${caveat.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
+  const fonts = `${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
 
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fonts}>

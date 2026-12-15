@@ -25,6 +25,7 @@ import type {
   SmsEvidence,
 } from "@/lib/types";
 import { ProviderLabel } from "@/components/ui/ProviderLogo";
+import { CircleCheck, CircleX, Download, Eye } from "lucide-react";
 import {
   Badge,
   Button,
@@ -72,6 +73,9 @@ export function PaymentsPanel({ role }: { role: string }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -113,8 +117,36 @@ export function PaymentsPanel({ role }: { role: string }) {
     return params.toString();
   }, [queryText, state, provider, from, to]);
 
-  const rows = list.data?.transactions ?? [];
+  const rows = useMemo(() => {
+    const allRows = list.data?.transactions ?? [];
+    const min = Number(minAmount) * 100;
+    const max = Number(maxAmount) * 100;
+    return allRows.filter((item) => {
+      if (minAmount && Number.isFinite(min) && min > 0 && item.amount_paisa < min) return false;
+      if (maxAmount && Number.isFinite(max) && max > 0 && item.amount_paisa > max) return false;
+      return true;
+    });
+  }, [list.data, minAmount, maxAmount]);
   const meta = list.data?.pagination;
+  const allChecked = rows.length > 0 && rows.every((item) => checked.has(item.id));
+
+  function toggleRow(id: string) {
+    setChecked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setChecked((current) => {
+      if (allChecked) return new Set();
+      const next = new Set(current);
+      rows.forEach((item) => next.add(item.id));
+      return next;
+    });
+  }
 
   function resetCursors() {
     setCursors([]);
@@ -128,7 +160,7 @@ export function PaymentsPanel({ role }: { role: string }) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="TrxID, reference or payer"
-            aria-label="Search payments"
+            aria-label="Search transactions"
           />
         </Field>
         <Field label="Provider">
@@ -169,6 +201,26 @@ export function PaymentsPanel({ role }: { role: string }) {
             aria-label="To date"
           />
         </Field>
+        <Field label="Min amount (BDT)">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={minAmount}
+            onChange={(event) => setMinAmount(event.target.value)}
+            placeholder="0"
+          />
+        </Field>
+        <Field label="Max amount (BDT)">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={maxAmount}
+            onChange={(event) => setMaxAmount(event.target.value)}
+            placeholder="Any"
+          />
+        </Field>
         <Button
           variant="secondary"
           size="sm"
@@ -180,6 +232,7 @@ export function PaymentsPanel({ role }: { role: string }) {
           {sort === "newest" ? "Newest first" : "Oldest first"}
         </Button>
         <a className="button button-secondary button-small" href={`/backend/v1/transactions/export.csv?${exportQuery}`}>
+          <Download size={16} aria-hidden="true" />
           Export CSV
         </a>
       </Toolbar>
@@ -198,26 +251,44 @@ export function PaymentsPanel({ role }: { role: string }) {
           </FilterChip>
         ))}
       </FilterBar>
+      {checked.size > 0 ? (
+        <div className="actions-row" style={{ marginBottom: 12, fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+          <span>{checked.size} selected</span>
+          <button type="button" className="text-button" onClick={() => setChecked(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      ) : null}
 
       <ErrorLine message={list.error} />
       {!list.data ? (
-        <Loading label="Loading payments" />
+        <Loading label="Loading transactions" />
       ) : rows.length === 0 ? (
-        <EmptyState title="No payment matches these filters.">
-          Clear the search or widen the date range to see more.
+        <EmptyState title="No transaction matches these filters.">
+          Clear the search or widen the date or amount range to see more.
         </EmptyState>
       ) : (
         <>
-          <Table label="Payments">
+          <Table label="Transactions">
             <thead>
               <tr>
-                <th>Date</th>
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    className="tx-checkbox"
+                    checked={allChecked}
+                    onChange={toggleAll}
+                    aria-label="Select all transactions on this page"
+                  />
+                </th>
+                <th>Transaction ID</th>
                 <th>Provider</th>
-                <th>Transaction</th>
+                <th>Sender</th>
                 <th className="numeric">Amount</th>
-                <th>Payer</th>
-                <th>State</th>
-                <th>Risk</th>
+                <th>Reference</th>
+                <th>Received at</th>
+                <th>Verification status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -233,11 +304,23 @@ export function PaymentsPanel({ role }: { role: string }) {
                     }
                   }}
                 >
-                  <td>{formatDate(item.created_at)}</td>
+                  <td onClick={(event) => event.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      className="tx-checkbox"
+                      checked={checked.has(item.id)}
+                      onChange={() => toggleRow(item.id)}
+                      aria-label={`Select transaction ${item.trx_id}`}
+                    />
+                  </td>
+                  <td>
+                    <span className="mono" title={item.trx_id}>{item.trx_id}</span>
+                  </td>
                   <td><ProviderLabel provider={item.provider} /></td>
-                  <td className="mono">{item.trx_id}</td>
-                  <td className="numeric">{formatBDT(item.amount_paisa)}</td>
-                  <td className="mono">{item.sender_number}</td>
+                  <td><span className="mono">{item.sender_number}</span></td>
+                  <td className="numeric amount-cell">{formatBDT(item.amount_paisa)}</td>
+                  <td>{item.reference || "—"}</td>
+                  <td>{formatDate(item.created_at)}</td>
                   <td>
                     <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
                     {item.refunded_paisa > 0 ? (
@@ -247,7 +330,20 @@ export function PaymentsPanel({ role }: { role: string }) {
                       </>
                     ) : null}
                   </td>
-                  <td>{item.risk_level === "none" ? "—" : riskLabel(item.risk_level)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="row-action-btn"
+                      aria-label={`View details for ${item.trx_id}`}
+                      title="View details"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelected(item.id);
+                      }}
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -339,6 +435,13 @@ function TransactionDrawer({
                 ),
               },
             ]}
+          />
+
+          <VerificationChecks
+            transaction={transaction}
+            evidence={evidence}
+            orders={orders}
+            events={events}
           />
 
           <RefundSection
@@ -440,6 +543,60 @@ function TransactionDrawer({
     </Drawer>
   );
 }
+function VerificationChecks({
+  transaction,
+  evidence,
+  orders,
+  events,
+}: {
+  transaction: PaymentTransaction;
+  evidence: SmsEvidence[];
+  orders: PaymentOrder[];
+  events: FraudEvent[];
+}) {
+  const primary = evidence[0];
+  const smsReceived = evidence.length > 0;
+  const senderMatched = evidence.some((item) => item.sender_trusted && item.address_provider_match);
+  const providerMatched = smsReceived && primary?.provider === transaction.provider && Boolean(primary?.address_provider_match);
+  const amountMatched = smsReceived && evidence.some((item) => item.amount_paisa === transaction.amount_paisa);
+  const trxChecked = smsReceived && evidence.some((item) => item.trx_id === transaction.trx_id);
+  const duplicateFlag = events.some((event) => String(event.kind).toLowerCase().includes("duplicate"));
+  const duplicateOk = transaction.state !== "FRAUD_SUSPECTED" && !duplicateFlag;
+  const referenceMatched = Boolean(transaction.reference) && orders.some((order) => order.reference === transaction.reference);
+  const verified = transaction.state === "VERIFIED";
+  const checks: { label: string; ok: boolean; detail?: string }[] = [
+    { label: "SMS received", ok: smsReceived },
+    { label: "Sender matched", ok: senderMatched },
+    { label: "Provider matched", ok: providerMatched },
+    { label: "Amount matched", ok: amountMatched },
+    { label: "Transaction ID checked", ok: trxChecked },
+    { label: "Duplicate check", ok: duplicateOk },
+    { label: "Reference matched", ok: referenceMatched },
+  ];
+  return (
+    <section>
+      <h3>Verification checks</h3>
+      <ul className="check-list">
+        {checks.map((check) => (
+          <li key={check.label} data-ok={check.ok ? "true" : "false"}>
+            {check.ok ? <CircleCheck aria-hidden="true" /> : <CircleX aria-hidden="true" />}
+            <span>{check.label}</span>
+          </li>
+        ))}
+        <li data-ok={verified ? "true" : "false"}>
+          {verified ? <CircleCheck aria-hidden="true" /> : <CircleX aria-hidden="true" />}
+          <span>
+            Final decision: <strong>{stateLabel(transaction.state)}</strong>
+          </span>
+        </li>
+      </ul>
+      <p className="muted-line" style={{ marginTop: 8 }}>
+        SMS detection alone does not mark a payment verified. The final decision comes from the server check.
+      </p>
+    </section>
+  );
+}
+
 function RefundSection({
   transactionId,
   amountPaisa,

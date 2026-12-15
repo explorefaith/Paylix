@@ -10,6 +10,15 @@ import {
   type RefObject,
   type SelectHTMLAttributes,
 } from "react";
+import {
+  BadgeCheck,
+  CircleX,
+  Clock,
+  LoaderCircle,
+  ShieldAlert,
+  WifiOff,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * The small set of shared pieces the dashboard is built from. They compose the
@@ -24,24 +33,50 @@ export function StatTile({
   value,
   note,
   tone = "neutral",
+  icon: Icon,
+  trend,
 }: {
   label: string;
   value: string | number;
   note?: string;
   tone?: Tone;
+  icon?: LucideIcon;
+  trend?: string;
 }) {
   return (
     <div className="stat-tile" data-tone={tone}>
-      <span className="stat-label">{label}</span>
+      <div className="stat-tile-head">
+        <span className="stat-label">{label}</span>
+        {Icon ? (
+          <span className="stat-tile-icon" aria-hidden="true">
+            <Icon size={17} />
+          </span>
+        ) : null}
+      </div>
       <span className="stat-value">{value}</span>
-      {note ? <span className="stat-note">{note}</span> : null}
+      <span className="stat-note">
+        {note}
+        {trend ? <span className="stat-tile-trend"> · {trend}</span> : null}
+      </span>
     </div>
   );
 }
 
+const STATUS_ICONS: Record<Tone, LucideIcon> = {
+  neutral: WifiOff,
+  pending: Clock,
+  progress: LoaderCircle,
+  verified: BadgeCheck,
+  review: Clock,
+  rejected: CircleX,
+  fraud: ShieldAlert,
+};
+
 export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+  const Icon = STATUS_ICONS[tone] ?? WifiOff;
   return (
     <span className="badge" data-tone={tone}>
+      <Icon size={13} aria-hidden="true" />
       {children}
     </span>
   );

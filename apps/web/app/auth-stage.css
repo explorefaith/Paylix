@@ -567,3 +567,59 @@ h3,
     flex: 1 1 auto;
   }
 }
+
+/* Paylix design system: neutral auth stage, blue primary action. */
+.auth-page--signup {
+  background-color: var(--bg);
+}
+.auth-bg {
+  background: none;
+  background-image:
+    radial-gradient(circle at 78% 22%, rgba(37, 99, 235, 0.12), transparent 44%),
+    radial-gradient(circle at 60% 82%, rgba(22, 132, 91, 0.07), transparent 38%);
+}
+.auth-shade {
+  background: linear-gradient(to bottom, rgba(244, 246, 248, 0.1), rgba(244, 246, 248, 0.75) 88%);
+}
+.auth-copy .auth-title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.auth-intro, .auth-proof {
+  color: var(--text-secondary);
+}
+.button-auth {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.button-auth:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #fff;
+  transform: none;
+}
+.button-ghost {
+  color: var(--text-secondary);
+  border-color: transparent;
+}
+.button-ghost:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.step-review {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--radius-small);
+}
+.step-seg {
+  background: var(--border);
+}
+.step-seg.is-done { background: var(--primary); }
+.step-seg.is-current { background: var(--ink); }
+.auth-form .form-error {
+  background: var(--state-failed-bg);
+  color: var(--state-failed);
+  border-inline-start: 3px solid var(--state-failed);
+}

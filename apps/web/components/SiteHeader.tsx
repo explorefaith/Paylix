@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { warmOnIntent } from "@/lib/warm";
 import { Brand } from "./Brand";
@@ -12,6 +13,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const t = useT();
   const headerRef = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     const node = headerRef.current;
     if (!node) return;
@@ -61,8 +63,37 @@ export function SiteHeader() {
           <a className="button button-small" href="/download/paylix.apk">
             {t("nav.download")}
           </a>
+          <button
+            type="button"
+            className="site-menu-toggle"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="site-mobile-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
         </nav>
       </div>
+      {menuOpen ? (
+        <div className="site-mobile-menu" id="site-mobile-menu">
+          <Link href="/#features" onClick={() => setMenuOpen(false)}>
+            {t("nav.features")}
+          </Link>
+          <Link href="/#how-it-works" onClick={() => setMenuOpen(false)}>
+            {t("nav.how")}
+          </Link>
+          <Link href="/#questions" onClick={() => setMenuOpen(false)}>
+            {t("nav.faq")}
+          </Link>
+          <Link href="/login" onClick={() => setMenuOpen(false)}>
+            {t("nav.signin")}
+          </Link>
+          <Link href="/register" onClick={() => setMenuOpen(false)}>
+            {t("nav.start")}
+          </Link>
+        </div>
+      ) : null}
     </header>
   );
 }
