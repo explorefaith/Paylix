@@ -736,17 +736,25 @@ func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too many test events, try again later")
 		return
 	}
-	webhook, err := s.store.GetWebhook(r.Context(), session.MerchantID)
+	hooks, err := s.store.ListWebhooks(r.Context(), session.MerchantID)
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, "save a webhook URL first")
-			return
-		}
 		s.internalError(w, err)
 		return
 	}
-	if !webhook.Active {
-		writeError(w, http.StatusBadRequest, "the webhook is switched off; turn it on first")
+	if len(hooks) == 0 {
+		writeError(w, http.StatusBadRequest, "save a webhook URL first")
+		return
+	}
+	// A test event goes to every active endpoint. It only needs at least one.
+	var webhook store.Webhook
+	for _, hook := range hooks {
+		if hook.Active {
+			webhook = hook
+			break
+		}
+	}
+	if webhook.ID == "" {
+		writeError(w, http.StatusBadRequest, "the webhook endpoints are switched off; turn one on first")
 		return
 	}
 	payload, err := webhookTestPayload()

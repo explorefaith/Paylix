@@ -13,6 +13,7 @@ import (
 var (
 	ErrNotFound = errors.New("not found")
 	ErrConflict = errors.New("conflict")
+	ErrLimit    = errors.New("limit reached")
 )
 
 type Store struct {
@@ -244,6 +245,7 @@ type Transaction struct {
 
 type Webhook struct {
 	ID        string    `json:"id"`
+	Name      string    `json:"name"`
 	URL       string    `json:"url"`
 	Active    bool      `json:"active"`
 	CreatedAt time.Time `json:"created_at"`

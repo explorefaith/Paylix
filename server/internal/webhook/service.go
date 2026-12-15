@@ -82,6 +82,52 @@ func (s *Service) Get(ctx context.Context, merchantID string) (store.Webhook, er
 	return s.store.GetWebhook(ctx, merchantID)
 }
 
+// List returns every endpoint of a merchant.
+func (s *Service) List(ctx context.Context, merchantID string) ([]store.Webhook, error) {
+	return s.store.ListWebhooks(ctx, merchantID)
+}
+
+// Create adds a new endpoint with its own secret. The secret is returned once.
+func (s *Service) Create(ctx context.Context, merchantID, name, rawURL string, active bool) (store.Webhook, string, error) {
+	if err := ValidateURL(rawURL, s.allowHTTP); err != nil {
+		return store.Webhook{}, "", err
+	}
+	secret, encrypted, err := s.newSecret()
+	if err != nil {
+		return store.Webhook{}, "", err
+	}
+	hook, err := s.store.CreateWebhook(ctx, merchantID, name, rawURL, encrypted, active)
+	if err != nil {
+		return store.Webhook{}, "", err
+	}
+	return hook, secret, nil
+}
+
+// Update changes one endpoint without touching its secret.
+func (s *Service) Update(ctx context.Context, merchantID, id, name, rawURL string, active bool) (store.Webhook, error) {
+	if err := ValidateURL(rawURL, s.allowHTTP); err != nil {
+		return store.Webhook{}, err
+	}
+	return s.store.UpdateWebhook(ctx, merchantID, id, name, rawURL, active)
+}
+
+// Delete removes one endpoint and its delivery log.
+func (s *Service) Delete(ctx context.Context, merchantID, id string) error {
+	return s.store.DeleteWebhook(ctx, merchantID, id)
+}
+
+// RotateByID replaces one endpoint's signing secret.
+func (s *Service) RotateByID(ctx context.Context, merchantID, id string) (string, error) {
+	secret, encrypted, err := s.newSecret()
+	if err != nil {
+		return "", err
+	}
+	if err := s.store.RotateWebhookSecretByID(ctx, merchantID, id, encrypted); err != nil {
+		return "", err
+	}
+	return secret, nil
+}
+
 func (s *Service) newSecret() (string, []byte, error) {
 	secret, err := crypto.RandomToken(32)
 	if err != nil {

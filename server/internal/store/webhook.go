@@ -5,37 +5,53 @@ import (
 	"errors"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
+// GetWebhook is the first endpoint, kept for the single-webhook API. A merchant
+// with several endpoints should use ListWebhooks.
 func (s *Store) GetWebhook(ctx context.Context, merchantID string) (Webhook, error) {
 	var hook Webhook
 	err := s.pool.QueryRow(ctx,
-		`SELECT id::text, url, active, created_at FROM webhooks WHERE merchant_id = $1`,
-		merchantID).Scan(&hook.ID, &hook.URL, &hook.Active, &hook.CreatedAt)
+		`SELECT id::text, name, url, active, created_at FROM webhooks
+		 WHERE merchant_id = $1 ORDER BY created_at, id LIMIT 1`,
+		merchantID).Scan(&hook.ID, &hook.Name, &hook.URL, &hook.Active, &hook.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Webhook{}, ErrNotFound
 	}
 	return hook, err
 }
 
+// SaveWebhook keeps the old "one webhook" call working: it updates the first
+// endpoint if one exists, and otherwise creates the first endpoint (returning a
+// fresh secret).
 func (s *Store) SaveWebhook(ctx context.Context, merchantID, url string, secretEncrypted []byte, active bool) (Webhook, bool, error) {
 	var hook Webhook
-	var created bool
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO webhooks (id, merchant_id, url, secret_encrypted, active)
-		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (merchant_id) DO UPDATE SET url = EXCLUDED.url, active = EXCLUDED.active
-		 RETURNING id::text, url, active, created_at, (xmax = 0) AS created`,
-		uuid.NewString(), merchantID, url, secretEncrypted, active).
-		Scan(&hook.ID, &hook.URL, &hook.Active, &hook.CreatedAt, &created)
-	return hook, created, err
+		`UPDATE webhooks SET url = $2, active = $3
+		 WHERE id = (SELECT id FROM webhooks WHERE merchant_id = $1 ORDER BY created_at, id LIMIT 1)
+		 RETURNING id::text, name, url, active, created_at`,
+		merchantID, url, active).
+		Scan(&hook.ID, &hook.Name, &hook.URL, &hook.Active, &hook.CreatedAt)
+	if err == nil {
+		return hook, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Webhook{}, false, err
+	}
+	hook, err = s.CreateWebhook(ctx, merchantID, "Default", url, secretEncrypted, active)
+	if err != nil {
+		return Webhook{}, false, err
+	}
+	return hook, true, nil
 }
 
+// RotateWebhookSecret rotates the first endpoint's secret (the single-webhook
+// API). RotateWebhookSecretByID is the per-endpoint version.
 func (s *Store) RotateWebhookSecret(ctx context.Context, merchantID string, secretEncrypted []byte) error {
 	tag, err := s.pool.Exec(ctx,
-		`UPDATE webhooks SET secret_encrypted = $1 WHERE merchant_id = $2`,
+		`UPDATE webhooks SET secret_encrypted = $1
+		 WHERE id = (SELECT id FROM webhooks WHERE merchant_id = $2 ORDER BY created_at, id LIMIT 1)`,
 		secretEncrypted, merchantID)
 	if err != nil {
 		return err

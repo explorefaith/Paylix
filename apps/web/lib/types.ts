@@ -233,6 +233,7 @@ export type ProviderInfo = {
 
 export type WebhookSettings = {
   id: string;
+  name: string;
   url: string;
   active: boolean;
   created_at: string;

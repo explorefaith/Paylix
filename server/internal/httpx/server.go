@@ -134,6 +134,11 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("GET /v1/webhook", s.webSettings(http.HandlerFunc(s.getWebhook)))
 	mux.Handle("PUT /v1/webhook", s.webSettings(http.HandlerFunc(s.saveWebhook)))
 	mux.Handle("POST /v1/webhook/rotate", s.webSettings(http.HandlerFunc(s.rotateWebhook)))
+	mux.Handle("GET /v1/webhooks", s.webSettings(http.HandlerFunc(s.listWebhooks)))
+	mux.Handle("POST /v1/webhooks", s.webSettings(http.HandlerFunc(s.createWebhook)))
+	mux.Handle("PUT /v1/webhooks/{id}", s.webSettings(http.HandlerFunc(s.updateWebhook)))
+	mux.Handle("DELETE /v1/webhooks/{id}", s.webSettings(http.HandlerFunc(s.deleteWebhook)))
+	mux.Handle("POST /v1/webhooks/{id}/rotate", s.webSettings(http.HandlerFunc(s.rotateWebhookByID)))
 
 	// Review: approving or rejecting a payment, resolving a fraud event and
 	// lifting a restriction. A viewer cannot do any of these.
