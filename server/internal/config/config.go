@@ -28,7 +28,11 @@ type Config struct {
 	CookieSecure     bool
 	SessionTTL       time.Duration
 	MasterKey        []byte
-	RetentionDays    int
+	// PreviousMasterKey is the old key during a rotation. New values are always
+	// written with MasterKey; the old key is only tried when decrypting, until
+	// cmd/rekey has re-encrypted every row and the old key can be removed.
+	PreviousMasterKey []byte
+	RetentionDays     int
 	// MessageMaxAgeDays bounds how old a `received_at` a device may claim. The
 	// app imports the phone's inbox when a sender is trusted, so this has to sit
 	// at or above the app's own lookback; it defaults to one day more than the
@@ -114,6 +118,17 @@ func Load() (Config, error) {
 		return Config{}, errors.New("PAYLIX_MASTER_KEY must be a base64-encoded 32-byte key")
 	}
 	cfg.MasterKey = key
+	previousRaw := strings.TrimSpace(os.Getenv("PAYLIX_MASTER_KEY_PREVIOUS"))
+	if previousRaw != "" {
+		previous, err := base64.StdEncoding.DecodeString(previousRaw)
+		if err != nil || len(previous) != 32 {
+			return Config{}, errors.New("PAYLIX_MASTER_KEY_PREVIOUS must be a base64-encoded 32-byte key")
+		}
+		if string(previous) == string(key) {
+			return Config{}, errors.New("PAYLIX_MASTER_KEY_PREVIOUS must differ from PAYLIX_MASTER_KEY")
+		}
+		cfg.PreviousMasterKey = previous
+	}
 	if cfg.SessionTTL <= 0 {
 		return Config{}, errors.New("PAYLIX_SESSION_TTL_HOURS must be positive")
 	}

@@ -26,11 +26,33 @@ const (
 
 var ErrInvalidCiphertext = errors.New("invalid ciphertext")
 
+// Encryptor holds the current encryption key first and any previous key after
+// it. New values are always written with the current key; Decrypt tries each
+// key in turn, which is what lets a key be rotated without downtime.
 type Encryptor struct {
-	aead cipher.AEAD
+	aeads []cipher.AEAD
 }
 
-func NewEncryptor(key []byte) (*Encryptor, error) {
+func NewEncryptor(key []byte, previous ...[]byte) (*Encryptor, error) {
+	current, err := newAEAD(key)
+	if err != nil {
+		return nil, err
+	}
+	encryptor := &Encryptor{aeads: []cipher.AEAD{current}}
+	for _, oldKey := range previous {
+		if len(oldKey) == 0 {
+			continue
+		}
+		old, err := newAEAD(oldKey)
+		if err != nil {
+			return nil, fmt.Errorf("create previous aes cipher: %w", err)
+		}
+		encryptor.aeads = append(encryptor.aeads, old)
+	}
+	return encryptor, nil
+}
+
+func newAEAD(key []byte) (cipher.AEAD, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, fmt.Errorf("create aes cipher: %w", err)
@@ -39,27 +61,30 @@ func NewEncryptor(key []byte) (*Encryptor, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create gcm: %w", err)
 	}
-	return &Encryptor{aead: aead}, nil
+	return aead, nil
 }
 
 func (e *Encryptor) Encrypt(plaintext, context []byte) ([]byte, error) {
-	nonce := make([]byte, e.aead.NonceSize())
+	aead := e.aeads[0]
+	nonce := make([]byte, aead.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, fmt.Errorf("create nonce: %w", err)
 	}
-	return e.aead.Seal(nonce, nonce, plaintext, context), nil
+	return aead.Seal(nonce, nonce, plaintext, context), nil
 }
 
 func (e *Encryptor) Decrypt(ciphertext, context []byte) ([]byte, error) {
-	nonceSize := e.aead.NonceSize()
-	if len(ciphertext) < nonceSize+e.aead.Overhead() {
-		return nil, ErrInvalidCiphertext
+	for _, aead := range e.aeads {
+		nonceSize := aead.NonceSize()
+		if len(ciphertext) < nonceSize+aead.Overhead() {
+			continue
+		}
+		plaintext, err := aead.Open(nil, ciphertext[:nonceSize], ciphertext[nonceSize:], context)
+		if err == nil {
+			return plaintext, nil
+		}
 	}
-	plaintext, err := e.aead.Open(nil, ciphertext[:nonceSize], ciphertext[nonceSize:], context)
-	if err != nil {
-		return nil, ErrInvalidCiphertext
-	}
-	return plaintext, nil
+	return nil, ErrInvalidCiphertext
 }
 
 func HashPassword(password string) (string, error) {

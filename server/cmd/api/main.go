@@ -25,7 +25,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	encryptor, err := crypto.NewEncryptor(cfg.MasterKey)
+	encryptor, err := crypto.NewEncryptor(cfg.MasterKey, cfg.PreviousMasterKey)
 	if err != nil {
 		log.Fatal(err)
 	}
