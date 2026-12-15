@@ -51,8 +51,8 @@ func New(cfg config.Config, st *store.Store, encryptor *crypto.Encryptor) (*Serv
 		limiter:   newRateLimiter(),
 		dummyHash: dummyHash,
 	}
-	if !cfg.SMTPConfigured() && cfg.Env == "production" {
-		log.Printf("warning: no SMTP relay configured (PAYLIX_SMTP_HOST/PAYLIX_MAIL_FROM); password-reset and verification mail cannot be delivered")
+	if !cfg.SMTPConfigured() && !cfg.MailRelayConfigured() && cfg.Env == "production" {
+		log.Printf("warning: no mail relay configured (PAYLIX_SMTP_HOST/PAYLIX_MAIL_FROM or PAYLIX_MAIL_RELAY_URL/PAYLIX_MAIL_RELAY_SECRET); password-reset and verification mail cannot be delivered")
 	}
 	s.handler = s.routes()
 	return s, nil
