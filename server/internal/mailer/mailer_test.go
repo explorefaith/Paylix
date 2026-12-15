@@ -70,11 +70,11 @@ func TestSendRefusesHeaderInjection(t *testing.T) {
 // PAYLIX_MAIL_FROM has a display name, so the envelope has to be unwrapped.
 func TestEnvelopeFromStripsDisplayName(t *testing.T) {
 	for input, want := range map[string]string{
-		"paylix@example.test":                 "paylix@example.test",
+		"paylix@example.test":                  "paylix@example.test",
 		"SwipPay <paylix@example.test>":        "paylix@example.test",
 		"  SwipPay  < paylix@example.test >  ": "paylix@example.test",
 		"SwipPay <broken":                      "SwipPay <broken",
-		"":                                    "",
+		"":                                     "",
 	} {
 		if got := envelopeFrom(input); got != want {
 			t.Errorf("envelopeFrom(%q) = %q, want %q", input, got, want)

@@ -25,8 +25,8 @@ func TestRedTeamH11_FakeProxyHeaders(t *testing.T) {
 		hdr := map[string]string{
 			"X-SwipPay-Proxy-Secret": "fake-secret",
 			"X-SwipPay-Client-IP":    fmt.Sprintf("203.0.113.%d", i%250+1),
-			"X-Forwarded-For":       fmt.Sprintf("198.51.100.%d", i%250+1),
-			"X-Real-Ip":             fmt.Sprintf("192.0.2.%d", i%250+1),
+			"X-Forwarded-For":        fmt.Sprintf("198.51.100.%d", i%250+1),
+			"X-Real-Ip":              fmt.Sprintf("192.0.2.%d", i%250+1),
 		}
 		r := doJSON(t, srv, "POST", "/v1/auth/login", map[string]string{"email": email, "password": "wrong-password-xyz"},
 			requestOptions{headers: hdr})
