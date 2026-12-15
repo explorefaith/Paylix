@@ -14,7 +14,7 @@ export function WebhookPanel() {
     "/v1/webhooks",
     "Could not load webhook settings.",
   );
-  const [secret, setSecret] = useState<{ label: string; value: string } | null>(null);
+  const [secret, setSecret] = useState<{ id: string; label: string; value: string } | null>(null);
   const [toast, setToast] = useState("");
 
   if (!data) {
@@ -37,7 +37,8 @@ export function WebhookPanel() {
               setToast(message);
               reload();
             }}
-            onSecret={(value) => setSecret({ label: hook.name, value })}
+            onSecret={(value) => setSecret({ id: hook.id, label: hook.name, value })}
+            onDeleted={() => setSecret((current) => (current?.id === hook.id ? null : current))}
           />
         ))
       )}
@@ -45,7 +46,7 @@ export function WebhookPanel() {
       <AddEndpoint
         onError={setError}
         onCreated={(result) => {
-          if (result.secret) setSecret({ label: result.webhook.name, value: result.secret });
+          if (result.secret) setSecret({ id: result.webhook.id, label: result.webhook.name, value: result.secret });
           setToast("Webhook endpoint added.");
           reload();
         }}
@@ -84,11 +85,13 @@ function EndpointCard({
   onError,
   onChanged,
   onSecret,
+  onDeleted,
 }: {
   hook: WebhookSettings;
   onError: (message: string) => void;
   onChanged: (message: string) => void;
   onSecret: (secret: string) => void;
+  onDeleted: () => void;
 }) {
   const [name, setName] = useState(hook.name);
   const [url, setUrl] = useState(hook.url);
@@ -135,6 +138,7 @@ function EndpointCard({
     try {
       await api(`/v1/webhooks/${hook.id}`, { method: "DELETE" });
       setDeleteOpen(false);
+      onDeleted();
       onChanged("Webhook endpoint removed.");
     } catch (cause) {
       onError(cause instanceof Error ? cause.message : "Could not remove the endpoint.");

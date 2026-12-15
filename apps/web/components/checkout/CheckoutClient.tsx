@@ -399,7 +399,7 @@ export function CheckoutClient({ token }: { token: string }) {
           <p className="checkout-due">{t("checkout.amount.due")}</p>
           <p className="checkout-figure">{formatBDT(session.amount_paisa)}</p>
           <p className="checkout-to">
-            {t("checkout.amount.to", { merchant })} <strong>{merchant}</strong>
+            <strong>{t("checkout.amount.to", { merchant })}</strong>
             {session.merchant_phone ? <span className="checkout-phone"> · {session.merchant_phone}</span> : null}
           </p>
           <p className="checkout-order data-meta">

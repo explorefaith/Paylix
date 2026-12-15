@@ -64,7 +64,7 @@ const PROVIDERS = [
 
 const PAGE_SIZE = 25;
 
-export function PaymentsPanel() {
+export function PaymentsPanel({ role }: { role: string }) {
   const [search, setSearch] = useState("");
   const [queryText, setQueryText] = useState("");
   const [state, setState] = useState("");
@@ -267,17 +267,19 @@ export function PaymentsPanel() {
         </>
       )}
 
-      <TransactionDrawer id={selected} onClose={() => setSelected(null)} onChanged={() => list.reload()} />
+      <TransactionDrawer id={selected} role={role} onClose={() => setSelected(null)} onChanged={() => list.reload()} />
     </div>
   );
 }
 
 function TransactionDrawer({
   id,
+  role,
   onClose,
   onChanged,
 }: {
   id: string | null;
+  role: string;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -340,10 +342,12 @@ function TransactionDrawer({
           />
 
           <RefundSection
+            key={transaction.id}
             transactionId={transaction.id}
             amountPaisa={transaction.amount_paisa}
             refundedPaisa={transaction.refunded_paisa}
             state={transaction.state}
+            role={role}
             refunds={refunds}
             onChanged={() => {
               detail.reload();
@@ -441,6 +445,7 @@ function RefundSection({
   amountPaisa,
   refundedPaisa,
   state,
+  role,
   refunds,
   onChanged,
 }: {
@@ -448,12 +453,17 @@ function RefundSection({
   amountPaisa: number;
   refundedPaisa: number;
   state: string;
+  role: string;
   refunds: Refund[];
   onChanged: () => void;
 }) {
   const remaining = Math.max(amountPaisa - refundedPaisa, 0);
-  const canRefund = state === "VERIFIED" && remaining > 0;
-  const [taka, setTaka] = useState((remaining / 100).toFixed(2));
+  const canManageRefunds = role === "owner" || role === "admin";
+  const canRefund = canManageRefunds && state === "VERIFIED" && remaining > 0;
+  const remainingTaka = (remaining / 100).toFixed(2);
+  // null follows the current balance, so a partial refund leaves a smaller amount ready.
+  const [taka, setTaka] = useState<string | null>(null);
+  const amountText = taka ?? remainingTaka;
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
@@ -462,7 +472,7 @@ function RefundSection({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const amountPaisa = Math.round(Number(taka) * 100);
+    const amountPaisa = Math.round(Number(amountText) * 100);
     if (!Number.isFinite(amountPaisa) || amountPaisa <= 0) {
       setError("Enter an amount in Taka.");
       return;
@@ -475,6 +485,7 @@ function RefundSection({
         method: "POST",
         body: { amount_paisa: amountPaisa, reason, reference },
       });
+      setTaka(null);
       setReason("");
       setReference("");
       setDone("Refund recorded. The payment state did not change.");
@@ -526,7 +537,7 @@ function RefundSection({
               type="number"
               min="0.01"
               step="0.01"
-              value={taka}
+              value={amountText}
               onChange={(event) => setTaka(event.target.value)}
               required
             />
@@ -558,6 +569,8 @@ function RefundSection({
         </form>
       ) : state !== "VERIFIED" ? (
         <p className="muted-line">Only a verified payment can be recorded as refunded.</p>
+      ) : !canManageRefunds ? (
+        <p className="muted-line">Only an owner or admin can record refunds.</p>
       ) : null}
       {done ? <p className="record-meta">{done}</p> : null}
     </section>

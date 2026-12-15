@@ -347,7 +347,7 @@ export function Dashboard() {
           <PageHeader title={active.title} description={active.intro} />
           <div className="dashboard-section">
             {section === "overview" ? <HomePanel /> : null}
-            {section === "transactions" ? <PaymentsPanel /> : null}
+            {section === "transactions" ? <PaymentsPanel role={role} /> : null}
             {section === "fraud" ? <FraudReviewPanel /> : null}
             {section === "keys" ? <KeysPanel /> : null}
             {section === "webhook" ? <WebhookPanel /> : null}
