@@ -2,6 +2,31 @@ package config
 
 import "testing"
 
+func TestLoadParsesTrustedProxies(t *testing.T) {
+	t.Setenv("PAYLIX_ENV", "development")
+	t.Setenv("PAYLIX_MASTER_KEY", "ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=")
+	t.Setenv("PAYLIX_TRUSTED_PROXIES", "10.0.0.0/8, 127.0.0.1, 2001:db8::/32")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.TrustedProxies) != 3 {
+		t.Fatalf("trusted proxies = %v, want three", cfg.TrustedProxies)
+	}
+	if cfg.TrustedProxies[1].String() != "127.0.0.1/32" {
+		t.Fatalf("a bare IP should become a single-host prefix, got %s", cfg.TrustedProxies[1])
+	}
+}
+
+func TestLoadRejectsInvalidTrustedProxy(t *testing.T) {
+	t.Setenv("PAYLIX_ENV", "development")
+	t.Setenv("PAYLIX_MASTER_KEY", "ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=")
+	t.Setenv("PAYLIX_TRUSTED_PROXIES", "10.0.0.0/8, not-an-ip")
+	if _, err := Load(); err == nil {
+		t.Fatal("an invalid trusted proxy was accepted")
+	}
+}
+
 func TestLoadRejectsInvalidNumbers(t *testing.T) {
 	t.Setenv("PAYLIX_ENV", "development")
 	t.Setenv("PAYLIX_MASTER_KEY", "ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=")

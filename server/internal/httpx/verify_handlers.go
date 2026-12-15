@@ -12,7 +12,7 @@ import (
 
 func (s *Server) verifyPayment(w http.ResponseWriter, r *http.Request) {
 	key, _ := apiKeyFrom(r.Context())
-	if !s.limiter.allow("verify:"+key.MerchantID, 120, time.Minute) {
+	if !s.allow(r.Context(), "verify:"+key.MerchantID, 120, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many verification attempts, try again later")
 		return

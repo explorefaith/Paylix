@@ -24,7 +24,7 @@ func (s *Server) listDevices(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createPairing(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("pairing-create:"+session.MerchantID, 20, 10*time.Minute) {
+	if !s.allow(r.Context(), "pairing-create:"+session.MerchantID, 20, 10*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many pairing codes, try again later")
 		return
 	}
@@ -97,7 +97,7 @@ func (s *Server) setDeviceStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("pair:"+s.clientIP(r), 15, 10*time.Minute) {
+	if !s.allow(r.Context(), "pair:"+s.clientIP(r), 15, 10*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many pairing attempts, try again later")
 		return
 	}

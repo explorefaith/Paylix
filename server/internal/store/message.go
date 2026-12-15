@@ -174,6 +174,11 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err != nil {
 		return result, err
 	}
+	// Rate-limit windows are periodic: yesterday's counter can never be read
+	// again, so the retention job removes it with the other expired rows.
+	if _, err := tx.Exec(ctx, `DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`); err != nil {
+		return result, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return result, err
 	}

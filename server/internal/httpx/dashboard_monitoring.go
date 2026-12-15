@@ -130,7 +130,7 @@ func (s *Server) reviewOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "order not found")
 		return
 	}
-	if !s.limiter.allow("order-review:"+session.MerchantID, 60, time.Minute) {
+	if !s.allow(r.Context(), "order-review:"+session.MerchantID, 60, time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many reviews, try again later")
 		return
 	}

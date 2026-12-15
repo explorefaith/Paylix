@@ -37,7 +37,7 @@ const invalidVerifyCredential = "this verification link or code is invalid or ha
 
 // forgotPassword handles POST /v1/auth/forgot-password.
 func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("forgot-ip:"+s.clientIP(r), 10, time.Hour) {
+	if !s.allow(r.Context(), "forgot-ip:"+s.clientIP(r), 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -49,7 +49,7 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := auth.NormalizeEmail(input.Email)
-	if !s.limiter.allow("forgot-email:"+email, 3, time.Hour) {
+	if !s.allow(r.Context(), "forgot-email:"+email, 3, time.Hour) {
 		// Still the generic answer: rate limiting must not become the oracle.
 		writeJSON(w, http.StatusOK, map[string]string{"message": forgotPasswordGeneric})
 		return
@@ -88,7 +88,7 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 // resetPassword handles POST /v1/auth/reset-password. Either the link token or
 // the emailed code is enough; they are the same credential, so one spends both.
 func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("reset-ip:"+s.clientIP(r), 20, time.Hour) {
+	if !s.allow(r.Context(), "reset-ip:"+s.clientIP(r), 20, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -176,7 +176,7 @@ func (s *Server) applyPasswordReset(w http.ResponseWriter, r *http.Request, cons
 // verifyEmail handles POST /v1/auth/verify-email. Like reset, it accepts the
 // link token or the emailed code.
 func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("verify-email-ip:"+s.clientIP(r), 20, time.Hour) {
+	if !s.allow(r.Context(), "verify-email-ip:"+s.clientIP(r), 20, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -237,7 +237,7 @@ func (s *Server) resendVerification(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "sign in required")
 		return
 	}
-	if !s.limiter.allow("resend-verify:"+session.MerchantID+":"+session.MemberID, 3, time.Hour) {
+	if !s.allow(r.Context(), "resend-verify:"+session.MerchantID+":"+session.MemberID, 3, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "a verification email was already sent recently")
 		return
 	}

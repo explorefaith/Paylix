@@ -18,7 +18,7 @@ import (
 // address that is not trusted is refused and its text is not stored.
 func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 	device, _ := deviceFrom(r.Context())
-	if !s.limiter.allow("upload:"+device.ID, 120, time.Minute) {
+	if !s.allow(r.Context(), "upload:"+device.ID, 120, time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many messages, try again later")
 		return
 	}

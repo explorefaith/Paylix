@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -11,15 +12,23 @@ import (
 )
 
 type Config struct {
-	Addr          string
-	Env           string
-	DatabaseURL   string
-	PublicURL     string
-	CORSOrigins   []string
-	CookieSecure  bool
-	SessionTTL    time.Duration
-	MasterKey     []byte
-	RetentionDays int
+	Addr        string
+	Env         string
+	DatabaseURL string
+	PublicURL   string
+	CORSOrigins []string
+	// TrustedProxies are the socket peers whose X-Forwarded-For header is read
+	// to find the visitor's address. Empty means the header is ignored and the
+	// socket peer is always the client, which is the safe default.
+	TrustedProxies []netip.Prefix
+	// SharedRateLimits turns on the PostgreSQL-backed rate-limit counter. Load
+	// sets it so every process on the database shares one limit. A Server built
+	// directly from a Config literal (unit tests) keeps the in-memory limiter.
+	SharedRateLimits bool
+	CookieSecure     bool
+	SessionTTL       time.Duration
+	MasterKey        []byte
+	RetentionDays    int
 	// MessageMaxAgeDays bounds how old a `received_at` a device may claim. The
 	// app imports the phone's inbox when a sender is trusted, so this has to sit
 	// at or above the app's own lookback; it defaults to one day more than the
@@ -68,12 +77,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	trustedProxies, err := parseTrustedProxies(env("PAYLIX_TRUSTED_PROXIES", ""))
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Addr:              env("PAYLIX_ADDR", ":8080"),
 		Env:               env("PAYLIX_ENV", "development"),
 		DatabaseURL:       env("DATABASE_URL", "postgres://paylix:paylix-dev-password@localhost:5432/paylix?sslmode=disable"),
 		PublicURL:         strings.TrimRight(env("PAYLIX_PUBLIC_URL", "http://localhost:3000"), "/"),
 		CORSOrigins:       split(env("PAYLIX_CORS_ORIGINS", "http://localhost:3000")),
+		TrustedProxies:    trustedProxies,
+		SharedRateLimits:  true,
 		SessionTTL:        time.Duration(sessionHours) * time.Hour,
 		RetentionDays:     retentionDays,
 		MessageMaxAgeDays: messageMaxAgeDays,
@@ -154,6 +169,25 @@ func envInt(key string, fallback int) (int, error) {
 		return 0, fmt.Errorf("%s must be a whole number", key)
 	}
 	return value, nil
+}
+
+// parseTrustedProxies reads a comma-separated list of CIDRs or bare IPs. A bare
+// address is accepted as a single-host prefix, because an operator naming one
+// proxy should not have to remember whether it needs /32 or /128.
+func parseTrustedProxies(value string) ([]netip.Prefix, error) {
+	var proxies []netip.Prefix
+	for _, item := range split(value) {
+		if prefix, err := netip.ParsePrefix(item); err == nil {
+			proxies = append(proxies, prefix.Masked())
+			continue
+		}
+		addr, err := netip.ParseAddr(item)
+		if err != nil {
+			return nil, fmt.Errorf("PAYLIX_TRUSTED_PROXIES: %q is not an IP address or CIDR", item)
+		}
+		proxies = append(proxies, netip.PrefixFrom(addr.Unmap(), addr.Unmap().BitLen()))
+	}
+	return proxies, nil
 }
 
 func split(value string) []string {

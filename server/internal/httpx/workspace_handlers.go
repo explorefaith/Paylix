@@ -184,7 +184,7 @@ func (s *Server) listTeam(w http.ResponseWriter, r *http.Request) {
 // to the owner to pass on.
 func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("invite:"+session.MerchantID, 20, time.Hour) {
+	if !s.allow(r.Context(), "invite:"+session.MerchantID, 20, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many invitations, try again later")
 		return
 	}
@@ -245,7 +245,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 // acceptInvite is public: the code is the credential. It sets the new member's
 // password and signs them in.
 func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("invite-accept:"+s.clientIP(r), 10, 10*time.Minute) {
+	if !s.allow(r.Context(), "invite-accept:"+s.clientIP(r), 10, 10*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -445,7 +445,7 @@ func (s *Server) updateMerchantProfile(w http.ResponseWriter, r *http.Request) {
 // session so a stolen session cannot outlive the password it was obtained with.
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("password:"+session.MerchantID, 10, time.Hour) {
+	if !s.allow(r.Context(), "password:"+session.MerchantID, 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -577,7 +577,7 @@ func (s *Server) twoFactorStatus(w http.ResponseWriter, r *http.Request) {
 // until a code proves the app works.
 func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("2fa:"+session.MerchantID, 10, time.Hour) {
+	if !s.allow(r.Context(), "2fa:"+session.MerchantID, 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -606,7 +606,7 @@ func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 // recovery codes, which are shown once and stored hashed.
 func (s *Server) twoFactorConfirm(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("2fa:"+session.MerchantID, 10, time.Hour) {
+	if !s.allow(r.Context(), "2fa:"+session.MerchantID, 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -732,7 +732,7 @@ func (s *Server) replayDelivery(w http.ResponseWriter, r *http.Request) {
 // signature check work before a real payment depends on it.
 func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("webhook-test:"+session.MerchantID, 10, time.Hour) {
+	if !s.allow(r.Context(), "webhook-test:"+session.MerchantID, 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many test events, try again later")
 		return
 	}

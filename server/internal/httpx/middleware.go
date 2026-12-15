@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -302,14 +301,6 @@ func (s *Server) device(next http.Handler) http.Handler {
 		state := deviceState{ID: authDevice.ID, MerchantID: authDevice.MerchantID, ConfigVersion: authDevice.ConfigVersion}
 		next.ServeHTTP(w, r.WithContext(withDevice(r.Context(), state)))
 	})
-}
-
-func (s *Server) clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 type statusRecorder struct {

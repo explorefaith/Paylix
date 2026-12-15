@@ -37,7 +37,7 @@ var apiKeyTypes = map[string]struct {
 
 func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	if !s.limiter.allow("create-key:"+session.MerchantID, 10, time.Hour) {
+	if !s.allow(r.Context(), "create-key:"+session.MerchantID, 10, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many API keys, try again later")
 		return
 	}

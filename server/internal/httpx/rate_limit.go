@@ -1,6 +1,8 @@
 package httpx
 
 import (
+	"context"
+	"log"
 	"sync"
 	"time"
 )
@@ -41,4 +43,22 @@ func (l *rateLimiter) allow(key string, limit int, window time.Duration) bool {
 	entry.count++
 	l.entries[key] = entry
 	return true
+}
+
+// allow is the one rate-limit gate every handler uses. With SharedRateLimits on
+// it is a database counter, so a limit holds across processes and survives a
+// restart. If the database cannot answer, the in-memory limiter still caps this
+// process instead of failing open; the log line says the shared counter was
+// skipped. Tests that build a Config literal get the in-memory limiter.
+func (s *Server) allow(ctx context.Context, key string, limit int, window time.Duration) bool {
+	if s.store != nil && s.cfg.SharedRateLimits {
+		allowed, err := s.store.AllowRateLimit(ctx, key, limit, window)
+		if err == nil {
+			return allowed
+		}
+		if ctx.Err() == nil {
+			log.Printf("rate limit store: %v; using the in-memory fallback", err)
+		}
+	}
+	return s.limiter.allow(key, limit, window)
 }

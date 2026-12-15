@@ -65,7 +65,7 @@ type checkoutSessionResponse struct {
 // from a browser.
 func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	key, _ := apiKeyFrom(r.Context())
-	if !s.limiter.allow("checkout-create:"+key.MerchantID, 120, time.Minute) {
+	if !s.allow(r.Context(), "checkout-create:"+key.MerchantID, 120, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many checkout sessions, try again later")
 		return
@@ -109,7 +109,7 @@ func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 // publicCheckoutSession serves the popup page's data. The token is the only
 // credential, so this route takes no key.
 func (s *Server) publicCheckoutSession(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("checkout-read:"+s.clientIP(r), 240, time.Minute) {
+	if !s.allow(r.Context(), "checkout-read:"+s.clientIP(r), 240, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many checkout requests, try again later")
 		return
@@ -130,7 +130,7 @@ func (s *Server) verifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.limiter.allow("checkout-verify:"+session.ID, 20, time.Minute) {
+	if !s.allow(r.Context(), "checkout-verify:"+session.ID, 20, time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "too many verification attempts, try again in a minute")
 		return

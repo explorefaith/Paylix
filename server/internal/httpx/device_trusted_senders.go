@@ -81,7 +81,7 @@ func (s *Server) deviceTrustedSenders(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) setDeviceTrustedSenders(w http.ResponseWriter, r *http.Request) {
 	device, _ := deviceFrom(r.Context())
-	if !s.limiter.allow("trusted-senders:"+device.ID, 60, time.Minute) {
+	if !s.allow(r.Context(), "trusted-senders:"+device.ID, 60, time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many configuration changes, try again later")
 		return
 	}

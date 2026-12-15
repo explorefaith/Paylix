@@ -114,7 +114,7 @@ func parseProfile(input registerInput) (store.MerchantProfile, string) {
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("register:"+s.clientIP(r), 5, time.Hour) {
+	if !s.allow(r.Context(), "register:"+s.clientIP(r), 5, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -163,7 +163,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("login-ip:"+s.clientIP(r), 30, 15*time.Minute) {
+	if !s.allow(r.Context(), "login-ip:"+s.clientIP(r), 30, 15*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
@@ -173,7 +173,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := auth.NormalizeEmail(input.Email)
-	if !s.limiter.allow("login-email:"+email, 8, 15*time.Minute) {
+	if !s.allow(r.Context(), "login-email:"+email, 8, 15*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 		return
 	}
