@@ -54,6 +54,35 @@ const (
 	DecisionQuarantine = "quarantine"
 )
 
+// Thresholds are a merchant's risk tolerance. The scoring table never changes;
+// a merchant moves only the two level boundaries: the lowest level that goes to
+// review and the lowest level that is quarantined. The default is the original
+// policy (review from low, quarantine from high).
+type Thresholds struct {
+	ReviewFrom     string `json:"review_from"`
+	QuarantineFrom string `json:"quarantine_from"`
+}
+
+func DefaultThresholds() Thresholds {
+	return Thresholds{ReviewFrom: LevelLow, QuarantineFrom: LevelHigh}
+}
+
+// ValidThresholds reports whether a merchant may save these thresholds:
+// review starts at low through high, quarantine starts at medium through
+// critical, and quarantine must be stricter than review. "none" is never a
+// threshold because a payment with no signal at all must stay allowed.
+func ValidThresholds(t Thresholds) bool {
+	review := severityRank(t.ReviewFrom)
+	quarantine := severityRank(t.QuarantineFrom)
+	if t.ReviewFrom != LevelLow && t.ReviewFrom != LevelMedium && t.ReviewFrom != LevelElevated && t.ReviewFrom != LevelHigh {
+		return false
+	}
+	if t.QuarantineFrom != LevelMedium && t.QuarantineFrom != LevelElevated && t.QuarantineFrom != LevelHigh && t.QuarantineFrom != LevelCritical {
+		return false
+	}
+	return quarantine > review
+}
+
 // confidence levels of a single signal
 const (
 	confidenceObserved = "observed"
@@ -116,6 +145,10 @@ type Input struct {
 	// Device facts.
 	DeviceSignatureVerified bool
 	DeviceKnown             bool
+
+	// Thresholds is the merchant's risk tolerance. Empty fields mean the
+	// default thresholds, so an older caller keeps the original policy.
+	Thresholds Thresholds
 }
 
 // Fingerprint is the stable identity of one payment. The same payment submitted
@@ -217,7 +250,14 @@ func Evaluate(input Input) Assessment {
 	}
 	assessment.Level = levelFor(assessment.Score, signals)
 	assessment.Confidence = confidenceFor(signals)
-	assessment.Decision = decide(assessment.Level, assessment.Confidence)
+	thresholds := input.Thresholds
+	if thresholds.ReviewFrom == "" {
+		thresholds.ReviewFrom = LevelLow
+	}
+	if thresholds.QuarantineFrom == "" {
+		thresholds.QuarantineFrom = LevelHigh
+	}
+	assessment.Decision = decide(assessment.Level, thresholds)
 	return assessment
 }
 
@@ -292,22 +332,15 @@ func confidenceFor(signals []Signal) string {
 	return best
 }
 
-func decide(level, confidence string) string {
-	switch level {
-	case LevelCritical:
+func decide(level string, thresholds Thresholds) string {
+	rank := severityRank(level)
+	if rank > 0 && rank >= severityRank(thresholds.QuarantineFrom) {
 		return DecisionQuarantine
-	case LevelHigh:
-		if confidence == confidenceObserved || confidence == confidenceDerived {
-			return DecisionQuarantine
-		}
-		return DecisionReview
-	case LevelElevated, LevelMedium:
-		return DecisionReview
-	case LevelLow:
-		return DecisionReview
-	default:
-		return DecisionAllow
 	}
+	if rank > 0 && rank >= severityRank(thresholds.ReviewFrom) {
+		return DecisionReview
+	}
+	return DecisionAllow
 }
 
 func severityRank(level string) int {

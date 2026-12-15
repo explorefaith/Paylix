@@ -26,7 +26,7 @@ import {
   Toast,
 } from "@/components/ui/Primitives";
 
-type TabID = "profile" | "password" | "two-factor" | "sessions" | "alerts";
+type TabID = "profile" | "password" | "two-factor" | "sessions" | "alerts" | "risk";
 
 const genders = ["male", "female", "other", "prefer_not_to_say"];
 const businessTypes = ["sole_proprietorship", "partnership", "limited_company", "freelancer", "other"];
@@ -95,6 +95,9 @@ export function SettingsPanel({ role }: { role: string }) {
         <Tab active={tab === "alerts"} onClick={() => setTab("alerts")}>
           Alerts
         </Tab>
+        <Tab active={tab === "risk"} onClick={() => setTab("risk")}>
+          Risk thresholds
+        </Tab>
       </Tabs>
 
       {tab === "profile" ? <ProfileSection canEdit={canEditProfile} /> : null}
@@ -102,6 +105,7 @@ export function SettingsPanel({ role }: { role: string }) {
       {tab === "two-factor" ? <TwoFactorSection /> : null}
       {tab === "sessions" ? <SessionsSection /> : null}
       {tab === "alerts" ? <AlertsSection canEdit={canEditProfile} /> : null}
+      {tab === "risk" ? <RiskSection canEdit={canEditProfile} /> : null}
     </div>
   );
 }
@@ -735,5 +739,122 @@ function SessionsSection() {
 
       {toast ? <Toast message={toast} tone="success" /> : null}
     </Panel>
+  );
+}
+type RiskThresholdValues = { review_from: string; quarantine_from: string };
+
+const reviewLevels = ["low", "medium", "elevated", "high"];
+const quarantineLevels = ["medium", "elevated", "high", "critical"];
+const levelOrder = ["low", "medium", "elevated", "high", "critical"];
+
+function RiskSection({ canEdit }: { canEdit: boolean }) {
+  const { data, error, setError, reload } = useApi<{ thresholds: RiskThresholdValues }>(
+    "/v1/merchant/risk-thresholds",
+    "Could not load risk thresholds.",
+  );
+  const [toast, setToast] = useState("");
+
+  return (
+    <Panel
+      title="Risk thresholds"
+      description="Choose which risk levels hold a payment for review and which are quarantined. The score for each payment does not change."
+    >
+      {!data ? (
+        error ? <ErrorLine message={error} /> : <Loading label="Loading risk thresholds" />
+      ) : (
+        <RiskThresholdForm
+          key={`${data.thresholds.review_from}|${data.thresholds.quarantine_from}`}
+          initial={data.thresholds}
+          canEdit={canEdit}
+          onError={setError}
+          onSaved={() => {
+            setToast("Risk thresholds saved.");
+            reload();
+          }}
+        />
+      )}
+      <ErrorLine message={error} />
+      <Notice>
+        Under the default settings, any suspicious signal sends a payment to review and a high risk (or worse) is
+        quarantined. Raising the thresholds lets more low-risk payments verify automatically; lowering them reviews or
+        holds more payments. Review is always lower than quarantine. Payments with no signal are always verified.
+      </Notice>
+      {toast ? <Toast message={toast} tone="success" /> : null}
+    </Panel>
+  );
+}
+
+function RiskThresholdForm({
+  initial,
+  canEdit,
+  onError,
+  onSaved,
+}: {
+  initial: RiskThresholdValues;
+  canEdit: boolean;
+  onError: (message: string) => void;
+  onSaved: () => void;
+}) {
+  const [reviewFrom, setReviewFrom] = useState(initial.review_from || "low");
+  const [quarantineFrom, setQuarantineFrom] = useState(initial.quarantine_from || "high");
+  const [busy, setBusy] = useState(false);
+  const valid = levelOrder.indexOf(quarantineFrom) > levelOrder.indexOf(reviewFrom);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    onError("");
+    try {
+      await api<{ thresholds: RiskThresholdValues }>("/v1/merchant/risk-thresholds", {
+        method: "PUT",
+        body: { review_from: reviewFrom, quarantine_from: quarantineFrom },
+      });
+      onSaved();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "Could not save the risk thresholds.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="auth-form" onSubmit={save}>
+      <Field label="Send to review from">
+        <Select
+          value={reviewFrom}
+          onChange={(event) => setReviewFrom(event.target.value)}
+          disabled={!canEdit || busy}
+        >
+          {reviewLevels.map((level) => (
+            <option key={level} value={level}>
+              {pretty(level)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Quarantine from">
+        <Select
+          value={quarantineFrom}
+          onChange={(event) => setQuarantineFrom(event.target.value)}
+          disabled={!canEdit || busy}
+        >
+          {quarantineLevels.map((level) => (
+            <option key={level} value={level}>
+              {pretty(level)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {!valid ? <ErrorLine message="Quarantine must be a higher level than review." /> : null}
+      {canEdit ? (
+        <div className="actions-row">
+          <Button type="submit" disabled={busy || !valid}>
+            {busy ? "Saving..." : "Save thresholds"}
+          </Button>
+        </div>
+      ) : (
+        <Notice>Only an owner or admin can change risk thresholds.</Notice>
+      )}
+    </form>
   );
 }

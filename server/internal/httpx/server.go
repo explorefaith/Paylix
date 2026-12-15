@@ -180,6 +180,8 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("PUT /v1/merchant/profile", s.webSettings(http.HandlerFunc(s.updateMerchantProfile)))
 	mux.Handle("GET /v1/merchant/alerts", s.webSettings(http.HandlerFunc(s.getAlertSettings)))
 	mux.Handle("PUT /v1/merchant/alerts", s.webSettings(http.HandlerFunc(s.updateAlertSettings)))
+	mux.Handle("GET /v1/merchant/risk-thresholds", s.webSettings(http.HandlerFunc(s.getRiskThresholds)))
+	mux.Handle("PUT /v1/merchant/risk-thresholds", s.webSettings(http.HandlerFunc(s.updateRiskThresholds)))
 	mux.Handle("POST /v1/merchant/password", s.web(http.HandlerFunc(s.changePassword)))
 	mux.Handle("GET /v1/merchant/sessions", s.web(http.HandlerFunc(s.listSessions)))
 	mux.Handle("DELETE /v1/merchant/sessions/{id}", s.web(http.HandlerFunc(s.revokeSession)))

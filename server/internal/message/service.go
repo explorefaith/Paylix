@@ -167,6 +167,7 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		Structured:              structured,
 		DeviceSignatureVerified: true,
 		DeviceKnown:             true,
+		Thresholds:              s.riskThresholds(ctx, merchantID),
 	})
 	if input != nil {
 		if reused, err := s.store.FindFingerprintAnywhere(ctx, fingerprint, merchantID); err == nil && reused {
@@ -174,6 +175,7 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 				SenderTrusted: senderTrusted, AddressProviderMatch: addressProviderMatch,
 				ParseStatus: parseStatus, Structured: structured, CrossMerchantReuse: true,
 				DeviceSignatureVerified: true, DeviceKnown: true,
+				Thresholds: s.riskThresholds(ctx, merchantID),
 			})
 		}
 	}
@@ -266,6 +268,7 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 			SenderTrusted: senderTrusted, AddressProviderMatch: addressProviderMatch,
 			ParseStatus: parseStatus, Structured: structured, DuplicateFingerprint: true,
 			DeviceSignatureVerified: true, DeviceKnown: true,
+			Thresholds: s.riskThresholds(ctx, merchantID),
 		})
 		state = store.StateFraudSuspected
 	}
@@ -304,6 +307,7 @@ func (s *Service) rejectUntrustedSender(ctx context.Context, merchantID, deviceI
 	assessment := fraud.Evaluate(fraud.Input{
 		SenderTrusted: false, ParseStatus: "rejected", Structured: false,
 		DeviceSignatureVerified: true, DeviceKnown: true,
+		Thresholds: s.riskThresholds(ctx, merchantID),
 	})
 	evidence, _, err := s.store.SaveEvidence(ctx, store.EvidenceInput{
 		ID:                      uuid.NewString(),
@@ -425,4 +429,15 @@ func occurredAtOf(input *store.TransactionInput, fallback time.Time) time.Time {
 		return fallback.UTC()
 	}
 	return input.OccurredAt.UTC()
+}
+
+// riskThresholds reads the merchant's risk tolerance. A read failure falls back
+// to the default policy, because a database hiccup must not silently make every
+// payment allowed or every payment quarantined.
+func (s *Service) riskThresholds(ctx context.Context, merchantID string) fraud.Thresholds {
+	thresholds, err := s.store.GetRiskThresholds(ctx, merchantID)
+	if err != nil {
+		return fraud.DefaultThresholds()
+	}
+	return fraud.Thresholds{ReviewFrom: thresholds.ReviewFrom, QuarantineFrom: thresholds.QuarantineFrom}
 }

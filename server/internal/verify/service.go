@@ -196,6 +196,7 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 		RecentFraudEvents:       s.recentFraudCount(ctx, merchantID, transaction.SenderNumber),
 		DeviceSignatureVerified: true,
 		DeviceKnown:             true,
+		Thresholds:              s.riskThresholds(ctx, merchantID),
 	})
 	response.RiskLevel = assessment.Level
 	response.RiskScore = assessment.Score
@@ -518,4 +519,14 @@ func ValidateOrderID(orderID string) error {
 		return RequestError{Message: "order_id must be 1 to 64 URL-safe characters"}
 	}
 	return nil
+}
+
+// riskThresholds reads the merchant's risk tolerance, falling back to the
+// default policy when it cannot be read.
+func (s *Service) riskThresholds(ctx context.Context, merchantID string) fraud.Thresholds {
+	thresholds, err := s.store.GetRiskThresholds(ctx, merchantID)
+	if err != nil {
+		return fraud.DefaultThresholds()
+	}
+	return fraud.Thresholds{ReviewFrom: thresholds.ReviewFrom, QuarantineFrom: thresholds.QuarantineFrom}
 }
