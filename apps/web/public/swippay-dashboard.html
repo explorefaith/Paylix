@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swippay Payments dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap">
+<style>body{margin:0}a{color:#2b37b8}a:hover{color:#1f2a8c}.t{border-collapse:separate;border-spacing:0}</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;background:#f4f5f9;color:#14161c;font-family:Poppins,sans-serif">
+<nav aria-label="Main" style="flex:1 0 220px;background:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box">
+<div style="font-size:22px;font-weight:700;padding:0 12px 16px">Swip<span style="color:#3f51e0">pay</span>
+</div>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>
+</svg>Dashboard</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;background:#eef0ff;color:#2b37b8;font-weight:600">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6h18v12H3zM3 10h18"/>
+</svg>Payments</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 14l4-4M8 12l-2 2a3 3 0 004 4l2-2M16 12l2-2a3 3 0 00-4-4l-2 2"/>
+</svg>Payment links</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>
+</svg>Invoices</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0"/>
+</svg>Customers</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 19V5M6 11l6-6 6 6"/>
+</svg>Payouts</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10"/>
+</svg>Refunds</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/>
+</svg>API keys</a>
+<a href="#" style="display:flex;gap:12px;align-items:center;height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;color:#5b6070">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3"/>
+</svg>Settings</a>
+<div style="margin-top:24px;background:#f7f8fb;border-radius:12px;padding:12px;font-size:13px">
+<b>[Merchant name]</b>
+<div style="color:#5b6070">Merchant account</div>
+</div>
+</nav>
+<main style="flex:999 1 640px;min-width:0;padding:24px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box">
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<h1 style="margin:0;font-size:28px;flex:1">Payments</h1>
+<input aria-label="Search transactions" placeholder="Search by invoice or customer" style="height:44px;width:260px;max-width:100%;box-sizing:border-box;border:1px solid #e0e3ea;border-radius:999px;padding:0 16px;font-family:inherit;font-size:14px">
+<button style="height:44px;padding:0 18px;border-radius:999px;font:600 14px inherit;font-family:inherit;cursor:pointer;border:1px solid #e0e3ea;background:#fff">Filter</button>
+<button style="height:44px;padding:0 18px;border-radius:999px;font:600 14px inherit;font-family:inherit;cursor:pointer;border:0;background:#2b37b8;color:#fff">+ Payment link</button>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:16px">
+<section style="background:#fff;border:1px solid #eceef3;border-radius:16px;padding:20px;box-sizing:border-box;flex:2 1 340px">
+<div style="font-weight:600">Available balance</div>
+<div style="font-size:30px;font-weight:700;margin-top:6px">৳ 12,48,560 <span style="font-size:12px;background:#14161c;color:#fff;border-radius:999px;padding:4px 10px;vertical-align:middle">↗ 11.1%</span>
+</div>
+<div style="display:flex;gap:10px;margin:16px 0">
+<button style="height:44px;padding:0 18px;border-radius:999px;font:600 14px inherit;font-family:inherit;cursor:pointer;flex:1;border:1px solid #e0e3ea;background:#fff">↗ Withdraw</button>
+<button style="height:44px;padding:0 18px;border-radius:999px;font:600 14px inherit;font-family:inherit;cursor:pointer;flex:1;border:1px solid #e0e3ea;background:#fff">↙ Request</button>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px">
+<div style="flex:1 1 90px;border-left:3px solid #1f2a8c;padding-left:8px">
+<div style="font-size:16px;font-weight:700">৳ 6,49,250</div>
+<div style="font-size:12px;color:#5b6070">bKash</div>
+</div>
+<div style="flex:1 1 90px;border-left:3px solid #e8741c;padding-left:8px">
+<div style="font-size:16px;font-weight:700">৳ 3,49,600</div>
+<div style="font-size:12px;color:#5b6070">Nagad</div>
+</div>
+<div style="flex:1 1 90px;border-left:3px solid #8490e8;padding-left:8px">
+<div style="font-size:16px;font-weight:700">৳ 2,49,710</div>
+<div style="font-size:12px;color:#5b6070">Card + Rocket</div>
+</div>
+</div>
+<div aria-hidden="true" style="display:flex;height:22px;margin-top:12px;gap:2px">
+<div style="flex:52;background:repeating-linear-gradient(90deg,#1f2a8c 0 3px,transparent 3px 6px)">
+</div>
+<div style="flex:28;background:repeating-linear-gradient(90deg,#e8741c 0 3px,transparent 3px 6px)">
+</div>
+<div style="flex:20;background:repeating-linear-gradient(90deg,#8490e8 0 3px,transparent 3px 6px)">
+</div>
+</div>
+</section>
+<div style="flex:1 1 200px;display:flex;flex-direction:column;gap:16px">
+<div style="background:#fff;border:1px solid #eceef3;border-radius:16px;padding:20px;box-sizing:border-box;flex:1">
+<div style="font-size:12px;letter-spacing:.06em;color:#5b6070">GROSS VOLUME</div>
+<div style="font-size:24px;font-weight:700;margin:10px 0">৳ 4,86,250</div>
+<span style="font-size:12px;font-weight:600;background:#e3f6ea;color:#12663a;padding:4px 8px;border-radius:999px">↗ 12.5%</span> <span style="font-size:12px;color:#5b6070">vs last week</span>
+</div>
+<div style="background:#fff;border:1px solid #eceef3;border-radius:16px;padding:20px;box-sizing:border-box;flex:1">
+<div style="font-size:12px;letter-spacing:.06em;color:#5b6070">SUCCESS RATE</div>
+<div style="font-size:24px;font-weight:700;margin:10px 0">96.4%</div>
+<span style="font-size:12px;font-weight:600;background:#e3f6ea;color:#12663a;padding:4px 8px;border-radius:999px">↗ 1.3%</span> <span style="font-size:12px;color:#5b6070">vs last week</span>
+</div>
+</div>
+<section style="background:#fff;border:1px solid #eceef3;border-radius:16px;padding:20px;box-sizing:border-box;flex:1 1 280px;text-align:center">
+<div style="font-weight:600;text-align:left">Payment methods <span style="font-weight:400;font-size:12px;color:#5b6070">· last 7 days</span>
+</div>
+<svg role="img" aria-label="bKash 52%, Nagad 28%, Card 14%, Rocket 6%" viewBox="0 0 240 134" style="width:100%;max-width:280px;margin-top:16px">
+<path d="M20 120A100 100 0 0 1 220 120" fill="none" stroke="#1f2a8c" stroke-width="24" stroke-dasharray="160 400" stroke-dashoffset="0"/>
+<path d="M20 120A100 100 0 0 1 220 120" fill="none" stroke="#3f51e0" stroke-width="24" stroke-dasharray="85 400" stroke-dashoffset="-163"/>
+<path d="M20 120A100 100 0 0 1 220 120" fill="none" stroke="#8490e8" stroke-width="24" stroke-dasharray="41 400" stroke-dashoffset="-251"/>
+<path d="M20 120A100 100 0 0 1 220 120" fill="none" stroke="#c3c9f5" stroke-width="24" stroke-dasharray="19 400" stroke-dashoffset="-295"/>
+<text x="120" y="104" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">৳ 4,86,250</text>
+<text x="120" y="124" text-anchor="middle" font-size="11" fill="#5b6070">collected this week</text>
+</svg>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;font-size:12px;margin-top:14px">
+<span style="display:flex;align-items:center;gap:5px">
+<i style="width:10px;height:10px;border-radius:50%;background:#1f2a8c">
+</i>bKash 52%</span>
+<span style="display:flex;align-items:center;gap:5px">
+<i style="width:10px;height:10px;border-radius:50%;background:#3f51e0">
+</i>Nagad 28%</span>
+<span style="display:flex;align-items:center;gap:5px">
+<i style="width:10px;height:10px;border-radius:50%;background:#8490e8">
+</i>Card 14%</span>
+<span style="display:flex;align-items:center;gap:5px">
+<i style="width:10px;height:10px;border-radius:50%;background:#c3c9f5">
+</i>Rocket 6%</span>
+</div>
+</section>
+</div>
+<section style="background:#fff;border:1px solid #eceef3;border-radius:16px;padding:20px;box-sizing:border-box">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<h2 style="margin:0;font-size:18px">Payment history</h2>
+<button style="height:44px;padding:0 18px;border-radius:999px;font:600 14px inherit;font-family:inherit;cursor:pointer;border:1px solid #e0e3ea;background:#fff">Export · This month</button>
+</div>
+<div style="overflow-x:auto">
+<table class="t" style="width:100%;min-width:760px;font-size:13px">
+<thead>
+<tr>
+<th scope="col" style="width:22%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Customer</th>
+<th scope="col" style="width:13%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Invoice</th>
+<th scope="col" style="width:11%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Method</th>
+<th scope="col" style="width:12%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Amount</th>
+<th scope="col" style="width:20%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Date</th>
+<th scope="col" style="width:11%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Status</th>
+<th scope="col" style="width:11%;padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;background:#f7f8fb;font-size:12px;font-weight:600;color:#5b6070">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:32px;height:32px;border-radius:50%;background:#e6e8ff;color:#2b37b8;display:flex;align-items:center;justify-content:center;font-size:12px">RU</span>Rahim Uddin</div>
+</th>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">SWP-10482</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">bKash</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">৳ 2,450</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">16 Dec, 10:24 AM</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<span style="background:#e3f6ea;color:#12663a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">Paid</span>
+</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<button aria-label="Download receipt for SWP-10482" style="width:44px;height:44px;border:0;background:none;color:#5b6070;cursor:pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row" style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:32px;height:32px;border-radius:50%;background:#e6e8ff;color:#2b37b8;display:flex;align-items:center;justify-content:center;font-size:12px">NJ</span>Nusrat Jahan</div>
+</th>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">SWP-10481</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">Nagad</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">৳ 8,900</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">16 Dec, 09:58 AM</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<span style="background:#e3f6ea;color:#12663a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">Paid</span>
+</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<button aria-label="Download receipt for SWP-10481" style="width:44px;height:44px;border:0;background:none;color:#5b6070;cursor:pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row" style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:32px;height:32px;border-radius:50%;background:#e6e8ff;color:#2b37b8;display:flex;align-items:center;justify-content:center;font-size:12px">TH</span>Tanvir Hasan</div>
+</th>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">SWP-10480</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">Card</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">৳ 15,200</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">15 Dec, 08:12 PM</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<span style="background:#fff0d9;color:#8a4b00;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">Pending</span>
+</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<button aria-label="Download receipt for SWP-10480" style="width:44px;height:44px;border:0;background:none;color:#5b6070;cursor:pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row" style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:32px;height:32px;border-radius:50%;background:#e6e8ff;color:#2b37b8;display:flex;align-items:center;justify-content:center;font-size:12px">FA</span>Farzana Akter</div>
+</th>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">SWP-10479</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">Rocket</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">৳ 1,150</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">15 Dec, 05:40 PM</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<span style="background:#fde6e6;color:#a11d1d;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">Failed</span>
+</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<button aria-label="Download receipt for SWP-10479" style="width:44px;height:44px;border:0;background:none;color:#5b6070;cursor:pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row" style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:32px;height:32px;border-radius:50%;background:#e6e8ff;color:#2b37b8;display:flex;align-items:center;justify-content:center;font-size:12px">SA</span>Sabbir Ahmed</div>
+</th>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">SWP-10478</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">bKash</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;font-weight:600">৳ 4,300</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap;color:#5b6070">15 Dec, 01:05 PM</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<span style="background:#e3f6ea;color:#12663a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">Paid</span>
+</td>
+<td style="padding:12px 10px;border-bottom:1px solid #eceef3;text-align:left;white-space:nowrap">
+<button aria-label="Download receipt for SWP-10478" style="width:44px;height:44px;border:0;background:none;color:#5b6070;cursor:pointer">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

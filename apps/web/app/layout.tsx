@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import {
   Caveat,
   DM_Sans,
+  Inter,
   JetBrains_Mono,
   Noto_Naskh_Arabic,
   Noto_Sans_Bengali,
   Noto_Sans_Devanagari,
+  Poppins,
 } from "next/font/google";
 import "./globals.css";
 
@@ -18,6 +20,13 @@ const dmSans = DM_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-sans",
+  weight: ["400", "500", "600", "700"],
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
   weight: ["400", "500", "600", "700"],
 });
 
@@ -56,6 +65,13 @@ const arabic = Noto_Naskh_Arabic({
   weight: ["400", "500", "600"],
 });
 
+const poppins = Poppins({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-poppins",
+  weight: ["400", "500", "600", "700"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: "SwipPay — Know the payment is real.",
@@ -69,7 +85,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getServerLocale();
-  const fonts = `${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable}`;
+  const fonts = `${dmSans.variable} ${inter.variable} ${jetbrainsMono.variable} ${caveat.variable} ${bengali.variable} ${devanagari.variable} ${arabic.variable} ${poppins.variable}`;
 
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fonts}>

@@ -6,14 +6,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BookOpen,
+  ChevronRight,
   Globe,
   HelpCircle,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   QrCode,
   ReceiptText,
   ScrollText,
@@ -25,6 +28,7 @@ import {
   Users,
   WalletCards,
   Webhook,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { Brand } from "@/components/Brand";
@@ -32,7 +36,7 @@ import { clearApiCache, useApi } from "@/lib/useApi";
 import { api } from "@/lib/api";
 import { useDashboardT, type DashboardKey } from "@/lib/i18n/dashboard";
 import type { MerchantProfile } from "@/lib/types";
-import { Button, Notice, PageHeader, Skeleton } from "@/components/ui/Primitives";
+import { Button, Notice, Skeleton } from "@/components/ui/Primitives";
 
 import { FraudReviewPanel } from "./FraudReviewPanel";
 import { HomePanel } from "./HomePanel";
@@ -62,7 +66,13 @@ type Section =
   | "team"
   | "settings";
 
-type GroupKey = "nav.group.workspace" | "nav.group.developer" | "nav.group.preferences";
+type GroupKey =
+  | "nav.group.overview"
+  | "nav.group.financial"
+  | "nav.group.paymentManagement"
+  | "nav.group.banking"
+  | "nav.group.integrations"
+  | "nav.group.workspace";
 
 type SectionMeta = {
   id: Section;
@@ -73,52 +83,60 @@ type SectionMeta = {
   intro: string;
 };
 
-// The sidebar is grouped into Workspace, Developer and Preferences. Every
-// working screen stays reachable; nothing is removed for the redesign.
+// Every working SwipPay screen stays reachable. The reference groups are mapped
+// to real features instead of adding empty destinations.
 const sections: SectionMeta[] = [
   {
     id: "overview",
-    group: "nav.group.workspace",
+    group: "nav.group.overview",
     label: "nav.overview",
     icon: LayoutDashboard,
-    title: "Overview",
-    intro: "Verified payments, monitoring status and the totals from your own records.",
+    title: "Dashboard",
+    intro: "Manage and verify your business payments from one place.",
   },
   {
     id: "transactions",
-    group: "nav.group.workspace",
+    group: "nav.group.financial",
     label: "nav.payments",
     icon: ReceiptText,
     title: "Transactions",
     intro: "Every payment message with its verification status, risk level and evidence.",
   },
   {
-    id: "connected-phone",
-    group: "nav.group.workspace",
-    label: "nav.connectedPhone",
-    icon: Smartphone,
-    title: "Devices",
-    intro: "Pause a phone you mean to bring back, revoke one for good, and see retired devices.",
-  },
-  {
-    id: "trusted-senders",
-    group: "nav.group.workspace",
-    label: "nav.trustedSenders",
-    icon: WalletCards,
-    title: "Payment providers",
-    intro: "The senders the phone watches, and every message each sender has produced.",
-  },
-  {
     id: "fraud",
-    group: "nav.group.workspace",
+    group: "nav.group.paymentManagement",
     label: "nav.risk",
     icon: ShieldAlert,
     title: "Risk & alerts",
     intro: "Suspicious events, unreadable messages and restricted payers, with the reason for each.",
   },
   {
+    id: "trusted-senders",
+    group: "nav.group.paymentManagement",
+    label: "nav.trustedSenders",
+    icon: WalletCards,
+    title: "Payment providers",
+    intro: "The senders the phone watches, and every message each sender has produced.",
+  },
+  {
+    id: "connected-phone",
+    group: "nav.group.banking",
+    label: "nav.connectedPhone",
+    icon: Smartphone,
+    title: "Connected devices",
+    intro: "Pause a phone you mean to bring back, revoke one for good, and see retired devices.",
+  },
+  {
+    id: "pair-phone",
+    group: "nav.group.banking",
+    label: "nav.pairPhone",
+    icon: QrCode,
+    title: "Pair a device",
+    intro: "One code, one phone. The app reads your payment messages; this page only hands it the credential.",
+  },
+  {
     id: "keys",
-    group: "nav.group.developer",
+    group: "nav.group.integrations",
     label: "nav.developers",
     icon: KeyRound,
     title: "API keys",
@@ -126,7 +144,7 @@ const sections: SectionMeta[] = [
   },
   {
     id: "webhook",
-    group: "nav.group.developer",
+    group: "nav.group.integrations",
     label: "nav.webhook",
     icon: Webhook,
     title: "Webhooks",
@@ -134,7 +152,7 @@ const sections: SectionMeta[] = [
   },
   {
     id: "api-reference",
-    group: "nav.group.developer",
+    group: "nav.group.integrations",
     label: "nav.apiReference",
     icon: BookOpen,
     title: "Documentation",
@@ -142,23 +160,15 @@ const sections: SectionMeta[] = [
   },
   {
     id: "config-history",
-    group: "nav.group.developer",
+    group: "nav.group.workspace",
     label: "nav.configHistory",
     icon: ScrollText,
     title: "Activity log",
     intro: "The server's own record of every change to phones, senders, keys, webhooks and the team.",
   },
   {
-    id: "pair-phone",
-    group: "nav.group.developer",
-    label: "nav.pairPhone",
-    icon: QrCode,
-    title: "Pair a device",
-    intro: "One code, one phone. The app reads your payment messages; this page only hands it the credential.",
-  },
-  {
     id: "team",
-    group: "nav.group.preferences",
+    group: "nav.group.workspace",
     label: "nav.team",
     icon: Users,
     title: "Team",
@@ -166,7 +176,7 @@ const sections: SectionMeta[] = [
   },
   {
     id: "settings",
-    group: "nav.group.preferences",
+    group: "nav.group.workspace",
     label: "nav.settings",
     icon: SettingsIcon,
     title: "Settings & security",
@@ -179,9 +189,12 @@ function isSection(value: string): value is Section {
 }
 
 const GROUPS: GroupKey[] = [
+  "nav.group.overview",
+  "nav.group.financial",
+  "nav.group.paymentManagement",
+  "nav.group.banking",
+  "nav.group.integrations",
   "nav.group.workspace",
-  "nav.group.developer",
-  "nav.group.preferences",
 ];
 
 const SIDEBAR_KEY = "paylix.sidebar.collapsed";
@@ -190,6 +203,7 @@ const THEME_KEY = "paylix.theme";
 export function Dashboard() {
   const [section, setSection] = useState<Section>("overview");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [navQuery, setNavQuery] = useState("");
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -207,16 +221,9 @@ export function Dashboard() {
       return "light";
     }
   });
-  const [today] = useState(() =>
-    new Intl.DateTimeFormat("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(new Date()),
-  );
   const router = useRouter();
   const t = useDashboardT();
+  const collapsedView = collapsed && !mobileNavOpen;
 
   // Section lives in the URL fragment, and section changes push a history entry
   // so Back and Forward move between sections.
@@ -238,6 +245,31 @@ export function Dashboard() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  // The mobile drawer closes with Escape and stops the page behind it scrolling.
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileNavOpen]);
+
+  // A resize back to desktop closes the mobile drawer.
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 861px)");
+    function onChange(event: MediaQueryListEvent) {
+      if (event.matches) setMobileNavOpen(false);
+    }
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((value) => {
@@ -267,6 +299,7 @@ export function Dashboard() {
   const goTo = useCallback((next: Section) => {
     setSection(next);
     setPaletteOpen(false);
+    setMobileNavOpen(false);
     if (window.location.hash !== `#${next}`) {
       window.history.pushState(null, "", `#${next}`);
     }
@@ -321,12 +354,13 @@ export function Dashboard() {
   const active = sections.find((item) => item.id === section) ?? sections[0];
   const retry = useCallback(() => window.location.reload(), []);
   const storeName = merchant?.business_name?.trim() || merchant?.email?.split("@")[0] || "SwipPay";
-  const storeInitial = storeName.slice(0, 1).toUpperCase();
+  const profileName = merchant?.business_name?.trim() || merchant?.full_name?.trim() || storeName;
+  const storeInitial = profileName.slice(0, 1).toUpperCase();
 
   if (!merchant) {
     return (
       <div className="dashboard-page">
-        <div className="shell" style={{ paddingTop: 64 }}>
+        <div className="ws-loading">
           {error ? (
             <>
               <Notice tone="warn">{error}</Notice>
@@ -347,28 +381,73 @@ export function Dashboard() {
   }
 
   return (
-    <div className="dashboard-page" data-collapsed={collapsed ? "true" : "false"}>
+    <div className="dashboard-page" data-collapsed={collapsedView ? "true" : "false"}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
 
-      <aside className="app-rail" aria-label="Sidebar">
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className="nav-drawer-scrim"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+
+      <aside className="app-rail" aria-label="Sidebar" data-mobile-open={mobileNavOpen ? "true" : "false"}>
         <div className="app-rail-brand">
           <Brand small />
           <button
             type="button"
             className="rail-collapse"
             onClick={toggleCollapsed}
-            aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
-            title={collapsed ? t("nav.expand") : t("nav.collapse")}
+            aria-label={collapsedView ? t("nav.expand") : t("nav.collapse")}
+            title={collapsedView ? t("nav.expand") : t("nav.collapse")}
           >
-            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            {collapsedView ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+          <button
+            type="button"
+            className="rail-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={18} />
           </button>
         </div>
 
+        <button
+          type="button"
+          className="ws-profile"
+          onClick={() => goTo("settings")}
+          title="Open account settings"
+        >
+          <span className="ws-avatar">
+            {merchant.shop_logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={merchant.shop_logo} alt={`${profileName} profile`} />
+            ) : (
+              storeInitial
+            )}
+          </span>
+          <span className="ws-profile-text">
+            <strong>{profileName}</strong>
+            <span>{merchant.email}</span>
+            {role ? <span className="ws-profile-role">{roleLabel(t, role)}</span> : null}
+          </span>
+          <ChevronRight className="ws-profile-chevron" size={16} aria-hidden="true" />
+        </button>
+
+        <button type="button" className="ws-connect" onClick={() => goTo("pair-phone")}>
+          <Plus size={17} aria-hidden="true" />
+          <span>Pair a new device</span>
+        </button>
+
         <nav className="dashboard-nav" aria-label="Dashboard">
-          {!collapsed ? (
-            <div className="nav-search">
+          {!collapsedView ? (
+            <div className="nav-search ws-search">
+              <Search size={15} aria-hidden="true" />
               <input
                 value={navQuery}
                 onChange={(event) => setNavQuery(event.target.value)}
@@ -398,8 +477,8 @@ export function Dashboard() {
                       type="button"
                       className="nav-item"
                       aria-current={section === item.id ? "page" : undefined}
-                      aria-label={collapsed ? label : undefined}
-                      title={collapsed ? label : undefined}
+                      aria-label={collapsedView ? label : undefined}
+                      title={collapsedView ? label : undefined}
                       onClick={() => goTo(item.id)}
                     >
                       <Icon size={18} aria-hidden="true" />
@@ -410,7 +489,7 @@ export function Dashboard() {
               </div>
             );
           })}
-          {!collapsed &&
+          {!collapsedView &&
           navQuery.trim() &&
           sections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) &&
           !GROUPS.some((group) => t(group).toLowerCase().includes(navQuery.trim().toLowerCase())) ? (
@@ -419,39 +498,40 @@ export function Dashboard() {
         </nav>
 
         <div className="app-rail-foot">
-          <div className="rail-store" title={storeName}>
-            <span className="rail-avatar">
-              {merchant.shop_logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={merchant.shop_logo} alt="" />
-              ) : (
-                storeInitial
-              )}
-            </span>
-            <span className="rail-store-text">
-              <strong>{storeName}</strong>
-              <span>{merchant.email}</span>
-            </span>
-          </div>
-          <a className="rail-foot-link" href="#api-reference" onClick={() => goTo("api-reference")}>
+          <button type="button" className="rail-foot-link" onClick={() => goTo("api-reference")}>
             <HelpCircle size={16} aria-hidden="true" />
             <span>{t("nav.help")}</span>
-          </a>
+          </button>
           <Link className="rail-foot-link" href="/">
             <Globe size={16} aria-hidden="true" />
             <span>Public site</span>
           </Link>
+          <button type="button" className="rail-foot-link rail-foot-signout" onClick={signOut}>
+            <LogOut size={16} aria-hidden="true" />
+            <span>{t("nav.signOut")}</span>
+          </button>
         </div>
       </aside>
 
       <div className="app-body">
         <header className="app-topbar">
-          <div className="app-topbar-brand">
-            <Brand small />
-          </div>
-          <div className="topbar-context">
-            <strong>{storeName}</strong>
-            <span>{today || active.title}</span>
+          <div className="topbar-heading">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+              aria-expanded={mobileNavOpen}
+            >
+              <Menu size={19} aria-hidden="true" />
+            </button>
+            <div className="topbar-brand-mobile">
+              <Brand small />
+            </div>
+            <div className="topbar-heading-copy">
+              <h1>{active.title}</h1>
+              <p>{active.intro}</p>
+            </div>
           </div>
           <div className="topbar-actions">
             <button
@@ -464,9 +544,15 @@ export function Dashboard() {
               <span>{t("nav.search")}</span>
               <span className="palette-kbd">⌘K</span>
             </button>
-            <Link className="topbar-icon-btn" href="#fraud" onClick={() => goTo("fraud")} aria-label="Risk & alerts" title="Risk & alerts">
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={() => goTo("fraud")}
+              aria-label="Risk & alerts"
+              title="Risk & alerts"
+            >
               <Bell size={17} aria-hidden="true" />
-            </Link>
+            </button>
             <button
               type="button"
               className="topbar-icon-btn"
@@ -478,10 +564,15 @@ export function Dashboard() {
             </button>
             <div className="dashboard-account">
               {role ? <span className="role-chip">{roleLabel(t, role)}</span> : null}
-              <span title={`${t("nav.signedInAs")} ${merchant.email}`}>{merchant.email}</span>
-              <button className="text-button" type="button" onClick={signOut}>
-                <LogOut size={14} aria-hidden="true" />
-                {t("nav.signOut")}
+              <button
+                className="text-button topbar-signout"
+                type="button"
+                onClick={signOut}
+                aria-label={t("nav.signOut")}
+                title={t("nav.signOut")}
+              >
+                <LogOut size={15} aria-hidden="true" />
+                <span>{t("nav.signOut")}</span>
               </button>
             </div>
           </div>
@@ -497,8 +588,7 @@ export function Dashboard() {
           {meState.data?.email_verified === false ? (
             <VerifyEmailBanner onVerified={() => meState.reload()} />
           ) : null}
-          <PageHeader title={active.title} description={active.intro} />
-          <div className="dashboard-section">
+          <div className="dashboard-section" key={section}>
             {section === "overview" ? <HomePanel /> : null}
             {section === "transactions" ? <PaymentsPanel role={role} /> : null}
             {section === "fraud" ? <FraudReviewPanel /> : null}

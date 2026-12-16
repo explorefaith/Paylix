@@ -134,7 +134,84 @@ export function StackedBar({ segments }: { segments: { label: string; value: num
   );
 }
 
-/** A very small line, for a stat tile's trend. */
+/** A donut chart for a category mix, with a centre label. */
+export function DonutChart({
+  segments,
+  centerLabel,
+  centerValue,
+  label,
+}: {
+  segments: { label: string; value: number; color?: string }[];
+  centerLabel?: string;
+  centerValue?: string;
+  label: string;
+}) {
+  const DONUT_COLORS = ["#2b37b8", "#12663a", "#8a4b00", "#a11d1d", "#5b6070", "#6d9eff"];
+  const size = 160;
+  const radius = 62;
+  const stroke = 22;
+  const circumference = 2 * Math.PI * radius;
+  const total = Math.max(1, segments.reduce((sum, s) => sum + s.value, 0));
+  const arcs = segments.reduce<{ label: string; value: number; color?: string; length: number; offset: number }[]>(
+    (acc, segment) => {
+      const fraction = segment.value / total;
+      const length = fraction * circumference;
+      const offset = acc.reduce((s, a) => s + a.length, 0);
+      acc.push({ ...segment, length, offset });
+      return acc;
+    },
+    [],
+  );
+  return (
+    <figure className="chart chart--donut">
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+        <title>{label}</title>
+        <g transform={`translate(${size / 2},${size / 2}) rotate(-90)`}>
+          <circle r={radius} cx={0} cy={0} fill="none" stroke="var(--ruled)" strokeWidth={stroke} />
+          {arcs.map((arc, index) => (
+            <circle
+              key={arc.label}
+              r={radius}
+              cx={0}
+              cy={0}
+              fill="none"
+              stroke={arc.color ?? DONUT_COLORS[index % DONUT_COLORS.length]}
+              strokeWidth={stroke}
+              strokeDasharray={`${arc.length} ${circumference - arc.length}`}
+              strokeDashoffset={-arc.offset}
+              strokeLinecap="butt"
+            >
+              <title>{`${arc.label}: ${arc.value}`}</title>
+            </circle>
+          ))}
+        </g>
+        {centerValue ? (
+          <text x={size / 2} y={size / 2 - 4} textAnchor="middle" className="donut-center-value">
+            {centerValue}
+          </text>
+        ) : null}
+        {centerLabel ? (
+          <text x={size / 2} y={size / 2 + 16} textAnchor="middle" className="donut-center-label">
+            {centerLabel}
+          </text>
+        ) : null}
+      </svg>
+      <ul className="donut-legend">
+        {segments.map((segment, index) => (
+          <li key={segment.label}>
+            <span
+              className="donut-swatch"
+              style={{ background: segment.color ?? DONUT_COLORS[index % DONUT_COLORS.length] }}
+            />
+            <span className="donut-legend-label">{segment.label}</span>
+            <span className="donut-legend-value">{segment.value}</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
 export function Sparkline({ points, label }: { points: number[]; label: string }) {
   const width = 120;
   const height = 28;

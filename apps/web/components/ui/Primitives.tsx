@@ -35,6 +35,7 @@ export function StatTile({
   tone = "neutral",
   icon: Icon,
   trend,
+  sparkline,
 }: {
   label: string;
   value: string | number;
@@ -42,6 +43,7 @@ export function StatTile({
   tone?: Tone;
   icon?: LucideIcon;
   trend?: string;
+  sparkline?: number[];
 }) {
   return (
     <div className="stat-tile" data-tone={tone}>
@@ -54,6 +56,25 @@ export function StatTile({
         ) : null}
       </div>
       <span className="stat-value">{value}</span>
+      {sparkline && sparkline.length > 1 ? (
+        <svg className="stat-sparkline" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
+          <polyline
+            points={sparkline
+              .map((v, i) => {
+                const max = Math.max(1, ...sparkline);
+                const x = (i / (sparkline.length - 1)) * 120;
+                const y = 28 - (v / max) * 28;
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+              })
+              .join(" ")}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
       <span className="stat-note">
         {note}
         {trend ? <span className="stat-tile-trend"> · {trend}</span> : null}
