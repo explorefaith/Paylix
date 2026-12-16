@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
 var (
@@ -17,17 +17,17 @@ var (
 	newKey = []byte("fedcba9876543210fedcba9876543210")
 )
 
-// A rotation moves every encrypted column to the new key, and a second run
-// changes nothing.
+
+
 func TestRekeyRotatesEveryEncryptedColumn(t *testing.T) {
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	ctx := context.Background()
-	// The rekey command scans every row in the database, so this test uses its
-	// own schema: a shared test database holds rows encrypted with other keys and
-	// they would (correctly) be reported as unreadable by this rotation.
+	
+	
+	
 	schema := "rekey_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 	bootstrap, err := store.Open(ctx, databaseURL)
 	if err != nil {
@@ -166,7 +166,7 @@ func TestRekeyRotatesEveryEncryptedColumn(t *testing.T) {
 	check("webhook secret", webhookValue, []byte("webhook-secret"), "whsec_old_value")
 	check("totp secret", totpValue, []byte("totp-secret"), "JBSWY3DPEHPK3PXP")
 
-	// Running it again changes nothing and reports every row as current.
+	
 	second, err := run(ctx, st, current, oldOnly)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestRekeyRotatesEveryEncryptedColumn(t *testing.T) {
 		}
 	}
 
-	// Verify-only mode (no previous key) reports no failures for current rows.
+	
 	verify, err := run(ctx, st, newOnly, nil)
 	if err != nil {
 		t.Fatal(err)

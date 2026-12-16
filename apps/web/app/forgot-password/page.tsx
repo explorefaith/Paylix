@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { getServerT } from "@/lib/i18n/server";
 import "../auth-stage.css";
 
-/** A recovery page is for one person and one moment; it stays out of search. */
+
 export const metadata: Metadata = {
   title: "Reset your password",
   robots: { index: false, follow: false },

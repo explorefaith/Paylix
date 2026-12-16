@@ -1,14 +1,14 @@
-//! Parse provider payment SMS text into amount, TrxID, payer number and
-//! reference.
-//!
-//! Each provider has its own rules. A single generic pattern set is deliberately
-//! avoided: the wording, the TrxID shape and the marker words differ, so a shape
-//! that one provider uses must not be accepted for another. This mirrors the
-//! server parser (`server/internal/parser`) so the phone shows the same values
-//! the server will verify.
-//!
-//! Every rule here is UNCONFIRMED. No real, anonymised provider message has been
-//! available to test against.
+
+
+
+
+
+
+
+
+
+
+
 
 use serde::Serialize;
 
@@ -20,9 +20,9 @@ pub struct ParsedPayment {
     pub trx_id: Option<String>,
     pub reference: Option<String>,
     pub sender_number: Option<String>,
-    /// True when the message carries a received/credited/deposited clause.
+    
     pub received: bool,
-    /// Set when the message could not be read at all, so the UI can say why.
+    
     pub error: Option<String>,
 }
 
@@ -40,7 +40,7 @@ struct ProviderRules {
 }
 
 /// bKash uses "TrxID"; Nagad and Rocket use "TxnID". Requiring the provider's own
-/// marker is what keeps one provider's message from being read as another's.
+
 const BKASH_RULES: ProviderRules = ProviderRules {
     key: "bkash",
     trx_markers: &["trx id", "trxid"],
@@ -67,7 +67,7 @@ const ROCKET_RULES: ProviderRules = ProviderRules {
 
 const PROVIDERS: [&ProviderRules; 3] = [&BKASH_RULES, &NAGAD_RULES, &ROCKET_RULES];
 
-/// Reference words that end a reference instead of being part of it.
+
 const REFERENCE_STOP_WORDS: &[&str] = &[
     "fee", "balance", "bal", "trx", "trxid", "txn", "txnid", "transaction", "your", "you", "this",
     "thank", "for", "using", "new", "amount", "at", "on", "from", "to", "sent", "bdt", "tk", "fake",
@@ -142,7 +142,7 @@ fn digits_after(text: &str, from: usize) -> Option<(String, usize)> {
 
 /// The amount must sit in the received clause and must carry a currency marker.
 /// Without the marker, "received from 01700000000" would read the payer's phone
-/// number as the amount.
+
 fn find_amount(text: &str) -> Option<String> {
     let t = lower(text);
     let mut search = 0usize;
@@ -161,7 +161,7 @@ fn find_amount(text: &str) -> Option<String> {
             break;
         }
     }
-    // Second form: "Tk 450.50 has been received".
+    
     let mut search = 0usize;
     while let Some((marker_start, marker_len)) = find_currency_marker(text, search) {
         if let Some((value, after)) = digits_after(text, marker_start + marker_len) {
@@ -311,8 +311,8 @@ fn parse_with_rules(body: &str, rules: &ProviderRules) -> ParsedPayment {
     parsed
 }
 
-/// Parse a message using the named provider's own rules. The provider comes from
-/// the trusted sender record, never from the message body.
+
+
 pub fn parse_provider(provider: &str, body: &str) -> ParsedPayment {
     if is_sensitive(body) {
         return ParsedPayment {
@@ -334,10 +334,10 @@ pub fn parse_provider(provider: &str, body: &str) -> ParsedPayment {
     parse_with_rules(body, rules)
 }
 
-/// Fallback used when the provider is not known. Each provider's rules are tried
-/// in turn and the first one that reads the message is used. This is only for
-/// local display: the server always re-parses with the provider the trusted
-/// sender record names.
+
+
+
+
 pub fn parse(body: &str) -> ParsedPayment {
     if is_sensitive(body) {
         return ParsedPayment {
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn providers_are_distinct() {
-        // A TxnID style message must not be read as a bKash message.
+        
         let p = parse_provider(
             "bkash",
             "Nagad: Money Received. Tk 750.00 from 01800000000. TxnID: 6A7B8C9D.",

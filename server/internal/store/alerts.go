@@ -7,22 +7,22 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Alert kinds. They are also the `kind` values the migration's check constraint
-// accepts, so a typo fails at the database rather than becoming a silent no-op.
+
+
 const (
 	AlertPaymentReview = "payment_review"
 	AlertFraudEvent    = "fraud_event"
 	AlertDeviceOffline = "device_offline"
 )
 
-// AlertRecipient is one merchant with email alerts turned on.
+
 type AlertRecipient struct {
 	MerchantID string
 	Email      string
 }
 
-// Alert is one unsent notification. The store returns facts; the HTTP layer
-// writes the words, so the wording lives in one place.
+
+
 type Alert struct {
 	Kind        string
 	SubjectID   string
@@ -36,7 +36,7 @@ type Alert struct {
 	DeviceName  string
 }
 
-// GetAlertSettings reports whether the merchant wants alert mail.
+
 func (s *Store) GetAlertSettings(ctx context.Context, merchantID string) (bool, error) {
 	var enabled bool
 	err := s.pool.QueryRow(ctx, `SELECT alert_emails FROM merchants WHERE id = $1`, merchantID).Scan(&enabled)
@@ -46,7 +46,7 @@ func (s *Store) GetAlertSettings(ctx context.Context, merchantID string) (bool, 
 	return enabled, err
 }
 
-// SetAlertSettings stores the merchant's choice and returns it.
+
 func (s *Store) SetAlertSettings(ctx context.Context, merchantID string, enabled bool) (bool, error) {
 	var stored bool
 	err := s.pool.QueryRow(ctx,
@@ -58,10 +58,10 @@ func (s *Store) SetAlertSettings(ctx context.Context, merchantID string, enabled
 	return stored, err
 }
 
-// AlertRecipients lists the merchants that have alert mail turned on and a
-// verified inbox. Mail is sent only to an addressed the account proved it
-// controls, so a registration with someone else's address cannot send payment
-// alerts or daily summaries to that inbox.
+
+
+
+
 func (s *Store) AlertRecipients(ctx context.Context) ([]AlertRecipient, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id::text, email FROM merchants
@@ -81,9 +81,9 @@ func (s *Store) AlertRecipients(ctx context.Context) ([]AlertRecipient, error) {
 	return recipients, rows.Err()
 }
 
-// PendingAlerts returns the events for one merchant that have not been mailed yet.
-// Each query is bounded: a merchant with a large backlog gets the oldest twenty
-// of each kind per tick instead of a mail-bomb loop.
+
+
+
 func (s *Store) PendingAlerts(ctx context.Context, merchantID string) ([]Alert, error) {
 	var alerts []Alert
 
@@ -139,13 +139,13 @@ func (s *Store) PendingAlerts(ctx context.Context, merchantID string) ([]Alert, 
 	}
 	fraudRows.Close()
 
-	// A device is offline when monitoring is on, it is neither paused nor
-	// revoked, and nothing has reached the server for fifteen minutes. GREATEST
-	// ignores NULLs in PostgreSQL, so a device that only ever sent messages or
-	// only ever sent heartbeats still has an activity time. The log comparison
-	// makes one alert per offline period: once the phone contacts the server
-	// again, its activity time is newer than the logged alert, so the next
-	// offline period alerts again.
+	
+	
+	
+	
+	
+	
+	
 	deviceRows, err := s.pool.Query(ctx,
 		`SELECT d.id::text, d.name
 		 FROM devices d
@@ -178,8 +178,8 @@ func (s *Store) PendingAlerts(ctx context.Context, merchantID string) ([]Alert, 
 	return alerts, nil
 }
 
-// MarkAlertSent records that one alert was mailed. The upsert also moves the
-// timestamp forward for a device's second offline period.
+
+
 func (s *Store) MarkAlertSent(ctx context.Context, merchantID, kind, subjectID string) error {
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO merchant_alert_log (merchant_id, kind, subject_id)

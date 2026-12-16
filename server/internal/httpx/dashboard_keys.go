@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
 func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
@@ -22,11 +22,11 @@ func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"api_keys": keys})
 }
 
-// apiKeyTypes are the two kinds of key a merchant can create, and the purpose
-// each one carries. A secret key (`plx_`) calls the verify API from the
-// merchant's own server. A publishable key (`pk_`) is the opposite: it is meant
-// to be readable in a shop's page, so it can open a checkout session and can do
-// nothing else — not verify, not read settings, not touch a device.
+
+
+
+
+
 var apiKeyTypes = map[string]struct {
 	Prefix string
 	Scopes []string
@@ -54,8 +54,8 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name must be 1 to 60 characters")
 		return
 	}
-	// An omitted type is a secret key, which is what every caller created before
-	// publishable keys existed.
+	
+	
 	keyType := strings.ToLower(strings.TrimSpace(input.Type))
 	if keyType == "" {
 		keyType = "secret"

@@ -17,7 +17,52 @@ export function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-/** A short "3 minutes ago" style label for recent activity. */
+
+export function formatDateBD(value: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Dhaka",
+  }).format(date);
+}
+
+
+export function transactionStatusLabel(state: PaymentState | string, hasDuplicate = false) {
+  switch (state) {
+    case "VERIFIED":
+      return "Verified";
+    case "UNDER_REVIEW":
+      return "Under Review";
+    case "REJECTED":
+    case "SENDER_REJECTED":
+      return "Rejected";
+    case "FRAUD_SUSPECTED":
+      return hasDuplicate ? "Duplicate" : "Under Review";
+    default:
+      return "Received";
+  }
+}
+
+export function transactionStatusTone(state: PaymentState | string, hasDuplicate = false): Tone {
+  switch (state) {
+    case "VERIFIED":
+      return "verified";
+    case "UNDER_REVIEW":
+      return "review";
+    case "REJECTED":
+    case "SENDER_REJECTED":
+      return "rejected";
+    case "FRAUD_SUSPECTED":
+      return hasDuplicate ? "fraud" : "review";
+    default:
+      return "progress";
+  }
+}
+
+
 export function formatSince(value: string | null) {
   if (!value) return "Never";
   const then = new Date(value).getTime();
@@ -183,7 +228,7 @@ export function trustedSourceLabel(source: string) {
   }
 }
 
-/** The readable reason stored with a fraud event. */
+
 export function fraudReason(detail: Record<string, unknown> | null | undefined) {
   if (!detail) return "";
   if (typeof detail.reason === "string") return detail.reason;

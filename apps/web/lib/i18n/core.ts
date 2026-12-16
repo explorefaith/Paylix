@@ -47,7 +47,7 @@ export function isRtl(locale: Locale): boolean {
   return locale === "ur";
 }
 
-/** Bangladesh reads Bangla, India Hindi, Pakistan Urdu; any other known country Spanish. */
+
 export function localeFromCountry(country: string | undefined): Locale {
   const code = (country ?? "").trim().toUpperCase();
   if (!code) return "en";

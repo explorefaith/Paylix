@@ -7,12 +7,12 @@ isolation in its own queries, so Row Level Security stays disabled.
 ## One-time setup (your Supabase account, ~3 minutes)
 
 1. Create a project at supabase.com (any region near BD, e.g. Singapore).
-2. Dashboard → SQL Editor → paste `supabase/migrations/20261210000000_paylix_init.sql` → Run.
+2. Dashboard → SQL Editor → paste `supabase/migrations/20261210000000_swippay_init.sql` → Run.
    (Or with the CLI: `supabase link --project-ref <ref> && supabase db push`.)
 3. Dashboard → Project Settings → Database → copy the **Session pooler** URI.
    It looks like `postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`.
 4. Put it in the API's `DATABASE_URL` with `sslmode=require` (see `.env.production.example`).
-   Generate `PAYLIX_MASTER_KEY` with `openssl rand -base64 32` and store it safely —
+   Generate `swippay_MASTER_KEY` with `openssl rand -base64 32` and store it safely —
    losing/rotating it permanently breaks stored device & webhook secrets.
 
 ## Notes

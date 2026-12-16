@@ -20,11 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/**
- * The small set of shared pieces the dashboard is built from. They compose the
- * global classes in globals.css, so every screen keeps one visual identity
- * instead of restyling itself with inline overrides.
- */
+
 
 export type Tone = "neutral" | "pending" | "progress" | "verified" | "review" | "rejected" | "fraud";
 
@@ -113,7 +109,7 @@ export function Panel({
   title: string;
   description?: string;
   actions?: ReactNode;
-  /** Layout only, so a grid can place the panel without a wrapper element. */
+  
   className?: string;
   children: ReactNode;
 }) {
@@ -131,7 +127,7 @@ export function Panel({
   );
 }
 
-/** The page title at the top of a dashboard section. */
+
 export function PageHeader({
   title,
   description,
@@ -180,7 +176,7 @@ export function FilterChip({
   );
 }
 
-/** Tabs behave like filter chips but announce themselves as a tab list. */
+
 export function Tabs({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="filter-bar" role="tablist" aria-label={label}>
@@ -225,7 +221,7 @@ export function Button({
     .filter(Boolean)
     .join(" ");
   return (
-    // Default type is button: a form submit must be explicit.
+    
     <button type="button" className={classes} {...props}>
       {children}
     </button>
@@ -258,7 +254,7 @@ export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectEl
   return <select {...props}>{children}</select>;
 }
 
-/** A table wrapper. Panels compose thead/tbody, so columns stay explicit. */
+
 export function Table({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div className="table-wrap">
@@ -313,10 +309,7 @@ export function RiskMeter({ level, score, label }: { level: string; score: numbe
   );
 }
 
-/**
- * Escape closes a modal, Tab is kept inside it, and the page behind cannot
- * scroll. Focus returns to wherever it was when the modal closes.
- */
+
 function useModal(open: boolean, onClose: () => void, ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return;
@@ -385,19 +378,21 @@ export function Dialog({
   );
 }
 
-/** A side sheet for record detail, so the list stays visible behind it. */
+
 export function Drawer({
   open,
   title,
   onClose,
   children,
   actions,
+  className,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useModal(open, onClose, ref);
@@ -409,7 +404,7 @@ export function Drawer({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
+      <aside className={className ? `drawer ${className}` : "drawer"} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
         <div className="drawer-head">
           <h2>{title}</h2>
           <Button variant="quiet" size="sm" onClick={onClose} aria-label="Close">
@@ -423,10 +418,10 @@ export function Drawer({
   );
 }
 
-/** Shows a success or error message and clears itself after a few seconds. */
+
 export function Toast({ message, tone }: { message: string; tone: "info" | "success" | "error" }) {
-  // Visibility is keyed by the message, so a new message appears even after an
-  // earlier one has faded. The timer is the only place that sets it.
+  
+  
   const [hidden, setHidden] = useState<string | null>(null);
   useEffect(() => {
     const id = window.setTimeout(() => setHidden(message), 4500);
@@ -463,7 +458,7 @@ export function ErrorLine({ message }: { message: string }) {
   );
 }
 
-/** Copies a value to the clipboard and confirms it, without a toast. */
+
 export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -472,7 +467,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard access can be refused; the value is still on screen to select.
+      
     }
   }
   return (

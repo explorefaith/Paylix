@@ -2,8 +2,8 @@ package store
 
 import "testing"
 
-// The role table is the whole authorization model for the dashboard, so it is
-// asserted directly rather than only through handlers.
+
+
 func TestRolePermissions(t *testing.T) {
 	cases := []struct {
 		role          string
@@ -31,8 +31,8 @@ func TestRolePermissions(t *testing.T) {
 	}
 }
 
-// The owner is stored on the merchant row, so it must never be assignable to a
-// member through an invitation.
+
+
 func TestOwnerIsNotAnInviteableRole(t *testing.T) {
 	if ValidMemberRole(RoleOwner) {
 		t.Fatal("the owner role must not be inviteable")

@@ -56,8 +56,8 @@ func (l *rateLimiter) reached(key string, limit int, window time.Duration) bool 
 	return entry.count >= limit
 }
 
-// limitReached reports whether a key has used up its window without adding a
-// request. It is paired with allow for actions that must only count failures.
+
+
 func (s *Server) limitReached(ctx context.Context, key string, limit int, window time.Duration) bool {
 	if s.store != nil && s.cfg.SharedRateLimits {
 		reached, err := s.store.RateLimitReached(ctx, key, limit, window)
@@ -71,11 +71,11 @@ func (s *Server) limitReached(ctx context.Context, key string, limit int, window
 	return s.limiter.reached(key, limit, window)
 }
 
-// allow is the one rate-limit gate every handler uses. With SharedRateLimits on
-// it is a database counter, so a limit holds across processes and survives a
-// restart. If the database cannot answer, the in-memory limiter still caps this
-// process instead of failing open; the log line says the shared counter was
-// skipped. Tests that build a Config literal get the in-memory limiter.
+
+
+
+
+
 func (s *Server) allow(ctx context.Context, key string, limit int, window time.Duration) bool {
 	if s.store != nil && s.cfg.SharedRateLimits {
 		allowed, err := s.store.AllowRateLimit(ctx, key, limit, window)

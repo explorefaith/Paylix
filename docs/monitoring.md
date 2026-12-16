@@ -161,7 +161,7 @@ An **untrusted sender** is refused at ingest: the device call returns **422** wi
 ## Provider-specific parsing
 
 Parsers are per provider (`server/internal/parser`, mirrored in `rust/src/parser.rs` and exposed to
-the app as `paylixParse(provider, body)`). All three share the received-clause amount rule, the payer
+the app as `swippayParse(provider, body)`). All three share the received-clause amount rule, the payer
 rule, the reference rule and the timestamp rules; only the TrxID rule differs:
 
 - **bkash** — `Trx ID` / `TrxID`, shape `^[A-Z0-9]{8,20}$`
@@ -221,7 +221,7 @@ comes from a real query; no number is hardcoded.
   those addresses, refuses anything that looks like a credential, and queues the rest into the same
   `QueueStore` the live receiver writes to — so an imported message takes the same upload path, the
   same retry and the same backoff, and is not a second way into the server. The server accepts a
-  `received_at` up to `PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31) old for that reason; keep it at or
+  `received_at` up to `swippay_MESSAGE_MAX_AGE_DAYS` (default 31) old for that reason; keep it at or
   above the app's lookback and at least the retention window, or imported evidence is refused on
   arrival.
 - The Kotlin client signs the path the **server** sees, and retries a transient failure twice: the API

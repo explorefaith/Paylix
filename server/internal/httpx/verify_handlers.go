@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
 func (s *Server) verifyPayment(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +32,7 @@ func (s *Server) verifyPayment(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	// A webhook is queued only for a payment the server actually verified.
+	
 	if response.Result == store.ResultVerified {
 		payload := map[string]any{
 			"event":      "verification.verified",

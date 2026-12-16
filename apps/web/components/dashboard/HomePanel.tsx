@@ -1,505 +1,304 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatBDT, formatSince, providerName, stateLabel, stateTone } from "@/lib/format";
+import { ChevronDown } from "lucide-react";
+import { formatBDT, formatDate, stateLabel, stateTone } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import type {
-  BreakdownRow,
   DashboardMetrics,
   DashboardSummary,
-  Device,
+  ListPagination,
   PaymentTransaction,
+  RiskLevel,
 } from "@/lib/types";
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorLine,
-  FilterBar,
-  FilterChip,
-  Loading,
-  Notice,
-  Panel,
-  StatTile,
-} from "@/components/ui/Primitives";
-import { BarList, DonutChart, TrendChart } from "./Charts";
-import {
-  BadgeCheck,
-  Clock,
-  CreditCard,
-  DollarSign,
-  RefreshCw,
-  ShieldAlert,
-  TrendingDown,
-  TrendingUp,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { Badge, EmptyState, ErrorLine, Loading, Pagination } from "@/components/ui/Primitives";
 import { ProviderLabel } from "@/components/ui/ProviderLogo";
-
-const EMPTY_SERIES: import("@/lib/types").MetricPoint[] = [];
+import { SalesReportChart, type SalesChartPoint } from "./Charts";
 
 const RANGES = [
   { id: "today", label: "Today" },
-  { id: "7d", label: "7 days" },
-  { id: "30d", label: "30 days" },
-  { id: "90d", label: "90 days" },
+  { id: "7d", label: "Last 7 Days" },
+  { id: "30d", label: "Last 30 Days" },
+  { id: "90d", label: "Last 90 Days" },
+  { id: "12m", label: "Last 12 Months" },
 ] as const;
 
 type Range = (typeof RANGES)[number]["id"];
 
-function percent(value: number) {
-  return `${(value * 100).toFixed(1)}%`;
+const TX_PAGE_SIZE = 8;
+
+function utcDay(value: Date) {
+  return value.toISOString().slice(0, 10);
 }
 
-function dayLabel(day: string) {
+function rangeQuery(range: Range) {
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  if (range === "12m") {
+    const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 11, 1));
+    return `range=custom&from=${utcDay(from)}&to=${utcDay(today)}`;
+  }
+  return `range=${range}`;
+}
+
+function formatBDTWhole(paisa: number) {
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: "BDT",
+    maximumFractionDigits: 0,
+  }).format(paisa / 100);
+}
+
+function formatInteger(value: number) {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+function shortDay(day: string) {
   const [, month, date] = day.split("-");
   return `${date}/${month}`;
 }
 
-function formatBDTCompact(value: number) {
-  // Compact BDT for headline tiles so large totals stay readable.
-  const taka = value / 100;
-  if (taka >= 1_000_000) return `৳${(taka / 1_000_000).toFixed(2)}M`;
-  if (taka >= 1_000) return `৳${(taka / 1_000).toFixed(1)}K`;
-  return formatBDT(value);
+function fullDay(day: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+function monthShort(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, month - 1, 1)),
+  );
+}
+
+function monthLong(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+function RiskPercent({ score, level }: { score: number; level: RiskLevel }) {
+  const value = Math.max(0, Math.min(100, Math.round(score)));
+  return (
+    <span className="tx-risk" data-level={level}>
+      <span className="tx-risk-track" aria-hidden="true">
+        <span className="tx-risk-fill" style={{ width: `${value}%` }} />
+      </span>
+      <span className="tx-risk-value">{value}%</span>
+    </span>
+  );
 }
 
 export function HomePanel() {
-  const [range, setRange] = useState<Range>("7d");
+  const [range, setRange] = useState<Range>("12m");
+  const [cursors, setCursors] = useState<string[]>([]);
 
-  const metrics = useApi<{ metrics: DashboardMetrics }>(
-    `/v1/dashboard/metrics?range=${range}`,
-    "Could not load the payment metrics.",
+  const todayMetrics = useApi<{ metrics: DashboardMetrics }>(
+    "/v1/dashboard/metrics?range=today",
+    "Could not load today's sales.",
   );
   const summary = useApi<{ summary: DashboardSummary }>(
     "/v1/dashboard/summary",
-    "Could not load the summary.",
+    "Could not load the sales summary.",
   );
-  const devices = useApi<{ devices: Device[] }>("/v1/devices", "Could not load your devices.");
-  const recent = useApi<{ transactions: PaymentTransaction[] }>(
-    "/v1/transactions?limit=8",
-    "Could not load recent payments.",
-  );
-  // A wider page of transactions lets the overview show real refund and loss
-  // figures instead of placeholders. It is still the merchant's own rows.
-  const agg = useApi<{ transactions: PaymentTransaction[] }>(
-    "/v1/transactions?limit=100",
-    "Could not load transaction aggregates.",
+  const graphMetrics = useApi<{ metrics: DashboardMetrics }>(
+    `/v1/dashboard/metrics?${rangeQuery(range)}`,
+    "Could not load the sales report.",
   );
 
-  const data = metrics.data?.metrics;
+  const txQuery = useMemo(() => {
+    const params = new URLSearchParams({ limit: String(TX_PAGE_SIZE) });
+    const cursor = cursors[cursors.length - 1];
+    if (cursor) params.set("cursor", cursor);
+    return params.toString();
+  }, [cursors]);
+
+  const transactions = useApi<{ transactions: PaymentTransaction[]; pagination: ListPagination }>(
+    `/v1/transactions?${txQuery}`,
+    "Could not load transactions.",
+  );
+
+  const graphPoints = useMemo<SalesChartPoint[]>(() => {
+    const series = graphMetrics.data?.metrics.series ?? [];
+    if (range === "12m") {
+      const buckets = new Map<string, { verified: number; received: number }>();
+      for (const point of series) {
+        const key = point.day.slice(0, 7);
+        const current = buckets.get(key) ?? { verified: 0, received: 0 };
+        current.verified += point.verified_amount_paisa;
+        current.received += point.received_amount_paisa ?? point.verified_amount_paisa;
+        buckets.set(key, current);
+      }
+      return Array.from(buckets.entries()).map(([key, value]) => ({
+        key,
+        label: monthShort(key),
+        fullLabel: monthLong(key),
+        verified: value.verified,
+        received: value.received,
+      }));
+    }
+    return series.map((point) => ({
+      key: point.day,
+      label: range === "today" ? "Today" : shortDay(point.day),
+      fullLabel: range === "today" ? `Today, ${fullDay(point.day)}` : fullDay(point.day),
+      verified: point.verified_amount_paisa,
+      received: point.received_amount_paisa ?? point.verified_amount_paisa,
+    }));
+  }, [graphMetrics.data, range]);
+
   const totals = summary.data?.summary;
-  const series = data?.series ?? EMPTY_SERIES;
-  const stateSegments = (data?.by_state ?? []).map((row: BreakdownRow) => ({
-    label: stateLabel(row.key),
-    value: row.count,
-    tone: stateTone(row.key),
-  }));
-  const providerRows = (data?.by_provider ?? []).map((row: BreakdownRow) => ({
-    label: providerName(row.key),
-    value: row.verified,
-    note: `${row.count} total`,
-  }));
+  const cards = [
+    {
+      label: "Today's Sales",
+      value: todayMetrics.data ? formatBDTWhole(todayMetrics.data.metrics.verified_amount_paisa) : "—",
+      note: "Verified today",
+    },
+    {
+      label: "Total Sales",
+      value: totals ? formatBDTWhole(totals.verified_amount_paisa) : "—",
+      note: "Verified all time",
+    },
+    {
+      label: "Total Orders",
+      value: totals ? formatInteger(totals.total_transactions) : "—",
+      note: "Recorded orders",
+    },
+    {
+      label: "Total Customers",
+      value:
+        totals && typeof totals.unique_customers === "number"
+          ? formatInteger(totals.unique_customers)
+          : "—",
+      note: "Unique payers",
+    },
+  ];
 
-  const derived = useMemo(() => {
-    const list = agg.data?.transactions ?? [];
-    const refundedTotal = list.reduce((sum, t) => sum + (t.refunded_paisa ?? 0), 0);
-    const refundCount = list.filter((t) => (t.refunded_paisa ?? 0) > 0).length;
-    const rejectedAmount = list
-      .filter((t) => t.state === "REJECTED" || t.state === "FRAUD_SUSPECTED" || t.state === "SENDER_REJECTED")
-      .reduce((sum, t) => sum + t.amount_paisa, 0);
-    const rejectedCount = list.filter(
-      (t) => t.state === "REJECTED" || t.state === "FRAUD_SUSPECTED" || t.state === "SENDER_REJECTED",
-    ).length;
-    const distinctPayers = new Set(list.map((t) => t.sender_number).filter(Boolean)).size;
-    const refundPending = list.filter(
-      (t) => (t.refunded_paisa ?? 0) > 0 && (t.refunded_paisa ?? 0) < t.amount_paisa,
-    ).length;
-    const volumeSeries = series.map((p) => p.verified_amount_paisa);
-    const receivedSeries = series.map((p) => p.received_count);
-    return {
-      refundedTotal,
-      refundCount,
-      rejectedAmount,
-      rejectedCount,
-      distinctPayers,
-      refundPending,
-      volumeSeries,
-      receivedSeries,
-    };
-  }, [agg.data, series]);
-
-  const donutColors = ["#2b37b8", "#1f6b4f", "#8a4b00", "#a11d1d", "#754669", "#6d9eff"];
-  const donutSegments = stateSegments.map((s, i) => ({
-    label: s.label,
-    value: s.value,
-    color: donutColors[i % donutColors.length],
-  }));
-  const successRate = Math.max(0, Math.min(1, data?.verification_success_rate ?? 0));
+  const rows = transactions.data?.transactions ?? [];
+  const meta = transactions.data?.pagination;
+  const rangeLabel = RANGES.find((option) => option.id === range)?.label ?? "Last 12 Months";
 
   return (
-    <div className="stack ov-page">
-      <div className="ov-toolbar">
-        <div className="ov-range">
-          <span className="ov-range-label">Period</span>
-          <FilterBar>
-            {RANGES.map((option) => (
-              <FilterChip key={option.id} active={range === option.id} onClick={() => setRange(option.id)}>
-                {option.label}
-              </FilterChip>
-            ))}
-          </FilterBar>
+    <div className="home-refined">
+      <ErrorLine message={summary.error || todayMetrics.error} />
+
+      <section className="sum-grid" aria-label="Sales summary">
+        {cards.map((card) => (
+          <article className="sum-card" key={card.label}>
+            <span className="sum-label">{card.label}</span>
+            <strong className="sum-value">{card.value}</strong>
+            <span className="sum-note">{card.note}</span>
+          </article>
+        ))}
+      </section>
+
+      <section className="sales-card" aria-labelledby="sales-report-title">
+        <div className="sales-card-head">
+          <div>
+            <h2 id="sales-report-title">Sales Report</h2>
+            <p>Verified sales trends over time.</p>
+          </div>
+          <div className="sales-select-wrap">
+            <select
+              className="sales-select"
+              value={range}
+              onChange={(event) => setRange(event.target.value as Range)}
+              aria-label="Sales report period"
+            >
+              {RANGES.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="sales-select-icon" size={16} aria-hidden="true" />
+          </div>
         </div>
-        <Button
-          variant="quiet"
-          size="sm"
-          onClick={() => {
-            metrics.reload();
-            summary.reload();
-            agg.reload();
-            recent.reload();
-            devices.reload();
-          }}
-        >
-          <RefreshCw size={14} /> Refresh
-        </Button>
-      </div>
+        {graphMetrics.error && !graphMetrics.data ? (
+          <ErrorLine message={graphMetrics.error} />
+        ) : !graphMetrics.data ? (
+          <Loading label="Loading sales report" />
+        ) : (
+          <SalesReportChart
+            points={graphPoints}
+            range={range}
+            formatValue={formatBDTWhole}
+            label={`Sales report for ${rangeLabel}`}
+          />
+        )}
+      </section>
 
-      <ErrorLine message={metrics.error || summary.error || agg.error} />
-      {!data ? (
-        <Loading label="Loading payment activity" />
-      ) : (
-        <>
-          {/* Financial overview: the four numbers a merchant checks first. */}
-          <div className="ov-hero">
-            <div className="ov-hero-card ov-hero-card--primary">
-              <div className="ov-hero-head">
-                <span>Total payment volume</span>
-                <TrendingUp size={16} />
-              </div>
-              <div className="ov-hero-value">{formatBDTCompact(data.verified_amount_paisa)}</div>
-              <div className="ov-hero-foot">
-                <span>Confirmed in this period</span>
-                <span className="ov-hero-badge">{percent(data.verification_success_rate)} success</span>
-              </div>
-              {derived.volumeSeries.length > 1 ? (
-                <svg className="ov-hero-spark" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true">
-                  <polyline
-                    points={derived.volumeSeries
-                      .map((v, i) => {
-                        const max = Math.max(1, ...derived.volumeSeries);
-                        const x = (i / (derived.volumeSeries.length - 1)) * 200;
-                        const y = 48 - (v / max) * 48;
-                        return `${x.toFixed(1)},${y.toFixed(1)}`;
-                      })
-                      .join(" ")}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.9)"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : null}
-            </div>
+      <section className="tx-card" aria-labelledby="transactions-title">
+        <div className="tx-card-head">
+          <h2 id="transactions-title">Transactions</h2>
+        </div>
 
-            <div className="ov-hero-card">
-              <div className="ov-hero-head">
-                <span>Verified payments</span>
-                <BadgeCheck size={16} />
-              </div>
-              <div className="ov-hero-value">{data.verified_payments}</div>
-              <div className="ov-hero-foot">
-                <span>{percent(data.verification_success_rate)} success rate</span>
-              </div>
-            </div>
-
-            <div className="ov-hero-card">
-              <div className="ov-hero-head">
-                <span>Pending payments</span>
-                <Clock size={16} />
-              </div>
-              <div className="ov-hero-value">{totals ? totals.pending_payments : "—"}</div>
-              <div className="ov-hero-foot">
-                <span>{data.under_review} need review</span>
-              </div>
-            </div>
-
-            <div className="ov-hero-card">
-              <div className="ov-hero-head">
-                <span>Failed / unmatched</span>
-                <ShieldAlert size={16} />
-              </div>
-              <div className="ov-hero-value">{data.rejected_transactions}</div>
-              <div className="ov-hero-foot">
-                <span>{data.suspicious_transactions} suspicious</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Revenue, customer and refund detail from the merchant's own rows. */}
-          <div className="stat-grid stat-grid-wide ov-secondary">
-            <StatTile
-              label="Total revenue"
-              value={formatBDTCompact(data.verified_amount_paisa)}
-              note="Confirmed in this period"
-              tone="verified"
-              icon={DollarSign}
-              sparkline={derived.volumeSeries}
-            />
-            <StatTile
-              label="Total earning"
-              value={formatBDTCompact(Math.max(0, data.verified_amount_paisa - derived.refundedTotal))}
-              note={`After ${formatBDTCompact(derived.refundedTotal)} refunded`}
-              icon={Wallet}
-            />
-            <StatTile
-              label="Per customer"
-              value={derived.distinctPayers}
-              note="Distinct payers in this period"
-              icon={Users}
-            />
-            <StatTile
-              label="Refunds issued"
-              value={formatBDT(derived.refundedTotal)}
-              note={`${derived.refundCount} refund(s)`}
-              tone="verified"
-              icon={CreditCard}
-            />
-            <StatTile
-              label="Refund pending"
-              value={derived.refundPending}
-              note="Partial refunds open"
-              tone="pending"
-              icon={Clock}
-            />
-            <StatTile
-              label="Loss (rejected)"
-              value={formatBDT(derived.rejectedAmount)}
-              note={`${derived.rejectedCount} rejected`}
-              tone="fraud"
-              icon={TrendingDown}
-              sparkline={derived.receivedSeries}
-            />
-          </div>
-
-          <div className="ov-section-head">
-            <div>
-              <span className="ov-eyebrow">Analytics</span>
-              <h2>Payment activity and verification</h2>
-            </div>
-          </div>
-
-          <div className="overview-grid ov-grid">
-            <Panel
-              title="Payment activity"
-              description="Verified payment volume over time."
-              className="span-8"
-            >
-              <TrendChart
-                label={`Verified payment volume over ${range}`}
-                formatValue={(value) => formatBDT(value)}
-                points={series.map((point) => ({
-                  label: dayLabel(point.day),
-                  value: point.verified_amount_paisa,
-                }))}
-              />
-            </Panel>
-
-            <Panel
-              title="Verification mix"
-              description="How the payments in this period were decided."
-              className="span-4"
-            >
-              {donutSegments.every((s) => s.value === 0) ? (
-                <p className="muted-line">Nothing to show yet.</p>
-              ) : (
-                <DonutChart
-                  label="Payment state mix"
-                  centerValue={String(data.total_transactions)}
-                  centerLabel="total"
-                  segments={donutSegments}
-                />
-              )}
-              <div className="ov-rate">
-                <div className="ov-rate-head">
-                  <span>Verification success rate</span>
-                  <strong>{percent(successRate)}</strong>
-                </div>
-                <span className="ov-rate-track" aria-hidden="true">
-                  <span className="ov-rate-fill" style={{ width: `${successRate * 100}%` }} />
-                </span>
-              </div>
-            </Panel>
-
-            <Panel title="Payment providers" description="Verified payments per provider." className="span-4">
-              <BarList
-                items={providerRows}
-                formatValue={(value) => `${value}`}
-                emptyLabel="No payment arrived in this period."
-              />
-            </Panel>
-
-            <Panel
-              title="Transaction activity"
-              description="Payment messages received each day."
-              className="span-4"
-            >
-              <TrendChart
-                label={`Payment messages received over ${range}`}
-                formatValue={(value) => `${value}`}
-                points={series.map((point) => ({
-                  label: dayLabel(point.day),
-                  value: point.received_count,
-                }))}
-              />
-            </Panel>
-
-            <Panel
-              title="Needs attention"
-              description="Anything waiting for a person rather than a rule."
-              className="span-4"
-            >
-              {data.under_review === 0 &&
-              (totals?.open_fraud_events ?? 0) === 0 &&
-              derived.refundPending === 0 ? (
-                <EmptyState title="Nothing is waiting.">
-                  Every payment in this period was decided automatically.
-                </EmptyState>
-              ) : (
-                <div className="stack-tight">
-                  {data.under_review > 0 ? (
-                    <Notice tone="warn">
-                      <a href="#transactions">{data.under_review} payment(s) need a decision.</a> Open the
-                      ledger, or review the order in the risk section.
-                    </Notice>
-                  ) : null}
-                  {(totals?.open_fraud_events ?? 0) > 0 ? (
-                    <Notice tone="warn">
-                      <a href="#fraud">{totals?.open_fraud_events} open fraud event(s).</a> Each one records
-                      why a payment was held back.
-                    </Notice>
-                  ) : null}
-                  {derived.refundPending > 0 ? (
-                    <Notice tone="warn">
-                      {derived.refundPending} partial refund(s) are still open.
-                    </Notice>
-                  ) : null}
-                </div>
-              )}
-            </Panel>
-          </div>
-
-          <div className="ov-section-head">
-            <div>
-              <span className="ov-eyebrow">Recent activity</span>
-              <h2>Latest payments and connected devices</h2>
-            </div>
-          </div>
-
-          <div className="overview-grid ov-grid">
-            <Panel
-              title="Recent transactions"
-              description="The newest messages the phone forwarded."
-              className="span-8"
-              actions={
-                <a className="text-button" href="#transactions">
-                  Open the ledger
-                </a>
-              }
-            >
-              <ErrorLine message={recent.error} />
-              {!recent.data ? (
-                <Loading label="Loading recent payments" />
-              ) : recent.data.transactions.length === 0 ? (
-                <EmptyState title="No payment has arrived yet.">
-                  Once the paired phone forwards a payment message from a trusted sender, it appears here.
-                </EmptyState>
-              ) : (
-                <ul className="ov-list">
-                  {recent.data.transactions.map((item) => (
-                    <li className="ov-list-row" key={item.id}>
-                      <div className="ov-list-main">
-                        <span className="ov-list-title">
-                          {formatBDT(item.amount_paisa)}
-                          <span className="ov-dot">·</span>
-                          <ProviderLabel provider={item.provider} />
-                        </span>
-                        <span className="ov-list-meta">
-                          <span className="mono">{item.trx_id}</span> · {formatSince(item.created_at)}
-                          {item.refunded_paisa > 0 ? (
-                            <span> · refunded {formatBDT(item.refunded_paisa)}</span>
-                          ) : null}
-                        </span>
-                      </div>
+        <ErrorLine message={transactions.error} />
+        {!transactions.data ? (
+          <Loading label="Loading transactions" />
+        ) : rows.length === 0 ? (
+          <EmptyState title="No transactions yet.">
+            Verified payment records will appear here once your phone forwards them.
+          </EmptyState>
+        ) : (
+          <div className="tx-table-wrap">
+            <table className="tx-table" aria-label="Transactions">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Trnx ID</th>
+                  <th className="num">Amount</th>
+                  <th>Risk %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <ProviderLabel provider={item.provider} />
+                    </td>
+                    <td className="tx-date">{formatDate(item.created_at)}</td>
+                    <td>
                       <Badge tone={stateTone(item.state)}>{stateLabel(item.state)}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-
-            <Panel
-              title="Connected devices"
-              description="Phone and SMS monitoring status."
-              className="span-4"
-            >
-              <div className="ov-mini-stats">
-                <div>
-                  <strong>{totals?.devices_monitoring ?? 0}</strong>
-                  <span>monitoring</span>
-                </div>
-                <div>
-                  <strong>{totals?.trusted_senders_active ?? 0}</strong>
-                  <span>active senders</span>
-                </div>
-              </div>
-              {devices.error ? <ErrorLine message={devices.error} /> : null}
-              {!devices.data ? (
-                <Loading label="Loading devices" />
-              ) : devices.data.devices.length === 0 ? (
-                <EmptyState title="No phone is paired yet.">
-                  <a href="#pair-phone">Pair the phone</a> that receives your payment messages before SwipPay
-                  can verify anything.
-                </EmptyState>
-              ) : (
-                <ul className="ov-list">
-                  {devices.data.devices.map((device) => (
-                    <li className="ov-list-row" key={device.id}>
-                      <div className="ov-list-main">
-                        <span className="ov-list-title">{device.name}</span>
-                        <span className="ov-list-meta">
-                          Last sync {formatSince(device.last_seen_at)} · config v{device.config_version}
-                        </span>
-                      </div>
-                      <Badge
-                        tone={
-                          device.revoked_at
-                            ? "rejected"
-                            : device.paused_at
-                              ? "review"
-                              : device.monitoring_enabled
-                                ? "verified"
-                                : "pending"
-                        }
-                      >
-                        {device.revoked_at
-                          ? "Revoked"
-                          : device.paused_at
-                            ? "Paused"
-                            : device.monitoring_enabled
-                              ? "Monitoring"
-                              : "Monitoring off"}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
+                    </td>
+                    <td>
+                      <span className="mono tx-id" title={item.trx_id}>
+                        {item.trx_id}
+                      </span>
+                    </td>
+                    <td className="num tx-amount">{formatBDT(item.amount_paisa)}</td>
+                    <td>
+                      <RiskPercent score={item.risk_score} level={item.risk_level} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </>
-      )}
+        )}
+
+        {meta ? (
+          <Pagination
+            total={meta.total}
+            shown={rows.length}
+            hasMore={meta.has_more}
+            canPrevious={cursors.length > 0}
+            onNext={() => {
+              if (meta.next_cursor) {
+                setCursors((current) => [...current, meta.next_cursor as string]);
+              }
+            }}
+            onPrevious={() => setCursors((current) => current.slice(0, -1))}
+          />
+        ) : null}
+      </section>
     </div>
   );
 }

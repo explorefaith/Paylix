@@ -76,7 +76,7 @@ Done when: the baseline is green and recorded, and the tree is clean.
 
 ### 2.2 Real client IP behind a proxy
 
-- Add `PAYLIX_TRUSTED_PROXIES` (comma-separated CIDRs; empty by default, which keeps today's
+- Add `swippay_TRUSTED_PROXIES` (comma-separated CIDRs; empty by default, which keeps today's
   behaviour).
 - When the socket peer is a trusted proxy, read `X-Forwarded-For` from the right and stop at the
   first untrusted address. Ignore the header from any other peer.
@@ -94,7 +94,7 @@ Done when: the baseline is green and recorded, and the tree is clean.
 
 ### 2.4 Master key rotation
 
-- Support `PAYLIX_MASTER_KEY_PREVIOUS` so old ciphertext still decrypts after a rotation.
+- Support `swippay_MASTER_KEY_PREVIOUS` so old ciphertext still decrypts after a rotation.
 - Add a maintenance command (`cmd/rekey`) that re-encrypts raw SMS, device secrets and webhook
   secrets with the current key and reports counts. It is safe to run twice.
 - Document the three-step rotation in `docs/setup.md`.

@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// MerchantMember is a person who signs in alongside the owner. The owner is the
-// merchants row itself and never appears here.
+
+
 type MerchantMember struct {
 	ID          string     `json:"id"`
 	MerchantID  string     `json:"merchant_id,omitempty"`
@@ -29,7 +29,7 @@ func scanMember(row pgx.Row) (MerchantMember, error) {
 	return member, err
 }
 
-// ListMembers returns every member of a merchant that has not been removed.
+
 func (s *Store) ListMembers(ctx context.Context, merchantID string, limit int) ([]MerchantMember, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+memberColumns+`
@@ -53,7 +53,7 @@ func (s *Store) ListMembers(ctx context.Context, merchantID string, limit int) (
 	return members, rows.Err()
 }
 
-// MemberByEmail finds the member login for an email, with its password hash.
+
 func (s *Store) MemberByEmail(ctx context.Context, email string) (MerchantMember, string, error) {
 	var member MerchantMember
 	var passwordHash string
@@ -69,7 +69,7 @@ func (s *Store) MemberByEmail(ctx context.Context, email string) (MerchantMember
 	return member, passwordHash, err
 }
 
-// MemberByID reads one member inside a merchant.
+
 func (s *Store) MemberByID(ctx context.Context, merchantID, memberID string) (MerchantMember, error) {
 	member, err := scanMember(s.pool.QueryRow(ctx,
 		`SELECT `+memberColumns+` FROM merchant_members WHERE merchant_id = $1 AND id = $2`,
@@ -81,14 +81,14 @@ func (s *Store) MemberByID(ctx context.Context, merchantID, memberID string) (Me
 	return member, err
 }
 
-// TouchMemberLogin records a successful member sign-in.
+
 func (s *Store) TouchMemberLogin(ctx context.Context, memberID string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE merchant_members SET last_login_at = now(), updated_at = now() WHERE id = $1`, memberID)
 	return err
 }
 
-// SetMemberRole changes a member's role.
+
 func (s *Store) SetMemberRole(ctx context.Context, merchantID, memberID, role string) (MerchantMember, error) {
 	member, err := scanMember(s.pool.QueryRow(ctx,
 		`UPDATE merchant_members SET role = $3, updated_at = now()
@@ -102,8 +102,8 @@ func (s *Store) SetMemberRole(ctx context.Context, merchantID, memberID, role st
 	return member, err
 }
 
-// DeleteMember removes a member. Their sessions and two-factor credential go with
-// them through the cascades; the audit log keeps the record of what they did.
+
+
 func (s *Store) DeleteMember(ctx context.Context, merchantID, memberID string) error {
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM merchant_members WHERE merchant_id = $1 AND id = $2`, merchantID, memberID)
@@ -116,7 +116,7 @@ func (s *Store) DeleteMember(ctx context.Context, merchantID, memberID string) e
 	return nil
 }
 
-// EmailTaken reports whether an email already belongs to an owner or a member.
+
 func (s *Store) EmailTaken(ctx context.Context, email string) (bool, error) {
 	var taken bool
 	err := s.pool.QueryRow(ctx,
@@ -128,7 +128,7 @@ func (s *Store) EmailTaken(ctx context.Context, email string) (bool, error) {
 	return taken, err
 }
 
-// isUniqueViolation reports whether err is a duplicate key error.
+
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"

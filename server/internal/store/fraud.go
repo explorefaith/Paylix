@@ -13,9 +13,9 @@ const fraudEventColumns = `id::text, kind, severity, risk_score, confidence,
 	COALESCE(identifier_masked, ''), detail, state, created_at, resolved_at,
 	COALESCE(resolution_note, ''), COALESCE(resolution_actor, '')`
 
-// RecordFraudEvent stores one suspicious event. A repeated event for the same
-// merchant, kind, transaction (or evidence) and order is not stored twice, so a
-// retry cannot flood the review list. It reports whether a new row was created.
+
+
+
 func (s *Store) RecordFraudEvent(ctx context.Context, input FraudEventInput) (FraudEvent, bool, error) {
 	detail := input.Detail
 	if detail == nil {
@@ -51,8 +51,8 @@ func (s *Store) RecordFraudEvent(ctx context.Context, input FraudEventInput) (Fr
 	return event, true, nil
 }
 
-// ListFraudEvents returns events newest first, optionally filtered by kind and
-// by whether they are still open.
+
+
 func (s *Store) ListFraudEvents(ctx context.Context, merchantID, kind, state string, limit int) ([]FraudEvent, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+fraudEventColumns+` FROM fraud_events
@@ -73,8 +73,33 @@ func (s *Store) ListFraudEvents(ctx context.Context, merchantID, kind, state str
 	return events, rows.Err()
 }
 
-// ResolveFraudEvent closes one open event with a note and the actor. Resolving
-// an already resolved event is not found, so a retry cannot rewrite history.
+
+
+func (s *Store) ListFraudEventsForTransaction(ctx context.Context, merchantID, transactionID string, limit int) ([]FraudEvent, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT `+fraudEventColumns+` FROM fraud_events
+		 WHERE merchant_id = $1 AND transaction_id = $2
+		 ORDER BY created_at DESC, id DESC LIMIT $3`, merchantID, transactionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := []FraudEvent{}
+	for rows.Next() {
+		var event FraudEvent
+		if err := rows.Scan(fraudEventScanTargets(&event)...); err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+	return events, rows.Err()
+}
+
+
+
 func (s *Store) ResolveFraudEvent(ctx context.Context, merchantID, id, state, note, actor string) (FraudEvent, error) {
 	var event FraudEvent
 	err := s.pool.QueryRow(ctx,

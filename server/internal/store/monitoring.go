@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Transaction and order states. A payment is never approved by a client: every
-// transition below happens inside a server-side rule.
+
+
 const (
 	StatePending           = "PENDING"
 	StateSMSReceived       = "SMS_RECEIVED"
@@ -19,7 +19,7 @@ const (
 	StateFraudSuspected    = "FRAUD_SUSPECTED"
 )
 
-// Risk levels are ordered from least to most serious.
+
 const (
 	RiskNone     = "none"
 	RiskLow      = "low"
@@ -29,8 +29,8 @@ const (
 	RiskCritical = "critical"
 )
 
-// Confidence is kept separate from risk. A weak signal must never be presented
-// with the same certainty as an observed one.
+
+
 const (
 	ConfidenceObserved    = "observed"
 	ConfidenceDerived     = "derived"
@@ -38,7 +38,7 @@ const (
 	ConfidenceUnconfirmed = "unconfirmed"
 )
 
-// Fraud event kinds.
+
 const (
 	FraudUntrustedSender      = "untrusted_sender"
 	FraudDuplicateTransaction = "duplicate_transaction"
@@ -52,7 +52,7 @@ const (
 	FraudRestrictedIdentifier = "restricted_identifier"
 )
 
-// Sender sources and provider confidence for a trusted sender row.
+
 const (
 	SenderSourceInbox    = "app_inbox"
 	SenderSourceManual   = "app_manual"
@@ -65,11 +65,11 @@ const (
 	ProviderUnconfirmed  = "unconfirmed"
 )
 
-// TrustedSender is one sender the merchant has chosen to trust for one provider.
-//
-// LastSeenAt and MessageCount are derived from the sender's evidence rows by
-// ListTrustedSenders; the columns of the same name on the table are no longer
-// authoritative and are left in place only for the schema's sake.
+
+
+
+
+
 type TrustedSender struct {
 	ID                 string     `json:"id"`
 	Provider           string     `json:"provider"`
@@ -86,7 +86,7 @@ type TrustedSender struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
-// TrustedSenderInput adds or updates one trusted sender.
+
 type TrustedSenderInput struct {
 	Provider           string
 	SenderID           string
@@ -96,8 +96,8 @@ type TrustedSenderInput struct {
 	Note               string
 }
 
-// ProviderInfo is a catalog entry. Addresses are hints for identifying a sender
-// by its real originating address, never by the message body.
+
+
 type ProviderInfo struct {
 	Provider        string   `json:"provider"`
 	DisplayName     string   `json:"display_name"`
@@ -110,7 +110,7 @@ type ProviderInfo struct {
 	Notes           string   `json:"notes,omitempty"`
 }
 
-// EvidenceInput is what a device claimed, before any server-side decision.
+
 type EvidenceInput struct {
 	ID                      string
 	MerchantID              string
@@ -138,7 +138,7 @@ type EvidenceInput struct {
 	DeleteAfter             time.Time
 }
 
-// Evidence is one stored device claim.
+
 type Evidence struct {
 	ID                      string     `json:"id"`
 	Provider                string     `json:"provider"`
@@ -168,7 +168,7 @@ type Evidence struct {
 	DeleteAfter             time.Time  `json:"delete_after"`
 }
 
-// PaymentOrder is the order intent a store asked about.
+
 type PaymentOrder struct {
 	ID                    string     `json:"id"`
 	OrderID               string     `json:"order_id"`
@@ -185,7 +185,7 @@ type PaymentOrder struct {
 	UpdatedAt             time.Time  `json:"updated_at"`
 }
 
-// OrderInput upserts an order intent.
+
 type OrderInput struct {
 	MerchantID          string
 	OrderID             string
@@ -193,7 +193,7 @@ type OrderInput struct {
 	Reference           string
 }
 
-// FraudEvent is a recorded suspicious event with a reason the merchant can read.
+
 type FraudEvent struct {
 	ID               string          `json:"id"`
 	Kind             string          `json:"kind"`
@@ -213,8 +213,8 @@ type FraudEvent struct {
 	ResolutionActor  string          `json:"resolution_actor,omitempty"`
 }
 
-// FraudEventInput records one suspicious event. IdentifierHash and
-// IdentifierMasked are only set for payer identifiers.
+
+
 type FraudEventInput struct {
 	MerchantID       string
 	Kind             string
@@ -230,8 +230,8 @@ type FraudEventInput struct {
 	Detail           map[string]any
 }
 
-// RestrictedIdentifier is a payer identifier that may not auto-approve payments.
-// Only a keyed hash and a masked form are stored.
+
+
 type RestrictedIdentifier struct {
 	ID            string     `json:"id"`
 	Kind          string     `json:"kind"`
@@ -245,7 +245,7 @@ type RestrictedIdentifier struct {
 	LiftNote      string     `json:"lift_note,omitempty"`
 }
 
-// AuditEntry is one recorded configuration or review action.
+
 type AuditEntry struct {
 	ID          string         `json:"id"`
 	ActorType   string         `json:"actor_type"`
@@ -257,7 +257,7 @@ type AuditEntry struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
-// AuditInput records one action in the audit trail.
+
 type AuditInput struct {
 	MerchantID  string
 	ActorType   string
@@ -268,10 +268,11 @@ type AuditInput struct {
 	Detail      map[string]any
 }
 
-// DashboardSummary holds the payment activity counters. Every value comes from a
-// query over real rows.
+
+
 type DashboardSummary struct {
 	TotalTransactions      int64      `json:"total_transactions"`
+	UniqueCustomers        int64      `json:"unique_customers"`
 	VerifiedPayments       int64      `json:"verified_payments"`
 	PendingPayments        int64      `json:"pending_payments"`
 	RejectedTransactions   int64      `json:"rejected_transactions"`

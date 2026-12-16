@@ -11,10 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"paylix/server/internal/config"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/store"
+	"swippay/server/internal/config"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
 )
 
 const (
@@ -24,10 +24,10 @@ const (
 )
 
 func main() {
-	// Seed only in an explicitly named development environment. A missing or
-	// misspelled PAYLIX_ENV must never fall through to demo credentials.
-	if env := strings.ToLower(strings.TrimSpace(os.Getenv("PAYLIX_ENV"))); env != "development" {
-		log.Fatal("refusing to seed demo data: PAYLIX_ENV must be exactly \"development\"")
+	
+	
+	if env := strings.ToLower(strings.TrimSpace(os.Getenv("SWIPPAY_ENV"))); env != "development" {
+		log.Fatal("refusing to seed demo data: SWIPPAY_ENV must be exactly \"development\"")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -66,8 +66,8 @@ func main() {
 		merchantID).Scan(&deviceID); err != nil {
 		log.Fatal(err)
 	}
-	// Trusted senders live in trusted_senders now. The seed marks its rows as
-	// server_admin demo data so they are clearly not configured by a real phone.
+	
+	
 	for _, sender := range [][2]string{{"bkash", "bKash"}, {"nagad", "Nagad"}} {
 		if _, err := st.Pool().Exec(ctx,
 			`INSERT INTO trusted_senders (merchant_id, device_id, provider, sender_id, source, provider_confidence, note)
@@ -97,8 +97,8 @@ func main() {
 	}
 	for index, item := range transactions {
 		occurredAt := now.Add(time.Duration(-index) * time.Hour)
-		// The fingerprint is built the same way the server builds it, so the demo
-		// rows behave like real ones.
+		
+		
 		fingerprint := fraud.Fingerprint(item.provider, item.provider, item.trx, item.amount, item.sender, occurredAt, item.order)
 		var transactionID string
 		err := st.Pool().QueryRow(ctx,
@@ -119,8 +119,8 @@ func main() {
 				log.Fatal(err)
 			}
 		}
-		// One evidence row and one order per demo payment, so the dashboard has
-		// real rows behind every statistic.
+		
+		
 		if _, err := st.Pool().Exec(ctx,
 			`INSERT INTO sms_evidence (merchant_id, device_id, transaction_id, provider, sender_address,
 			   trx_id, amount_paisa, payer_number, reference, occurred_at, received_at, fingerprint,
@@ -140,8 +140,8 @@ func main() {
 			merchantID, item.order, item.amount, item.state, transactionID); err != nil {
 			log.Fatal(err)
 		}
-		// A verified demo payment also carries the order that claimed it, so the
-		// demo rows are internally consistent.
+		
+		
 		if item.state == store.StateVerified {
 			if _, err := st.Pool().Exec(ctx,
 				`UPDATE transactions SET claimed_order_id = $3, claimed_at = $4
@@ -151,7 +151,7 @@ func main() {
 			}
 		}
 	}
-	// One clearly labelled demo fraud event so the review centre is not empty.
+	
 	demoPayer := "01779469204"
 	if _, err := st.Pool().Exec(ctx,
 		`INSERT INTO fraud_events (merchant_id, kind, severity, risk_score, confidence, provider,

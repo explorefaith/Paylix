@@ -5,12 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/**
- * Internal mail relay. The API host (Render) blocks outbound SMTP ports on its
- * free plan, so the API calls this route over HTTPS with a shared secret and
- * this route talks to the mailbox relay. The route is not a public mail form:
- * without the exact secret it answers 401 and sends nothing.
- */
+
 
 const MAX_BODY = 20_000;
 
@@ -34,8 +29,8 @@ function envelopeAddress(from: string): string {
 }
 
 function encodeSubject(subject: string): string {
-  // Keep plain ASCII subjects as they are; encode anything else as RFC 2047 so
-  // mail clients do not misread Bangla or other non-ASCII text.
+  
+  
   if (/^[\x20-\x7e]*$/.test(subject)) return subject;
   return `=?UTF-8?B?${Buffer.from(subject, "utf8").toString("base64")}?=`;
 }
@@ -112,11 +107,11 @@ class SMTPClient {
 }
 
 async function sendMail(to: string, subject: string, text: string): Promise<void> {
-  const host = process.env.PAYLIX_SMTP_HOST;
-  const port = Number(process.env.PAYLIX_SMTP_PORT ?? "465");
-  const username = process.env.PAYLIX_SMTP_USERNAME ?? "";
-  const password = process.env.PAYLIX_SMTP_PASSWORD ?? "";
-  const from = process.env.PAYLIX_MAIL_FROM;
+  const host = process.env.SWIPPAY_SMTP_HOST;
+  const port = Number(process.env.SWIPPAY_SMTP_PORT ?? "465");
+  const username = process.env.SWIPPAY_SMTP_USERNAME ?? "";
+  const password = process.env.SWIPPAY_SMTP_PASSWORD ?? "";
+  const from = process.env.SWIPPAY_MAIL_FROM;
   if (!host || !from) throw new Error("mail relay is not configured");
   if (port !== 465) {
     throw new Error("Vercel mail relay uses implicit TLS on port 465");
@@ -166,7 +161,7 @@ async function sendMail(to: string, subject: string, text: string): Promise<void
 }
 
 export async function POST(request: Request) {
-  const expected = process.env.PAYLIX_MAIL_SECRET;
+  const expected = process.env.SWIPPAY_MAIL_SECRET;
   const given = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!expected || !given || !secretMatches(given, expected)) {
     return Response.json({ error: "not allowed" }, { status: 401 });

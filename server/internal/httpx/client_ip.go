@@ -8,17 +8,17 @@ import (
 	"strings"
 )
 
-// clientIP is the address used for per-visitor rate limits and the session log.
-//
-// X-Forwarded-For is only read when the socket peer is a configured trusted
-// proxy. Without that rule any caller could pick its own rate-limit bucket by
-// sending a header. The list is read from the right and stops at the first
-// address that is not a trusted proxy, so a client-supplied prefix on the left
-// cannot spoof the answer.
+
+
+
+
+
+
+
 func (s *Server) clientIP(r *http.Request) string {
-	// The web proxy signs the visitor address with a shared secret. This is the
-	// path used by the Vercel deployment, whose serverless egress addresses are
-	// not a stable proxy list. Without the matching secret the header is ignored.
+	
+	
+	
 	if s.cfg.ProxySecret != "" {
 		header := r.Header.Get("X-SwipPay-Proxy-Secret")
 		if subtle.ConstantTimeCompare([]byte(header), []byte(s.cfg.ProxySecret)) == 1 {

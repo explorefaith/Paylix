@@ -5,15 +5,7 @@ import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useDashboardT } from "@/lib/i18n/dashboard";
 
-/**
- * The soft email-verification reminder.
- *
- * Verification is not a gate: the account works, the dashboard works, payments
- * verify. What an unverified inbox costs is the way back in — with no confirmed
- * address there is nowhere to send a reset link — so this is a nudge that can be
- * dismissed and re-sent, not a wall. It disappears the moment the server says the
- * address is proven.
- */
+
 export function VerifyEmailBanner({ onVerified }: { onVerified: () => void }) {
   const t = useDashboardT();
   const [hidden, setHidden] = useState(false);

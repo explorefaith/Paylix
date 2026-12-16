@@ -10,16 +10,16 @@ import (
 )
 
 const (
-	// maxShopLogoBytes is the decoded image limit. It keeps the data URL well
-	// inside the profile request limit while still fitting a normal shop logo.
+	
+	
 	maxShopLogoBytes = 300 << 10
 	maxShopLogoChars = 450000
 	maxProfileBody   = 512 << 10
 )
 
-// normalizeShopLogo validates an image data URL and returns its canonical form.
-// Only PNG, JPEG and WebP are accepted: SVG can carry script, and a remote URL
-// would let a merchant track buyers through the checkout page.
+
+
+
 func normalizeShopLogo(value string) (string, string) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -58,9 +58,9 @@ func normalizeShopLogo(value string) (string, string) {
 	if !valid {
 		return "", "shop logo does not match its image type"
 	}
-	// Reject decompression bombs and absurd sizes before the logo is stored or
-	// served on every checkout read. WebP has no stdlib decoder, so only its
-	// header is checked above; PNG/JPEG get a real dimension check.
+	
+	
+	
 	if mime != "image/webp" {
 		cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
 		if err != nil || format == "" {

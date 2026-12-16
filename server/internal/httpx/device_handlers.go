@@ -6,16 +6,16 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/message"
-	"paylix/server/internal/parser"
+	"swippay/server/internal/message"
+	"swippay/server/internal/parser"
 )
 
-// uploadMessage accepts one SMS claim from a paired device.
-//
-// The device never decides whether a payment is valid. It reports the
-// originating address and the text; the server resolves trust from the address,
-// parses with that provider's parser and decides the state. A message from an
-// address that is not trusted is refused and its text is not stored.
+
+
+
+
+
+
 func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 	device, _ := deviceFrom(r.Context())
 	if !s.allow(r.Context(), "upload:"+device.ID, 120, time.Minute) {
@@ -27,8 +27,8 @@ func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 		SenderID   string `json:"sender_id"`
 		Body       string `json:"body"`
 		ReceivedAt string `json:"received_at"`
-		// The device reports the configuration version the message was matched
-		// against, so the evidence records which configuration produced it.
+		
+		
 		ConfigVersion *int   `json:"config_version"`
 		AppVersion    string `json:"app_version"`
 	}
@@ -60,8 +60,8 @@ func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		receivedAt = parsed.UTC()
 		now := time.Now().UTC()
-		// The phone imports messages already in its inbox when a sender is
-		// trusted, so the past bound has to cover the app's import lookback.
+		
+		
 		if receivedAt.After(now.Add(5*time.Minute)) || receivedAt.Before(now.Add(-s.messageMaxAge())) {
 			writeError(w, http.StatusBadRequest, "received_at is outside the accepted window")
 			return
@@ -80,8 +80,8 @@ func (s *Server) uploadMessage(w http.ResponseWriter, r *http.Request) {
 	receipt, err := s.messages.Receive(r.Context(), device.MerchantID, device.ID, configVersion, provider, senderID, smsBody, receivedAt)
 	if err != nil {
 		if errors.Is(err, message.ErrSenderNotAllowed) {
-			// The rejection is recorded and the reason is returned, so the app can
-			// show why the message was refused. The text was not stored.
+			
+			
 			writeJSON(w, http.StatusUnprocessableEntity, receipt)
 			return
 		}
@@ -100,6 +100,8 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		MonitoringEnabled *bool  `json:"monitoring_enabled"`
 		AppVersion        string `json:"app_version"`
+		Model             string `json:"model"`
+		AndroidVersion    string `json:"android_version"`
 		ConfigVersion     *int   `json:"config_version"`
 	}
 	if err := decodeJSON(w, r, &input); err != nil {
@@ -110,7 +112,7 @@ func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {
 	if input.MonitoringEnabled != nil {
 		monitoring = *input.MonitoringEnabled
 	}
-	if err := s.store.TouchHeartbeat(r.Context(), device.ID, monitoring, input.AppVersion); err != nil {
+	if err := s.store.TouchHeartbeat(r.Context(), device.ID, monitoring, input.AppVersion, input.Model, input.AndroidVersion); err != nil {
 		s.internalError(w, err)
 		return
 	}

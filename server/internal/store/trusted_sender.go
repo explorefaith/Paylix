@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ListTrustedSenders returns every trusted sender for the merchant, newest first.
-//
-// message_count and last_seen_at are derived from the evidence rows the messages
-// actually produced rather than read from the denormalised columns on the row.
-// A counter has to be incremented on every path that stores a message and
-// decremented nowhere, so it drifts; the evidence table is the record. The
-// columns are kept for the schema's sake and are no longer read.
+
+
+
+
+
+
+
 func (s *Store) ListTrustedSenders(ctx context.Context, merchantID string) ([]TrustedSender, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT ts.id::text, ts.provider, ts.sender_id, ts.status, ts.source, ts.provider_confidence,
@@ -47,14 +47,14 @@ func (s *Store) ListTrustedSenders(ctx context.Context, merchantID string) ([]Tr
 	return senders, rows.Err()
 }
 
-// TrustedSendersByAddress returns the active trusted sender rows for one
-// originating address. The address is the only thing that may establish which
-// provider a message came from, so the caller compares the provider it claims
-// against the providers stored here.
-//
-// This is on the message receive path and only reads trust, so it takes the
-// stored counters as they are; use ListTrustedSenders for anything shown to a
-// person.
+
+
+
+
+
+
+
+
 func (s *Store) TrustedSendersByAddress(ctx context.Context, merchantID, address string) ([]TrustedSender, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT ts.id::text, ts.provider, ts.sender_id, ts.status, ts.source, ts.provider_confidence,
@@ -79,8 +79,8 @@ func (s *Store) TrustedSendersByAddress(ctx context.Context, merchantID, address
 	return senders, rows.Err()
 }
 
-// UpsertTrustedSender adds a sender or updates the metadata of an existing one.
-// It reports whether a new row was created.
+
+
 func (s *Store) UpsertTrustedSender(ctx context.Context, merchantID string, input TrustedSenderInput) (TrustedSender, bool, error) {
 	var sender TrustedSender
 	var created bool
@@ -108,7 +108,7 @@ func (s *Store) UpsertTrustedSender(ctx context.Context, merchantID string, inpu
 	return sender, created, nil
 }
 
-// SetTrustedSenderStatus enables or disables one sender without removing it.
+
 func (s *Store) SetTrustedSenderStatus(ctx context.Context, merchantID, id, status string) (TrustedSender, error) {
 	var sender TrustedSender
 	err := s.pool.QueryRow(ctx,
@@ -126,7 +126,7 @@ func (s *Store) SetTrustedSenderStatus(ctx context.Context, merchantID, id, stat
 	return sender, err
 }
 
-// DeleteTrustedSender removes one sender from the trusted list.
+
 func (s *Store) DeleteTrustedSender(ctx context.Context, merchantID, id string) error {
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM trusted_senders WHERE id = $1 AND merchant_id = $2`, id, merchantID)
@@ -139,7 +139,7 @@ func (s *Store) DeleteTrustedSender(ctx context.Context, merchantID, id string) 
 	return nil
 }
 
-// CountTrustedSenders returns the total and the active trusted sender counts.
+
 func (s *Store) CountTrustedSenders(ctx context.Context, merchantID string) (int64, int64, error) {
 	var total, active int64
 	err := s.pool.QueryRow(ctx,
@@ -148,16 +148,16 @@ func (s *Store) CountTrustedSenders(ctx context.Context, merchantID string) (int
 	return total, active, err
 }
 
-// SenderKey identifies one trusted sender by provider and address.
+
 type SenderKey struct {
 	Provider string
 	SenderID string
 }
 
-// DisableTrustedSendersNotIn disables the active senders that this device added
-// and that are not in the keep list. Rows are disabled rather than deleted so
-// the change stays visible in the history. Senders added by a server
-// administrator, and senders added by another device, are left alone.
+
+
+
+
 func (s *Store) DisableTrustedSendersNotIn(ctx context.Context, merchantID, deviceID string, keep []SenderKey) (int64, error) {
 	providers := make([]string, 0, len(keep))
 	senders := make([]string, 0, len(keep))
@@ -179,8 +179,8 @@ func (s *Store) DisableTrustedSendersNotIn(ctx context.Context, merchantID, devi
 	return tag.RowsAffected(), nil
 }
 
-// BumpDeviceConfigVersion increments and returns the device configuration
-// version. Evidence rows record the version that produced them.
+
+
 func (s *Store) BumpDeviceConfigVersion(ctx context.Context, deviceID string) (int, error) {
 	var version int
 	err := s.pool.QueryRow(ctx,
@@ -192,9 +192,9 @@ func (s *Store) BumpDeviceConfigVersion(ctx context.Context, deviceID string) (i
 	return version, err
 }
 
-// BumpDeviceConfigVersionIfNeeded reconciles the configuration version a device
-// reports with the server. The server value wins: a device that reports a lower
-// version is behind, not authoritative. It returns the current version.
+
+
+
 func (s *Store) BumpDeviceConfigVersionIfNeeded(ctx context.Context, deviceID string, reported *int) (int, error) {
 	var version int
 	err := s.pool.QueryRow(ctx,
@@ -208,7 +208,7 @@ func (s *Store) BumpDeviceConfigVersionIfNeeded(ctx context.Context, deviceID st
 	return version, err
 }
 
-// SetDeviceMonitorState updates the monitoring flag mirrored from the phone.
+
 func (s *Store) SetDeviceMonitorState(ctx context.Context, deviceID string, enabled bool, appVersion string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE devices SET monitoring_enabled = $2, app_version = COALESCE(NULLIF($3, ''), app_version)

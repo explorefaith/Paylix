@@ -10,13 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/store"
+	"swippay/server/internal/store"
 )
 
 func TestAdminCommands(t *testing.T) {
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := store.Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestAdminCommands(t *testing.T) {
 		t.Fatalf("member list by merchant id is incomplete: %s", byID)
 	}
 
-	// Verifying each principal marks the right row.
+	
 	if out := exec("verify-email", ownerEmail); !strings.Contains(out, "verified") {
 		t.Fatalf("verify-email output: %s", out)
 	}
@@ -112,7 +112,7 @@ func TestAdminCommands(t *testing.T) {
 		t.Fatalf("member email is not verified: %v, %v", verified, err)
 	}
 
-	// Revoking the member ends only the member's session.
+	
 	memberRevoke := exec("revoke-sessions", memberEmail)
 	if !strings.Contains(memberRevoke, "1 live session") {
 		t.Fatalf("revoke-sessions output: %s", memberRevoke)
@@ -128,7 +128,7 @@ func TestAdminCommands(t *testing.T) {
 		t.Fatalf("revoke-sessions touched the wrong sessions: owner=%v member=%v", ownerRevoked, memberRevoked)
 	}
 
-	// Resetting the owner's second factor must not remove the member's.
+	
 	if out := exec("reset-totp", ownerEmail); !strings.Contains(out, "two-factor removed") {
 		t.Fatalf("reset-totp owner output: %s", out)
 	}
@@ -155,7 +155,7 @@ func TestAdminCommands(t *testing.T) {
 		t.Fatal("resetting the member's two-factor left the enrolment in place")
 	}
 
-	// Every action left an admin audit row.
+	
 	var audits int
 	if err := st.Pool().QueryRow(ctx,
 		`SELECT count(*) FROM audit_logs WHERE merchant_id = $1 AND actor_type = 'admin' AND actor_id = $2

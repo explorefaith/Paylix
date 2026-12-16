@@ -1,7 +1,7 @@
-// Package integration drives the real message and verify services against a real
-// PostgreSQL database. These tests are the closest thing to the scenarios in the
-// brief: a trusted sender, an untrusted lookalike, a duplicate, a restricted
-// payer and a merchant review.
+
+
+
+
 package integration
 
 import (
@@ -15,11 +15,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/message"
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/message"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
 const testMasterKey = "0123456789abcdef0123456789abcdef"
@@ -37,9 +37,9 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := store.Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -83,13 +83,13 @@ func (h *harness) trust(provider, address string) {
 	}
 }
 
-// trxID builds a unique transaction ID for one test, so tests never collide with
-// each other the way two real merchants never share a payment.
+
+
 func (h *harness) trxID(prefix string) string {
 	return prefix + strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", ""))[:10]
 }
 
-// bkashMessage builds a bKash shaped message.
+
 func bkashMessage(trxID, amount, reference string) string {
 	return "You have received Tk " + amount + " from 01700000000. TrxID " + trxID +
 		". Reference: " + reference + ". Your new balance is Tk 500.00."
@@ -140,8 +140,8 @@ func (h *harness) transactionState(trxID string) string {
 	return state
 }
 
-// Scenario 1: a message from a trusted bKash sender is parsed, verified and
-// settles exactly one order.
+
+
 func TestTrustedBkashMessageVerifies(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -171,7 +171,7 @@ func TestTrustedBkashMessageVerifies(t *testing.T) {
 	if h.transactionState(trxID) != store.StateVerified {
 		t.Fatalf("transaction state = %s", h.transactionState(trxID))
 	}
-	// Repeating the same order must return the stored result, not claim again.
+	
 	replay, err := h.verifyPayment("bkash", trxID, "order-8", 125000)
 	if err != nil {
 		t.Fatal(err)
@@ -181,8 +181,8 @@ func TestTrustedBkashMessageVerifies(t *testing.T) {
 	}
 }
 
-// Scenario 2: a trusted Nagad sender, which uses different wording and TrxID
-// markers from bKash.
+
+
 func TestTrustedNagadMessageVerifies(t *testing.T) {
 	h := newHarness(t)
 	h.trust("nagad", "Nagad")
@@ -205,15 +205,15 @@ func TestTrustedNagadMessageVerifies(t *testing.T) {
 	}
 }
 
-// Scenario 3 and 4: a payment looking message from a personal number, and a
-// message that merely mentions a provider in its text, are both refused. Their
-// text is not stored and no transaction is created.
+
+
+
 func TestUntrustedSenderFakePaymentIsRefusedAndNotStored(t *testing.T) {
 	h := newHarness(t)
-	h.trust("bkash", "bKash") // only the real provider address is trusted
+	h.trust("bkash", "bKash") 
 	trxID := h.trxID("DLE")
 
-	// The exact message from the brief, sent from a personal number.
+	
 	fakeBody := "You have received Tk 4,060.00 from 01779469204. Ref leh gorib. Fee Tk 0.00. " +
 		"Balance Tk 4,074.73. TrxID " + trxID + " at 10/12/2026 13:15"
 	receipt, err := h.receive("bkash", "01779469204", fakeBody)
@@ -235,7 +235,7 @@ func TestUntrustedSenderFakePaymentIsRefusedAndNotStored(t *testing.T) {
 	if h.fraudEventsOfKind(fraud.KindUntrustedSender) != 1 {
 		t.Fatal("no untrusted sender fraud event was raised")
 	}
-	// The fabricated TrxID must never verify.
+	
 	response, err := h.verifyPayment("bkash", trxID, "order-fake", 406000)
 	if err != nil {
 		t.Fatal(err)
@@ -245,8 +245,8 @@ func TestUntrustedSenderFakePaymentIsRefusedAndNotStored(t *testing.T) {
 	}
 }
 
-// A message body that claims a different provider than the address is trusted
-// for is refused: the body never decides the provider.
+
+
 func TestProviderIsTakenFromTheAddressNotTheBody(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -264,9 +264,9 @@ func TestProviderIsTakenFromTheAddressNotTheBody(t *testing.T) {
 	}
 }
 
-// Scenario 5 and 19: the same transaction submitted twice is a duplicate, and one
-// transaction can never settle two orders. A plain retry of the identical upload
-// is idempotent, because the phone retries uploads as normal operation.
+
+
+
 func TestDuplicateTransactionIsDetected(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -277,7 +277,7 @@ func TestDuplicateTransactionIsDetected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The phone retrying the identical upload must not look like fraud.
+	
 	retry, err := h.receive("bkash", "bKash", body)
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +295,7 @@ func TestDuplicateTransactionIsDetected(t *testing.T) {
 		t.Fatal("an identical retry was recorded as a duplicate transaction")
 	}
 
-	// Now the same TrxID arrives with different content: a real duplicate claim.
+	
 	changed, err := h.receive("bkash", "bKash", bkashMessage(trxID, "9,999.00", "order-8"))
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +310,7 @@ func TestDuplicateTransactionIsDetected(t *testing.T) {
 		t.Fatalf("a changed duplicate created a second transaction: %d", h.transactions())
 	}
 
-	// A quarantined transaction cannot be verified automatically.
+	
 	blocked, err := h.verifyPayment("bkash", trxID, "order-8", 125000)
 	if err != nil {
 		t.Fatal(err)
@@ -320,7 +320,7 @@ func TestDuplicateTransactionIsDetected(t *testing.T) {
 	}
 }
 
-// One transaction can never settle two orders.
+
 func TestOneTransactionSettlesOneOrder(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -347,7 +347,7 @@ func TestOneTransactionSettlesOneOrder(t *testing.T) {
 	}
 }
 
-// Scenario 6: an amount that does not match the order is never approved.
+
 func TestAmountMismatchIsRejected(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -372,7 +372,7 @@ func TestAmountMismatchIsRejected(t *testing.T) {
 	if order.State != store.StateRejected {
 		t.Fatalf("order state = %s", order.State)
 	}
-	// A later call with the right amount must not silently approve it.
+	
 	again, err := h.verifyPayment("bkash", trxID, "order-8", 125000)
 	if err != nil {
 		t.Fatal(err)
@@ -382,12 +382,12 @@ func TestAmountMismatchIsRejected(t *testing.T) {
 	}
 }
 
-// Scenario 7: the reference inside the SMS no longer decides anything.
-//
-// It used to: verify stored the merchant's order id as the order reference and
-// compared it with the reference the provider wrote, which for a real checkout
-// never agrees, so correct payments were held for review and the payer could be
-// restricted. Now the same message verifies against any order id.
+
+
+
+
+
+
 func TestDifferentReferenceStillVerifies(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -417,7 +417,7 @@ func TestDifferentReferenceStillVerifies(t *testing.T) {
 	}
 }
 
-// Scenario 11: another merchant never sees this merchant's transaction.
+
 func TestMerchantIsolationOnVerify(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -440,9 +440,9 @@ func TestMerchantIsolationOnVerify(t *testing.T) {
 	}
 }
 
-// Scenario 12 and 13: a restricted payer cannot be approved automatically, and a
-// merchant review is the only way through. An approval needs an independent
-// verification reference.
+
+
+
 func TestRestrictedPayerAndMerchantReview(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -469,11 +469,11 @@ func TestRestrictedPayerAndMerchantReview(t *testing.T) {
 		t.Fatal("no restricted identifier event was raised")
 	}
 
-	// An approval without an independent reference is refused.
+	
 	if _, err := h.verify.ReviewOrder(h.ctx, h.merchant.ID, "order-8", "approve", "looks fine", "", "session-1"); err == nil {
 		t.Fatal("an approval without a verification reference was accepted")
 	}
-	// A rejection is always possible.
+	
 	if _, err := h.verify.ReviewOrder(h.ctx, h.merchant.ID, "order-8", "reject", "customer could not prove it", "", "session-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -493,8 +493,8 @@ func TestRestrictedPayerAndMerchantReview(t *testing.T) {
 	}
 }
 
-// An approval with an independent reference verifies the order and lifts the
-// restriction so the customer is not blocked for ever.
+
+
 func TestApprovedReviewVerifiesAndLiftsRestriction(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -531,15 +531,15 @@ func TestApprovedReviewVerifiesAndLiftsRestriction(t *testing.T) {
 	}
 }
 
-// The same payment fingerprint under a different account is a strong reuse
-// signal. The merchant sees the event and can still resolve it by review.
+
+
 func TestCrossMerchantReuseIsFlagged(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
 	trxID := h.trxID("REUSE")
 	body := bkashMessage(trxID, "1,250.00", "order-8")
 
-	// A second merchant receives the identical payment claim.
+	
 	other, err := h.store.CreateMerchant(h.ctx, fmt.Sprintf("reuse-%s@example.test", uuid.NewString()), "hash")
 	if err != nil {
 		t.Fatal(err)
@@ -570,8 +570,8 @@ func TestCrossMerchantReuseIsFlagged(t *testing.T) {
 	}
 }
 
-// Scenario 16 and 20: a message that is not a payment, and a malformed one, are
-// stored as unparsed and can never verify.
+
+
 func TestUnreadableMessagesNeverVerify(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -594,7 +594,7 @@ func TestUnreadableMessagesNeverVerify(t *testing.T) {
 	if h.transactions() != 0 {
 		t.Fatalf("unreadable messages created transactions: %d", h.transactions())
 	}
-	// The text is retained encrypted for review, and nothing verifies.
+	
 	if h.messagesStored() != 2 {
 		t.Fatalf("unparsed messages were not retained for review: %d", h.messagesStored())
 	}
@@ -607,7 +607,7 @@ func TestUnreadableMessagesNeverVerify(t *testing.T) {
 	}
 }
 
-// The raw SMS text must be ciphertext at rest, never readable in the column.
+
 func TestRawMessageIsEncryptedAtRest(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -635,8 +635,8 @@ func TestRawMessageIsEncryptedAtRest(t *testing.T) {
 	}
 }
 
-// Scenario 18: a trusted sender change bumps the device configuration version, so
-// evidence can be tied to the configuration that produced it.
+
+
 func TestConfigurationChangeBumpsVersion(t *testing.T) {
 	h := newHarness(t)
 	before := h.device.ConfigVersion
@@ -651,7 +651,7 @@ func TestConfigurationChangeBumpsVersion(t *testing.T) {
 	if device.ConfigVersion != before+1 {
 		t.Fatalf("config version = %d, want %d", device.ConfigVersion, before+1)
 	}
-	// A device that reports a stale version does not lower the server's value.
+	
 	stale := 1
 	version, err := h.store.BumpDeviceConfigVersionIfNeeded(h.ctx, h.device.ID, &stale)
 	if err != nil {
@@ -662,7 +662,7 @@ func TestConfigurationChangeBumpsVersion(t *testing.T) {
 	}
 }
 
-// Evidence records the configuration version the device reported.
+
 func TestEvidenceRecordsDeviceConfiguration(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -687,9 +687,9 @@ func TestEvidenceRecordsDeviceConfiguration(t *testing.T) {
 	}
 }
 
-// Scenario 14 and 15 - the server side of a sender that is switched off. A
-// disabled sender must stop being trusted, because the server is the only judge
-// of trust.
+
+
+
 func TestDisabledSenderStopsTrust(t *testing.T) {
 	h := newHarness(t)
 	h.trust("bkash", "bKash")
@@ -709,7 +709,7 @@ func TestDisabledSenderStopsTrust(t *testing.T) {
 	}
 }
 
-// A provider that is not enabled must not be processed at all.
+
 func TestDisabledProviderIsRefused(t *testing.T) {
 	h := newHarness(t)
 	h.trust("rocket", "Rocket")

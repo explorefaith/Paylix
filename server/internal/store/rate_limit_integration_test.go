@@ -9,12 +9,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// The rate limit is a database counter: two processes on the same database
-// share it, and a restart does not reset it.
+
+
 func TestRateLimitIsSharedAndPersistent(t *testing.T) {
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestRateLimitIsSharedAndPersistent(t *testing.T) {
 		t.Fatalf("third request should be refused across pools: allowed=%v err=%v", allowed, err)
 	}
 
-	// A fresh pool, standing in for an API restart, still sees the counter.
+	
 	first.Close()
 	second.Close()
 	restarted, err := Open(ctx, databaseURL)

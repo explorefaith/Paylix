@@ -15,16 +15,16 @@ import (
 	"crypto/tls"
 	"fmt"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
 var backoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
 
-// maxAttempts matches the attempt cap in the queue query (store/webhook.go), so
-// a delivery marked as given up here is one the worker would never pick up again
-// anyway. A delivery that failed for a reason retrying cannot fix is finished
-// with this count rather than left due for ever.
+
+
+
+
 const maxAttempts = 5
 
 type Service struct {
@@ -47,8 +47,8 @@ func NewService(st *store.Store, encryptor *crypto.Encryptor, allowHTTP bool) *S
 			return dialer.DialContext(ctx, network, safe)
 		},
 		TLSHandshakeTimeout: 5 * time.Second,
-		// A webhook carries payment data to a URL a merchant typed. There is no
-		// reason to accept an old TLS version for that, and every reason not to.
+		
+		
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 	return &Service{
@@ -82,12 +82,12 @@ func (s *Service) Get(ctx context.Context, merchantID string) (store.Webhook, er
 	return s.store.GetWebhook(ctx, merchantID)
 }
 
-// List returns every endpoint of a merchant.
+
 func (s *Service) List(ctx context.Context, merchantID string) ([]store.Webhook, error) {
 	return s.store.ListWebhooks(ctx, merchantID)
 }
 
-// Create adds a new endpoint with its own secret. The secret is returned once.
+
 func (s *Service) Create(ctx context.Context, merchantID, name, rawURL string, active bool) (store.Webhook, string, error) {
 	if err := ValidateURL(rawURL, s.allowHTTP); err != nil {
 		return store.Webhook{}, "", err
@@ -103,7 +103,7 @@ func (s *Service) Create(ctx context.Context, merchantID, name, rawURL string, a
 	return hook, secret, nil
 }
 
-// Update changes one endpoint without touching its secret.
+
 func (s *Service) Update(ctx context.Context, merchantID, id, name, rawURL string, active bool) (store.Webhook, error) {
 	if err := ValidateURL(rawURL, s.allowHTTP); err != nil {
 		return store.Webhook{}, err
@@ -111,12 +111,12 @@ func (s *Service) Update(ctx context.Context, merchantID, id, name, rawURL strin
 	return s.store.UpdateWebhook(ctx, merchantID, id, name, rawURL, active)
 }
 
-// Delete removes one endpoint and its delivery log.
+
 func (s *Service) Delete(ctx context.Context, merchantID, id string) error {
 	return s.store.DeleteWebhook(ctx, merchantID, id)
 }
 
-// RotateByID replaces one endpoint's signing secret.
+
 func (s *Service) RotateByID(ctx context.Context, merchantID, id string) (string, error) {
 	secret, encrypted, err := s.newSecret()
 	if err != nil {
@@ -185,9 +185,9 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// LastTick is the end of the last successful queue pass. A zero time means the
-// worker has not completed a pass yet; /health reports it so a stopped worker is
-// visible before deliveries back up.
+
+
+
 func (s *Service) LastTick() time.Time {
 	ns := s.lastTick.Load()
 	if ns == 0 {
@@ -209,18 +209,18 @@ func (s *Service) process(ctx context.Context) {
 }
 
 func (s *Service) deliver(ctx context.Context, delivery store.Delivery) {
-	// A dead end must be recorded as one. Returning without finishing the row
-	// leaves it due, so the worker retries it every tick for ever and the queue
-	// fills with deliveries that can never succeed.
+	
+	
+	
 	giveUp := func(reason string) {
 		log.Printf("webhook %s cannot be delivered: %s", delivery.ID, reason)
 		if err := s.store.FinishDelivery(ctx, delivery.ID, 0, maxAttempts, time.Time{}, false); err != nil {
 			log.Printf("webhook finish: %v", err)
 		}
 	}
-	// The stored URL was checked when it was saved, but it is read back from the
-	// database and could have been changed there. This is the last point before
-	// the request leaves the process, so the same rule is applied again.
+	
+	
+	
 	if err := ValidateURL(delivery.URL, s.allowHTTP); err != nil {
 		giveUp(fmt.Sprintf("stored URL is no longer allowed: %v", err))
 		return

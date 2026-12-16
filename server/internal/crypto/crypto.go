@@ -26,9 +26,9 @@ const (
 
 var ErrInvalidCiphertext = errors.New("invalid ciphertext")
 
-// Encryptor holds the current encryption key first and any previous key after
-// it. New values are always written with the current key; Decrypt tries each
-// key in turn, which is what lets a key be rotated without downtime.
+
+
+
 type Encryptor struct {
 	aeads []cipher.AEAD
 }
@@ -142,10 +142,10 @@ func HMACHex(key []byte, message []byte) string {
 	return fmt.Sprintf("%x", mac.Sum(nil))
 }
 
-// HashedIdentifier derives a keyed, stable hash for a sensitive identifier such
-// as a payer phone number. The master key is the HMAC key, so a database dump
-// alone cannot be brute forced back to the small space of phone numbers, and
-// the same number hashes differently under each scope (merchant).
+
+
+
+
 func HashedIdentifier(key []byte, scope, value string) string {
 	return HMACHex(key, []byte("identifier:"+scope+":"+value))
 }

@@ -5,48 +5,58 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrInvalidCursor means a caller's paging cursor could not be decoded. The
-// handler turns it into a 400 rather than silently starting from the first page.
+
+
 var ErrInvalidCursor = errors.New("invalid cursor")
 
-// ListQuery is the shared shape of a paginated list request.
+
 type ListQuery struct {
 	Limit  int
 	Cursor *ListCursor
 	Search string
 	From   *time.Time
 	To     *time.Time
-	// Oldest flips the order from newest first to oldest first.
+	
 	Oldest bool
+	
+	Sort string
+	
+	RiskLevel string
+	
+	Page int
 }
 
-// ListCursor is a keyset position: the ordering value and the id that breaks ties.
-// It is opaque on the wire so the panel does not have to know the ordering.
+
+
 type ListCursor struct {
 	At time.Time
 	ID string
 }
 
-// ListMeta tells a panel whether to ask for more and how many rows match in
-// total, so it can show "1-50 of 312".
+
+
 type ListMeta struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 	HasMore    bool   `json:"has_more"`
 	Total      int64  `json:"total"`
+	Page       int    `json:"page,omitempty"`
+	PageSize   int    `json:"page_size,omitempty"`
+	TotalPages int    `json:"total_pages,omitempty"`
 }
 
-// EncodeCursor renders a position as an opaque token.
+
 func EncodeCursor(at time.Time, id string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(at.UTC().Format(time.RFC3339Nano) + "|" + id))
 }
 
-// DecodeCursor parses an opaque token. An empty token means "first page".
+
 func DecodeCursor(value string) (*ListCursor, error) {
 	if value == "" {
 		return nil, nil
@@ -66,10 +76,10 @@ func DecodeCursor(value string) (*ListCursor, error) {
 	return &ListCursor{At: at, ID: parts[1]}, nil
 }
 
-// pageFilter builds the shared WHERE fragment for search, a date range and the
-// cursor. Arguments are numbered from argStart+1, so the caller can put its own
-// merchant and filter arguments first. The ordering column and id column are
-// passed in because a table may order by a column other than created_at.
+
+
+
+
 func pageFilter(q ListQuery, orderColumn, idColumn string, argStart int, searchColumns []string) (string, []any) {
 	args := make([]any, 0, len(searchColumns)+4)
 	next := func(value any) string {
@@ -88,7 +98,7 @@ func pageFilter(q ListQuery, orderColumn, idColumn string, argStart int, searchC
 		clauses = append(clauses, orderColumn+" >= "+next(q.From.UTC()))
 	}
 	if q.To != nil {
-		// The upper bound is exclusive, so `to` includes that whole day.
+		
 		clauses = append(clauses, orderColumn+" < "+next(q.To.UTC().AddDate(0, 0, 1)))
 	}
 	if q.Cursor != nil {
@@ -103,9 +113,9 @@ func pageFilter(q ListQuery, orderColumn, idColumn string, argStart int, searchC
 	return strings.Join(clauses, " AND "), args
 }
 
-// paginate runs a keyset page plus a matching count. `from` is a trusted FROM
-// expression written in this package, never user input. It fetches one extra row
-// to learn whether another page exists.
+
+
+
 func paginate[T any](
 	ctx context.Context,
 	s *Store,
@@ -125,7 +135,7 @@ func paginate[T any](
 		limit = 100
 	}
 
-	// Count with the same filters but without the cursor.
+	
 	countWhere := baseWhere
 	countArgs := append([]any{}, baseArgs...)
 	countFilter, countFilterArgs := pageFilter(ListQuery{Search: q.Search, From: q.From, To: q.To},
@@ -178,8 +188,8 @@ func paginate[T any](
 		items = items[:limit]
 		meta.HasMore = true
 	}
-	// The cursor points at the last returned row, so the next page continues
-	// exactly after it.
+	
+	
 	if meta.HasMore && len(items) > 0 {
 		at, id := cursor(items[len(items)-1])
 		meta.NextCursor = EncodeCursor(at, id)
@@ -187,32 +197,230 @@ func paginate[T any](
 	return items, meta, nil
 }
 
-// ListTransactionsPage returns one page of transactions with search, a date
-// range, sorting and a total count.
-func (s *Store) ListTransactionsPage(ctx context.Context, merchantID, state, provider string, q ListQuery) ([]Transaction, ListMeta, error) {
-	clauses := []string{"merchant_id = $1"}
-	args := []any{merchantID}
-	if state != "" {
-		args = append(args, state)
-		clauses = append(clauses, fmt.Sprintf("state = $%d", len(args)))
-	}
-	if provider != "" {
-		args = append(args, provider)
-		clauses = append(clauses, fmt.Sprintf("provider = $%d", len(args)))
-	}
-	return paginate(ctx, s, "transactions", transactionColumns, "created_at", "id",
-		strings.Join(clauses, " AND "), args,
-		[]string{"trx_id", "reference", "sender_number", "claimed_order_id"},
-		func(rows pgx.Rows) (Transaction, error) {
-			var item Transaction
-			err := rows.Scan(transactionScanTargets(&item)...)
-			return item, err
-		},
-		func(item Transaction) (time.Time, string) { return item.CreatedAt, item.ID }, q)
+
+
+var transactionSorts = map[string]struct{ column, direction string }{
+	"":              {"occurred_at", "DESC"},
+	"newest":        {"occurred_at", "DESC"},
+	"oldest":        {"occurred_at", "ASC"},
+	"amount_desc":   {"amount_paisa", "DESC"},
+	"amount_asc":    {"amount_paisa", "ASC"},
+	"provider_asc":  {"provider", "ASC"},
+	"provider_desc": {"provider", "DESC"},
+	"status_asc":    {"state", "ASC"},
+	"status_desc":   {"state", "DESC"},
+	"risk_desc":     {"risk_score", "DESC"},
+	"risk_asc":      {"risk_score", "ASC"},
 }
 
-// ListOrdersPage returns one page of orders. Orders are ordered by updated_at,
-// because the review queue is about what changed most recently.
+func transactionSort(q ListQuery) (column, direction string, dateSort bool) {
+	spec, ok := transactionSorts[q.Sort]
+	if !ok {
+		spec = transactionSorts[""]
+	}
+	return spec.column, spec.direction, spec.column == "occurred_at"
+}
+
+
+
+func searchAmountPaisa(search string) (int64, bool) {
+	value := strings.TrimSpace(search)
+	value = strings.TrimPrefix(value, "৳")
+	lower := strings.ToLower(value)
+	for _, prefix := range []string{"bdt", "tk"} {
+		if strings.HasPrefix(lower, prefix) {
+			value = strings.TrimSpace(value[len(prefix):])
+			break
+		}
+	}
+	value = strings.ReplaceAll(value, ",", "")
+	if value == "" {
+		return 0, false
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) > 2 || parts[0] == "" {
+		return 0, false
+	}
+	taka, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || taka < 0 || taka > (1<<62)/100 {
+		return 0, false
+	}
+	paisa := int64(0)
+	if len(parts) == 2 {
+		frac := parts[1]
+		if len(frac) == 0 || len(frac) > 2 {
+			return 0, false
+		}
+		for _, r := range frac {
+			if r < '0' || r > '9' {
+				return 0, false
+			}
+		}
+		if len(frac) == 1 {
+			frac += "0"
+		}
+		paisa, err = strconv.ParseInt(frac, 10, 64)
+		if err != nil {
+			return 0, false
+		}
+	}
+	for _, r := range parts[0] {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	return taka*100 + paisa, true
+}
+
+
+
+
+
+func (s *Store) ListTransactionsPage(ctx context.Context, merchantID, state, provider string, q ListQuery) ([]Transaction, ListMeta, error) {
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	clauses := []string{"transactions.merchant_id = $1"}
+	args := []any{merchantID}
+	add := func(value any) string {
+		args = append(args, value)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	if state == "RECEIVED" {
+		clauses = append(clauses, "transactions.state IN ('PENDING', 'SMS_RECEIVED', 'VALIDATION_PENDING', 'PROVISIONAL_MATCH')")
+	} else if state == "DUPLICATE" {
+		clauses = append(clauses, "transactions.state = 'FRAUD_SUSPECTED' AND EXISTS (SELECT 1 FROM fraud_events fe WHERE fe.merchant_id = transactions.merchant_id AND fe.transaction_id = transactions.id AND fe.kind = 'duplicate_transaction')")
+	} else if state != "" {
+		clauses = append(clauses, "transactions.state = "+add(state))
+	}
+	if provider != "" {
+		clauses = append(clauses, "transactions.provider = "+add(provider))
+	}
+	if q.RiskLevel != "" {
+		clauses = append(clauses, "transactions.risk_level = "+add(q.RiskLevel))
+	}
+	if q.Search != "" {
+		like := "%" + q.Search + "%"
+		placeholder := add(like)
+		matches := []string{
+			"transactions.trx_id ILIKE " + placeholder,
+			"transactions.reference ILIKE " + placeholder,
+			"transactions.sender_number ILIKE " + placeholder,
+			"transactions.claimed_order_id ILIKE " + placeholder,
+			"transactions.provider ILIKE " + placeholder,
+			"EXISTS (SELECT 1 FROM payment_orders po WHERE po.merchant_id = transactions.merchant_id AND po.matched_transaction_id = transactions.id AND po.order_id ILIKE " + placeholder + ")",
+		}
+		if amount, ok := searchAmountPaisa(q.Search); ok {
+			matches = append(matches, "transactions.amount_paisa = "+add(amount))
+		}
+		clauses = append(clauses, "("+strings.Join(matches, " OR ")+")")
+	}
+	if q.From != nil {
+		clauses = append(clauses, "transactions.occurred_at >= "+add(q.From.UTC()))
+	}
+	if q.To != nil {
+		clauses = append(clauses, "transactions.occurred_at < "+add(q.To.UTC().AddDate(0, 0, 1)))
+	}
+	baseWhere := strings.Join(clauses, " AND ")
+	baseArgs := append([]any{}, args...)
+
+	var total int64
+	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM transactions WHERE "+baseWhere, baseArgs...).Scan(&total); err != nil {
+		return nil, ListMeta{}, err
+	}
+
+	column, direction, dateSort := transactionSort(q)
+	pageMode := q.Page > 0
+	where := baseWhere
+	queryArgs := append([]any{}, baseArgs...)
+	order := column + " " + direction
+	if dateSort {
+		order += ", transactions.id " + direction
+	} else {
+		order += ", transactions.occurred_at DESC, transactions.id DESC"
+	}
+	if !pageMode && q.Cursor != nil {
+		if !dateSort {
+			return nil, ListMeta{}, ErrInvalidCursor
+		}
+		operator := "<"
+		if direction == "ASC" {
+			operator = ">"
+		}
+		atArg := addTo(&queryArgs, q.Cursor.At.UTC())
+		idArg := addTo(&queryArgs, q.Cursor.ID)
+		where += fmt.Sprintf(" AND (transactions.occurred_at, transactions.id) %s (%s, %s)", operator, atArg, idArg)
+	}
+
+	sqlLimit := limit
+	offset := 0
+	if pageMode {
+		offset = (q.Page - 1) * limit
+	} else {
+		sqlLimit = limit + 1
+	}
+	limitArg := addTo(&queryArgs, sqlLimit)
+	query := "SELECT " + transactionColumns + " FROM transactions WHERE " + where +
+		" ORDER BY " + order + " LIMIT " + limitArg
+	if pageMode {
+		query += " OFFSET " + addTo(&queryArgs, offset)
+	}
+
+	rows, err := s.pool.Query(ctx, query, queryArgs...)
+	if err != nil {
+		return nil, ListMeta{}, err
+	}
+	defer rows.Close()
+
+	items := make([]Transaction, 0, limit)
+	for rows.Next() {
+		var item Transaction
+		if err := rows.Scan(transactionScanTargets(&item)...); err != nil {
+			return nil, ListMeta{}, err
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, ListMeta{}, err
+	}
+
+	meta := ListMeta{Total: total, PageSize: limit}
+	if pageMode {
+		meta.Page = q.Page
+		meta.TotalPages = int((total + int64(limit) - 1) / int64(limit))
+		meta.HasMore = int64(q.Page*limit) < total
+	} else if !dateSort {
+		meta.Page = 1
+		meta.TotalPages = int((total + int64(limit) - 1) / int64(limit))
+		meta.HasMore = int64(limit) < total
+		if len(items) > limit {
+			items = items[:limit]
+		}
+	} else {
+		if len(items) > limit {
+			items = items[:limit]
+			meta.HasMore = true
+		}
+		if meta.HasMore && len(items) > 0 {
+			last := items[len(items)-1]
+			meta.NextCursor = EncodeCursor(last.OccurredAt, last.ID)
+		}
+	}
+	return items, meta, nil
+}
+
+func addTo(args *[]any, value any) string {
+	*args = append(*args, value)
+	return fmt.Sprintf("$%d", len(*args))
+}
+
+
+
 func (s *Store) ListOrdersPage(ctx context.Context, merchantID, state string, q ListQuery) ([]PaymentOrder, ListMeta, error) {
 	clauses := []string{"merchant_id = $1"}
 	args := []any{merchantID}

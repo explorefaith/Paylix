@@ -303,7 +303,7 @@ and nothing here replaces it.
 - **Legal review is incomplete.** The policy is a draft. The service model, provider terms, data
   processing and liability need a Bangladesh-qualified lawyer.
 - **Trusted proxies must be configured behind a reverse proxy.** When the API sits behind a proxy,
-  set `PAYLIX_TRUSTED_PROXIES` to the proxy addresses. Without it every request looks like it came
+  set `swippay_TRUSTED_PROXIES` to the proxy addresses. Without it every request looks like it came
   from the proxy, so per-IP limits share one bucket. The API never trusts forwarding headers from an
   address outside that list.
 - **The shared rate limiter needs a database.** When `SharedRateLimits` is on (normal server
@@ -350,7 +350,7 @@ and nothing here replaces it.
   environment because the PostgreSQL client tools are absent here. Wire them to a schedule and
   storage you trust before launch.
 - **Master-key rotation has a known caveat.** `cmd/rekey` rewrites encrypted columns while
-  `PAYLIX_MASTER_KEY_PREVIOUS` is set, but identifier hashes in `restricted_identifiers` stay keyed
+  `swippay_MASTER_KEY_PREVIOUS` is set, but identifier hashes in `restricted_identifiers` stay keyed
   by the old key. Existing restrictions stop matching after rotation; review them first. Webhook
   secrets rotate per endpoint from the dashboard.
 - **There is no external uptime alerting yet.** `/health` reports database and worker ticks, but
@@ -359,11 +359,11 @@ and nothing here replaces it.
 
 ## Deployment hardening checklist
 
-1. Set `PAYLIX_ENV=production`, `PAYLIX_COOKIE_SECURE=true`, HTTPS everywhere, and a new master key.
+1. Set `swippay_ENV=production`, `swippay_COOKIE_SECURE=true`, HTTPS everywhere, and a new master key.
 2. Use a private network for PostgreSQL, TLS to the database, least-privilege credentials and tested
    backups.
 3. Use the PostgreSQL rate limiter (the default at server startup) and add edge DDoS protection.
-4. Put the API behind a TLS reverse proxy, set `PAYLIX_TRUSTED_PROXIES` to its address, and make the
+4. Put the API behind a TLS reverse proxy, set `swippay_TRUSTED_PROXIES` to its address, and make the
    proxy strip and rewrite forwarding headers.
 5. Keep the nonce CSP in place. If a new inline script is added, give it the request nonce.
 6. Run a separate security audit, including the Android app and the webhook worker.
@@ -383,11 +383,11 @@ through https://github.com/explorearafat.
   and checked in one atomic upsert, so several API instances count together and a restart does not
   reset a limit. Old windows are deleted by the daily retention job. A small in-memory limiter stays
   for unit tests with no database.
-- **Client IP comes from a trusted proxy only.** `PAYLIX_TRUSTED_PROXIES` is a comma-separated list
+- **Client IP comes from a trusted proxy only.** `swippay_TRUSTED_PROXIES` is a comma-separated list
   of proxy addresses or CIDRs. A forwarded address is read only when the direct connection is on that
   list; otherwise the socket address is used, so a client cannot choose its rate-limit bucket.
 - **The web cookie path has a nonce CSP.** See Transport above.
-- **Master keys can rotate.** `PAYLIX_MASTER_KEY_PREVIOUS` lets the API decrypt old ciphertext while
+- **Master keys can rotate.** `swippay_MASTER_KEY_PREVIOUS` lets the API decrypt old ciphertext while
   `cmd/rekey` rewrites devices, messages, webhooks and TOTP credentials and verifies them. Only two
   keys are accepted at once. The identifier-hash caveat is in `docs/decisions.md` and
   `docs/setup.md`.

@@ -1,7 +1,7 @@
-//! Android JNI bridge. Kotlin object `bd.paylix.app.RustCore`
-//! declares external functions; the JVM looks them up by the
-//! JNI name `Java_bd_paylix_app_RustCore_<method>`.
-//! That is why these symbols must use JNI names, not plain C names.
+
+
+
+
 
 use std::ffi::{c_char, CStr, CString};
 use std::os::raw::{c_uchar, c_void};
@@ -10,10 +10,10 @@ type JNIEnv = c_void;
 type JString = *const c_void;
 type JObject = *const c_void;
 
-// JNINativeInterface vtable indices (verified against NDK jni.h):
-//   0..=2 reserved, ExceptionOccurred=15, ExceptionClear=17,
-//   DeleteLocalRef=23, NewStringUTF=167, GetStringUTFChars=169,
-//   ReleaseStringUTFChars=170.
+
+
+
+
 type FnGet = unsafe extern "C" fn(*mut JNIEnv, *const c_void, *mut c_void) -> *const c_char;
 type FnNew = unsafe extern "C" fn(*mut JNIEnv, *const c_char) -> *mut c_void;
 type FnRelease = unsafe extern "C" fn(*mut JNIEnv, *const c_void, *const c_char, c_uchar) -> ();
@@ -75,7 +75,7 @@ fn to_jstring(env: *mut JNIEnv, value: &str) -> *mut c_void {
 }
 
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixPing(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayPing(
     env: *mut JNIEnv,
     _this: JObject,
 ) -> JString {
@@ -83,7 +83,7 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixPing(
 }
 
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParse(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayParse(
     env: *mut JNIEnv,
     _this: JObject,
     body: JString,
@@ -94,11 +94,11 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParse(
     to_jstring(env, &json)
 }
 
-/// Provider aware parse. The provider comes from the trusted sender record on
-/// the phone, so the rules used for a message are the ones for the address the
-/// message actually arrived from.
+
+
+
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParseProvider(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayParseProvider(
     env: *mut JNIEnv,
     _this: JObject,
     provider: JString,
@@ -110,7 +110,7 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixParseProvider(
 }
 
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixUpload(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayUpload(
     env: *mut JNIEnv,
     _this: JObject,
     settings_json: JString,
@@ -138,7 +138,7 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixUpload(
 }
 
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixHeartbeat(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayHeartbeat(
     env: *mut JNIEnv,
     _this: JObject,
     settings_json: JString,
@@ -156,7 +156,7 @@ pub extern "C" fn Java_bd_paylix_app_RustCore_paylixHeartbeat(
 }
 
 #[no_mangle]
-pub extern "C" fn Java_bd_paylix_app_RustCore_paylixPair(
+pub extern "C" fn Java_bd_swippay_app_RustCore_swippayPair(
     env: *mut JNIEnv,
     _this: JObject,
     server_url: JString,

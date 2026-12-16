@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"paylix/server/internal/store"
+	"swippay/server/internal/store"
 )
 
 type contextKey int

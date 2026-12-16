@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Headless frame renderer: drives Chromium via CDP, seeks the reel timeline,
-// captures 1080x1920 PNG frames. Usage: node render.mjs <t0> <t1> <fps> <outdir> [quality]
+
+
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -62,7 +62,7 @@ try {
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1920, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: 'file://' + path.join(here, 'reel.html') });
-  // wait for timeline API
+  
   for (let i = 0; i < 80; i++) {
     const r = await send('Runtime.evaluate', { expression: 'typeof window.__setTime', returnByValue: true });
     if (r?.result?.value === 'function') break;

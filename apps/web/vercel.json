@@ -10,7 +10,7 @@
       "permanent": false
     },
     {
-      "source": "/download/paylix.apk",
+      "source": "/download/swippay.apk",
       "destination": "https://github.com/explorefaith/SwipPay/releases/latest/download/swippay.apk",
       "permanent": false
     }

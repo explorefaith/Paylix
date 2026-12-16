@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ListProviders returns the provider catalog. Disabled providers are included so
-// the dashboard can show that a provider exists but is switched off.
+
+
 func (s *Store) ListProviders(ctx context.Context) ([]ProviderInfo, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT provider, display_name, enabled, sender_addresses, parser_version,
@@ -31,8 +31,8 @@ func (s *Store) ListProviders(ctx context.Context) ([]ProviderInfo, error) {
 	return providers, rows.Err()
 }
 
-// ProvidersByAddress returns the catalog entries whose known sender addresses
-// include this originating address. It matches on the real address only.
+
+
 func (s *Store) ProvidersByAddress(ctx context.Context, address string) ([]string, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT provider FROM provider_catalog
@@ -55,7 +55,7 @@ func (s *Store) ProvidersByAddress(ctx context.Context, address string) ([]strin
 	return providers, rows.Err()
 }
 
-// GetProvider returns one catalog entry.
+
 func (s *Store) GetProvider(ctx context.Context, provider string) (ProviderInfo, error) {
 	var info ProviderInfo
 	err := s.pool.QueryRow(ctx,
@@ -70,9 +70,9 @@ func (s *Store) GetProvider(ctx context.Context, provider string) (ProviderInfo,
 	return info, err
 }
 
-// ProviderEnabled reports whether a provider is present and enabled. An unknown
-// provider is not enabled, which keeps an unconfigured provider from being
-// processed at all.
+
+
+
 func (s *Store) ProviderEnabled(ctx context.Context, provider string) (bool, error) {
 	var enabled bool
 	err := s.pool.QueryRow(ctx,

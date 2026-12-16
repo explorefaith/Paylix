@@ -1,30 +1,4 @@
-/*! SwipPay hosted checkout — embed snippet.
- *
- * A merchant pastes one script tag and a few lines:
- *
- *   <script src="https://swippay.example/swippay.js"></script>
- *   <button onclick="SwipPayCheckout.open({ key: 'pk_...', amount: 125000, orderId: 'A-1021' })">
- *     Pay ৳1,250.00
- *   </button>
- *
- * `amount` is in paisa — ৳1,250.00 is 125000 — and `orderId` is the shop's own
- * reference, which the buyer sees on the receipt. The amount is stored against
- * the order by the server, so the browser can never ask for a cheaper payment
- * than the shop quoted; a page that has been edited still settles the price the
- * shop asked for or nothing at all.
- *
- * `key` is a publishable key (`pk_`), which may only open a checkout session. To
- * keep even that off the page, create the session from your own server with the
- * same key and pass the link it returns:
- *
- *   SwipPayCheckout.open({ url: session.checkout_url })
- *
- * Either way the checkout runs in its own frame or window, and the page learns
- * the outcome through onResult. Nothing else on the page is touched.
- *
- * The page needs to allow this: a Content-Security-Policy on your shop has to
- * include `script-src https://swippay.example` and `frame-src https://swippay.example`.
- */
+
 (function () {
   "use strict";
 
@@ -36,7 +10,7 @@
     origin = window.location.origin;
   }
 
-  /** Matches the checkout page: long enough to read the confirmation. */
+  
   var CLOSE_DELAY_MS = 3500;
 
   function fail(options, message) {
@@ -84,14 +58,13 @@
     });
   }
 
-  /** The token inside a checkout link, so a message can be matched to it. */
+  
   function tokenOf(url) {
     var match = /\/checkout\/([^/?#]+)/.exec(url);
     return match ? match[1] : "";
   }
 
-  /* The modal is built with inline styles so that a shop does not have to adopt
-     SwipPay's CSS to sell through it. */
+  
   var OVERLAY_STYLE = [
     "position:fixed",
     "inset:0",
@@ -158,7 +131,7 @@
         try {
           popup.close();
         } catch {
-          /* A browser may refuse to close a window it did not open; the buyer can. */
+          
         }
       }
       if (typeof options.onClose === "function") options.onClose();
@@ -171,9 +144,9 @@
     function onMessage(event) {
       if (event.origin !== origin) return;
       var data = event.data;
-      // The token proves this message belongs to the checkout this call opened,
-      // not to another one running on the same page.
-      if (!data || data.type !== "paylix:checkout") return;
+      
+      
+      if (!data || data.type !== "swippay:checkout") return;
       if (token && data.token !== token) return;
       if (data.event !== "result") return;
       if (typeof options.onResult === "function") options.onResult(data);
@@ -224,8 +197,8 @@
           "width=460,height=720,menubar=no,toolbar=no,location=no,status=no",
         );
       }
-      // A blocked popup, or the default mode, falls back to the modal rather
-      // than losing the sale.
+      
+      
       if (!popup) showModal(url);
 
       if (typeof options.onOpen === "function") options.onOpen({ url: url, token: token });

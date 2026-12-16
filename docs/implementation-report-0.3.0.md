@@ -35,7 +35,7 @@ amount rule, the payer rule, the reference rule and the timestamp rules, and dif
 rule: bKash `Trx ID`/`TrxID` (`^[A-Z0-9]{8,20}$`), Nagad and Rocket `Txn ID`/`TxnID`/`Trx ID`/
 `Transaction ID` (`^[A-Z0-9]{6,24}$`). One provider's wording is no longer accepted for another.
 Explicit errors: `ErrUnknownProvider`, `ErrSensitive`, `ErrNotReceived`, `ErrUnrecognized`,
-`ErrAmountOutOfRange`. The Rust core mirrors the split and exposes `paylixParse(provider, body)`
+`ErrAmountOutOfRange`. The Rust core mirrors the split and exposes `swippayParse(provider, body)`
 (the old signature is kept as a wrapper).
 
 ### 4. Trust, device API and audit
@@ -140,7 +140,7 @@ record for the originating address. `SwipPayPalette` moved to the same warm-neut
 |---|---|---|
 | Go format + vet | `gofmt -l .`, `go vet ./...` | clean |
 | Go unit tests | `go test ./...` | pass (all packages) |
-| DB integration tests | `PAYLIX_TEST_DATABASE_URL=… go test ./internal/store ./internal/integration -count=1` | pass |
+| DB integration tests | `swippay_TEST_DATABASE_URL=… go test ./internal/store ./internal/integration -count=1` | pass |
 | End-to-end | `node scripts/e2e.mjs` | **27/27 scenarios, two consecutive runs** |
 | Rust core | `cargo test` | 13 pass |
 | Web lint + build | `npm run lint`, `npm run build` | clean |

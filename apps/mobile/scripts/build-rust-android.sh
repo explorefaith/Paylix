@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
-# Build the Rust core for all Android ABIs and copy the .so files into
-# android/app/src/main/jniLibs/<abi>/ so Gradle packages them in the APK.
-# Rust does the heavy work: SMS parsing, HMAC signing, API upload.
-# Kotlin/Compose draws the screen.
+
+
+
+
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 
-# Android NDK clang is needed as the linker for Android targets.
+
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}}"
 if [ ! -d "$NDK" ]; then
   NDK="$(ls -d "$HOME"/Android/Sdk/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
@@ -50,8 +50,8 @@ for target in "${!TARGETS[@]}"; do
   env_key="$(echo "$target" | tr 'a-z-' 'A-Z_')"
   env "CARGO_TARGET_${env_key}_LINKER=$TOOLCHAIN/$clang" "CARGO_TARGET_${env_key}_AR=$TOOLCHAIN/llvm-ar" \
     cargo build --release --manifest-path "$RUST_DIR/Cargo.toml" --target "$target"
-  src="$RUST_DIR/target/$target/release/libpaylix_core.so"
-  dst="$JNI_DIR/$abi/libpaylix_core.so"
+  src="$RUST_DIR/target/$target/release/libswippay_core.so"
+  dst="$JNI_DIR/$abi/libswippay_core.so"
   mkdir -p "$(dirname "$dst")"
   cp "$src" "$dst"
   echo "   copied: $dst ($(du -h "$dst" | cut -f1))"

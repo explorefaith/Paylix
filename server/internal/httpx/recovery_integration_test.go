@@ -13,10 +13,10 @@ import (
 	"time"
 )
 
-// captureMailer records outgoing recovery mail instead of delivering it, and
-// hands the token in each link back to the test. Registration and forgotten
-// passwords send in the background, so the lock and the wait helpers below are
-// what make assertions deterministic.
+
+
+
+
 type captureMailer struct {
 	mu       sync.Mutex
 	messages []capturedMail
@@ -90,9 +90,9 @@ func (c *captureMailer) lastCode(t *testing.T, subject string) string {
 	}
 }
 
-// waitForTokens polls until at least min links of a purpose have arrived. The
-// sends that happen after a response are still expected within a moment; a
-// timeout is a real failure, not a reason to sleep through the test.
+
+
+
 func (c *captureMailer) waitForTokens(t *testing.T, purposePath string, min int) []string {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
@@ -121,8 +121,8 @@ func forgot(t *testing.T, srv *Server, email string) *httptestRecorder {
 	return doJSON(t, srv, "POST", "/v1/auth/forgot-password", map[string]string{"email": email}, requestOptions{})
 }
 
-// The forgot-password answer must not reveal whether the account exists. Same
-// status, same body, for a real account, a missing one, and a malformed email.
+
+
 func TestForgotPasswordDoesNotEnumerateAccounts(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -145,37 +145,37 @@ func TestForgotPasswordDoesNotEnumerateAccounts(t *testing.T) {
 		t.Fatalf("answers differ by account state:\nknown:   %s\nunknown: %s\ninvalid: %s",
 			bodies["known"], bodies["unknown"], bodies["invalid"])
 	}
-	// Exactly one reset mail (the known account), none for the others. The send
-	// is detached from the response, so wait for it before counting.
+	
+	
 	mail.waitForTokens(t, "/reset-password", 1)
 	if got := len(mail.tokensFor("/reset-password")); got != 1 {
 		t.Fatalf("reset mails sent = %d, want 1", got)
 	}
 }
 
-// The whole recovery path: verify from the register mail, reset from the forgot
-// mail, old sessions die, the token cannot be replayed, and a verification
-// token cannot reset a password.
+
+
+
 func TestPasswordResetAndEmailVerificationFlow(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
 	email := emailOf(t, srv, cookies)
 
-	// Register sent a verification mail (soft: the account is unverified).
+	
 	verifyToken := mail.lastToken(t, "/verify-email")
 	me := doJSON(t, srv, "GET", "/v1/auth/me", nil, requestOptions{cookies: cookies})
 	if me.Code != http.StatusOK || !strings.Contains(me.Body.String(), `"email_verified":false`) {
 		t.Fatalf("new account is not flagged unverified: %d %s", me.Code, me.Body.String())
 	}
 
-	// A verify token must not work as a reset token.
+	
 	wrongPurpose := doJSON(t, srv, "POST", "/v1/auth/reset-password",
 		map[string]string{"token": verifyToken, "password": "a-brand-new-password"}, requestOptions{})
 	if wrongPurpose.Code != http.StatusBadRequest {
 		t.Fatalf("a verification token reset a password: %d %s", wrongPurpose.Code, wrongPurpose.Body.String())
 	}
 
-	// Verify properly, then the flag flips.
+	
 	verified := doJSON(t, srv, "POST", "/v1/auth/verify-email", map[string]string{"token": verifyToken}, requestOptions{})
 	if verified.Code != http.StatusOK {
 		t.Fatalf("verify failed: %d %s", verified.Code, verified.Body.String())
@@ -184,14 +184,14 @@ func TestPasswordResetAndEmailVerificationFlow(t *testing.T) {
 	if !strings.Contains(me.Body.String(), `"email_verified":true`) {
 		t.Fatalf("account still unverified after verify: %s", me.Body.String())
 	}
-	// And the same link cannot be spent twice.
+	
 	replay := doJSON(t, srv, "POST", "/v1/auth/verify-email", map[string]string{"token": verifyToken}, requestOptions{})
 	if replay.Code != http.StatusBadRequest {
 		t.Fatalf("a spent verification link was accepted again: %d", replay.Code)
 	}
 
-	// Forgot -> reset mail -> reset -> old password dead, new password works,
-	// and the session above is revoked.
+	
+	
 	forgot(t, srv, email)
 	resetToken := mail.lastToken(t, "/reset-password")
 	reset := doJSON(t, srv, "POST", "/v1/auth/reset-password",
@@ -213,7 +213,7 @@ func TestPasswordResetAndEmailVerificationFlow(t *testing.T) {
 	if newLogin.Code != http.StatusOK {
 		t.Fatalf("the new password does not sign in: %d %s", newLogin.Code, newLogin.Body.String())
 	}
-	// Token reuse is refused.
+	
 	reused := doJSON(t, srv, "POST", "/v1/auth/reset-password",
 		map[string]string{"token": resetToken, "password": "yet-another-password"}, requestOptions{})
 	if reused.Code != http.StatusBadRequest {
@@ -221,8 +221,8 @@ func TestPasswordResetAndEmailVerificationFlow(t *testing.T) {
 	}
 }
 
-// An expired reset token is refused, and a short password is refused before the
-// token is even looked at.
+
+
 func TestExpiredResetTokenIsRefused(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -247,8 +247,8 @@ func TestExpiredResetTokenIsRefused(t *testing.T) {
 	}
 }
 
-// Resend only works signed in, is idempotent once verified, and a newer request
-// supersedes the older link.
+
+
 func TestResendVerification(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -258,8 +258,8 @@ func TestResendVerification(t *testing.T) {
 		t.Fatalf("resend without a session returned %d", anon.Code)
 	}
 
-	// The registration mail is detached, so take its link first. After the
-	// resend there are two links and arrival order is not request order.
+	
+	
 	registerToken := mail.lastToken(t, "/verify-email")
 
 	resent := doJSON(t, srv, "POST", "/v1/auth/resend-verification", map[string]any{},
@@ -293,8 +293,8 @@ func TestResendVerification(t *testing.T) {
 	}
 }
 
-// A member (not the owner) goes through the same recovery, and resetting their
-// password ends only their sessions.
+
+
 func TestMemberPasswordReset(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	ownerCookies := registerMerchant(t, srv)
@@ -335,16 +335,16 @@ func TestMemberPasswordReset(t *testing.T) {
 	if stale.Code != http.StatusUnauthorized {
 		t.Fatalf("the member's old session survived the reset: %d", stale.Code)
 	}
-	// The owner's session is untouched.
+	
 	ownerMe := doJSON(t, srv, "GET", "/v1/auth/me", nil, requestOptions{cookies: ownerCookies})
 	if ownerMe.Code != http.StatusOK {
 		t.Fatalf("the owner's session was ended by a member reset: %d %s", ownerMe.Code, ownerMe.Body.String())
 	}
 }
 
-// The dashboard seeds its account cache from the login response, so the
-// verification flag has to be in that response. Without it the banner appears
-// only after a full reload — which is exactly the bug this test pins.
+
+
+
 func TestLoginReportsEmailVerification(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -371,9 +371,9 @@ func TestLoginReportsEmailVerification(t *testing.T) {
 	}
 }
 
-// The code in the mail is a second way to spend the same reset. Typing it works,
-// a wrong one is refused, and using it also kills the link from the same mail —
-// one credential, two shapes.
+
+
+
 func TestPasswordResetWithEmailCode(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -388,7 +388,7 @@ func TestPasswordResetWithEmailCode(t *testing.T) {
 	if wrong.Code != http.StatusBadRequest {
 		t.Fatalf("a wrong code reset the password: %d %s", wrong.Code, wrong.Body.String())
 	}
-	// An address with no account gets exactly the same answer and status.
+	
 	unknown := doJSON(t, srv, "POST", "/v1/auth/reset-password",
 		map[string]string{"email": "nobody-" + emailSuffix() + "@example.test", "code": code, "password": "a-brand-new-password"}, requestOptions{})
 	if unknown.Code != wrong.Code || unknown.Body.String() != wrong.Body.String() {
@@ -423,7 +423,7 @@ func TestPasswordResetWithEmailCode(t *testing.T) {
 	}
 }
 
-// Verification accepts the code too, and only once.
+
 func TestEmailVerificationWithEmailCode(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -446,8 +446,8 @@ func TestEmailVerificationWithEmailCode(t *testing.T) {
 	}
 }
 
-// The attempt counter is the reason a six-digit code is safe: five wrong guesses
-// burn it, even if the right one follows.
+
+
 func TestRecoveryCodeAttemptLimit(t *testing.T) {
 	srv, mail := newRecoveryServer(t)
 	cookies := registerMerchant(t, srv)
@@ -469,8 +469,8 @@ func TestRecoveryCodeAttemptLimit(t *testing.T) {
 	}
 }
 
-// wrongCode returns the same code with its last digit changed, which is the
-// smallest possible miss.
+
+
 func wrongCode(code string) string {
 	if code == "" {
 		return "000000"
@@ -507,9 +507,9 @@ func emailOf(t *testing.T, srv *Server, cookies []*http.Cookie) string {
 }
 
 func emailSuffix() string {
-	// Enough entropy to keep test accounts apart without a uuid import cycle.
+	
 	return fmt.Sprintf("%d", time.Now().UnixNano()%100000000)
 }
 
-// httptestRecorder is an alias kept local to this file's tests.
+
 type httptestRecorder = httptest.ResponseRecorder

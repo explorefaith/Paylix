@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// CreateAPIKey stores a new key. scopes is the purpose the key was created for
-// and is enforced on every key-authenticated request.
+
+
 func (s *Store) CreateAPIKey(ctx context.Context, merchantID, name, prefix string, scopes []string, keyHash []byte) (APIKey, error) {
 	var key APIKey
 	err := s.pool.QueryRow(ctx,
@@ -23,7 +23,7 @@ func (s *Store) CreateAPIKey(ctx context.Context, merchantID, name, prefix strin
 
 func (s *Store) APIKeyByHash(ctx context.Context, keyHash []byte) (APIKeyAuth, error) {
 	var key APIKeyAuth
-	// A key with an expiry in the past is refused exactly like a revoked one.
+	
 	err := s.pool.QueryRow(ctx,
 		`SELECT id::text, merchant_id::text, scopes FROM api_keys
 		 WHERE key_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,

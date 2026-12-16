@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/store"
+	"swippay/server/internal/store"
 )
 
-// listRefunds handles GET /v1/transactions/{id}/refunds.
+
 func (s *Server) listRefunds(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	id := r.PathValue("id")
@@ -35,9 +35,9 @@ func (s *Server) listRefunds(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"refunds": refunds})
 }
 
-// createRefund handles POST /v1/transactions/{id}/refunds. It records that the
-// merchant refunded a verified payment. It does not move money, and it does not
-// change the transaction state.
+
+
+
 func (s *Server) createRefund(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "refund:"+session.MerchantID, 60, time.Hour) {

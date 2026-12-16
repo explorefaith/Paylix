@@ -1,9 +1,9 @@
-// Command rekey re-encrypts stored secrets with the current master key.
-//
-// It is the second step of a key rotation: set PAYLIX_MASTER_KEY to the new key
-// and PAYLIX_MASTER_KEY_PREVIOUS to the old one, restart the API, run this
-// command, then remove PAYLIX_MASTER_KEY_PREVIOUS. Running it twice is safe:
-// rows already under the current key are only checked, not rewritten.
+
+
+
+
+
+
 package main
 
 import (
@@ -11,25 +11,25 @@ import (
 	"fmt"
 	"log"
 
-	"paylix/server/internal/config"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/config"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
-// RotationTable describes one encrypted column and the AAD context it was
-// encrypted under. AAD is not optional: AES-GCM fails to open a value when the
-// context differs, so each table must hand back exactly the bytes it used.
+
+
+
 type RotationTable struct {
 	Name string
-	// Query returns id, guard, ciphertext. guard is the extra column the update
-	// must still match: merchant_id for a message, an empty string otherwise.
+	
+	
 	Query  string
 	Update string
 	AAD    func(guard string) []byte
 }
 
-// RotationTables is the complete list of encrypted columns. A new encrypted
-// column must be added here or a rotation would leave it on the old key.
+
+
 func RotationTables() []RotationTable {
 	return []RotationTable{
 		{
@@ -70,14 +70,14 @@ type TableReport struct {
 
 type Report struct {
 	Tables []TableReport
-	// VerifyOnly is true when no previous key was configured. Every row is then
-	// only checked against the current key; nothing can be rotated.
+	
+	
 	VerifyOnly bool
 }
 
-// run rotates every encrypted column. current holds the current key (and the
-// previous one for decryption during the API's own use); previous is a
-// decrypt-only encryptor for the old key, or nil in verify-only mode.
+
+
+
 func run(ctx context.Context, pool *store.Store, current, previous *crypto.Encryptor) (Report, error) {
 	report := Report{VerifyOnly: previous == nil}
 	for _, table := range RotationTables() {
@@ -142,8 +142,8 @@ func rotateTable(ctx context.Context, st *store.Store, table RotationTable, curr
 					affected = tag.RowsAffected()
 				}
 				if affected == 0 {
-					// The row changed while it was being processed (a device
-					// re-paired, a message arrived). It stays for the next run.
+					
+					
 					stats.Changed++
 					continue
 				}
@@ -163,7 +163,7 @@ func rotateTable(ctx context.Context, st *store.Store, table RotationTable, curr
 
 func printReport(report Report) {
 	if report.VerifyOnly {
-		log.Printf("rekey: PAYLIX_MASTER_KEY_PREVIOUS is not set; verifying stored values with the current key only")
+		log.Printf("rekey: SWIPPAY_MASTER_KEY_PREVIOUS is not set; verifying stored values with the current key only")
 	}
 	for _, table := range report.Tables {
 		log.Printf("rekey: %-16s scanned=%d rotated=%d already_current=%d changed_during_run=%d failed=%d",
@@ -191,8 +191,8 @@ func main() {
 	}
 	defer st.Close()
 
-	// current reads with both keys and writes with the new one; previous is a
-	// decrypt-only view of the old key used to spot rows that still need work.
+	
+	
 	current, err := crypto.NewEncryptor(cfg.MasterKey, cfg.PreviousMasterKey)
 	if err != nil {
 		log.Fatal(err)

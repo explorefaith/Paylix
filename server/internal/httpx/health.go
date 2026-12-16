@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// healthResponse is what an uptime monitor reads. `workers` carries the end of
-// the last successful pass of each background job; an empty string means the job
-// has not completed a pass since this process started, and an old timestamp
-// means it is stuck. The dashboard and the API use the same endpoint.
+
+
+
+
 type healthResponse struct {
 	Status   string            `json:"status"`
 	Database string            `json:"database"`

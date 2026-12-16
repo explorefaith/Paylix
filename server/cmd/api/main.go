@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"time"
 
-	"paylix/server/internal/config"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/httpx"
-	"paylix/server/internal/store"
+	"swippay/server/internal/config"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/httpx"
+	"swippay/server/internal/store"
 )
 
 func main() {
@@ -51,7 +51,7 @@ func main() {
 		MaxHeaderBytes:    16 << 10,
 	}
 	go func() {
-		log.Printf("paylix api listening on %s", cfg.Addr)
+		log.Printf("swippay api listening on %s", cfg.Addr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}

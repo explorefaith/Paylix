@@ -6,28 +6,36 @@ import QRCode from "qrcode";
 
 import { api } from "@/lib/api";
 import type { Pairing } from "@/lib/types";
-import { Button, ErrorLine, Notice, Panel } from "@/components/ui/Primitives";
+import { Button, ErrorLine, FilterBar, FilterChip, Notice, Panel } from "@/components/ui/Primitives";
 
-/**
- * Pairing and nothing else: a code and a QR to scan.
- *
- * This is deliberately the only thing on the page. The phone is configured from
- * its own inbox, and everything that can be *done* to a phone lives on the
- * Connected phone page, so this page has one job.
- */
+type Step = "start" | "connect" | "verify" | "complete";
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: "start", label: "Start Pairing" },
+  { id: "connect", label: "Connect Your Phone" },
+  { id: "verify", label: "Verify Device" },
+  { id: "complete", label: "Complete Setup" },
+];
+
 export function PairPhonePanel() {
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [qr, setQr] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const step: Step = pairing ? (seconds > 0 ? "connect" : "start") : "start";
 
   useEffect(() => {
     if (!pairing) return;
     const tick = () => {
       const left = Math.max(0, Math.round((new Date(pairing.expires_at).getTime() - Date.now()) / 1000));
       setSeconds(left);
-      if (left === 0) setPairing(null);
+      if (left === 0) {
+        setPairing(null);
+        setQr("");
+      }
     };
     tick();
     const timer = setInterval(tick, 1000);
@@ -38,7 +46,7 @@ export function PairPhonePanel() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ pairing: Pairing }>("/v1/devices/pairing", { method: "POST" });
+      const result = await api<{ pairing: Pairing }>(`/v1/devices/pairing`, { method: "POST" });
       setPairing(result.pairing);
       setQr(
         await QRCode.toDataURL(result.pairing.uri, {
@@ -54,60 +62,129 @@ export function PairPhonePanel() {
     }
   }
 
+  async function copyCode() {
+    if (!pairing) return;
+    try {
+      await navigator.clipboard.writeText(pairing.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError("Could not copy the code.");
+    }
+  }
+
+  function cancel() {
+    setPairing(null);
+    setQr("");
+    setSeconds(0);
+    setError("");
+  }
+
+  const minutes = Math.floor(seconds / 60);
+  const secs = String(seconds % 60).padStart(2, "0");
+
   return (
     <div className="stack">
-      <Panel
-        title="Pair a phone"
-        description="The phone that receives your payment messages. It reads them, signs them, and uploads them — SwipPay never asks for your provider password."
-      >
-        <ErrorLine message={error} />
-        {pairing ? (
-          <div className="pairing">
-            {qr ? <Image src={qr} alt="Pairing QR code" unoptimized width={230} height={230} /> : <div />}
-            <div className="pairing-detail">
-              <p className="data-meta">Pairing code — shown once, valid for five minutes</p>
-              <p className="pairing-code mono">{pairing.code}</p>
-              <p className="data-meta">
-                {seconds > 0
-                  ? `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-                  : "Expired — create a new code"}
-              </p>
-              <div className="actions-row">
-                <Button variant="secondary" size="sm" onClick={create} disabled={busy}>
-                  {busy ? "Working…" : "Create another code"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="actions-row">
-            <Button onClick={create} disabled={busy}>
-              {busy ? "Creating…" : "Create a pairing code"}
-            </Button>
-          </div>
-        )}
-      </Panel>
+      <div className="page-heading">
+        <div>
+          <h1>Pair a Device</h1>
+          <p>Connect your Android phone securely to SwipPay to start forwarding payment notifications.</p>
+        </div>
+        <a className="button button-secondary button-sm" href="#connected-phone">
+          Back to Connected Devices
+        </a>
+      </div>
 
-      <Panel title="How to pair" description="Three steps, in the app on the phone.">
-        <ol className="steps-list">
-          <li>
-            <strong>Install SwipPay</strong> on the phone that gets your payment SMS, and allow SMS and notification
-            access.
-          </li>
-          <li>
-            <strong>Scan this code</strong> from the app&rsquo;s pairing screen, or type the eight digits. The code is
-            single use and expires after five minutes.
-          </li>
-          <li>
-            <strong>Choose your senders</strong> in the app from the message inbox. Trust is decided there, never here:
-            the server only ever checks a message against what the phone told it.
-          </li>
-        </ol>
-        <Notice>
-          A pairing code is a credential. Anyone who has it, and the phone, can claim to be yours — create one only when
-          you are holding the phone you mean to pair.
-        </Notice>
-      </Panel>
+      <FilterBar>
+        {STEPS.map((item, index) => (
+          <FilterChip key={item.id} active={item.id === step} onClick={() => {}}>
+            {index + 1}. {item.label}
+          </FilterChip>
+        ))}
+      </FilterBar>
+
+      <ErrorLine message={error} />
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: 16 }}>
+        <div>
+          <Panel title="Connect Your Phone" description="Generate a short-lived pairing code and scan it from the SwipPay Android app.">
+            {!pairing ? (
+              <div className="stack">
+                <p>Start a new pairing session. The code expires after five minutes and can be used once.</p>
+                <div className="actions-row">
+                  <Button onClick={create} disabled={busy}>
+                    {busy ? "Creating…" : "Start New Pairing"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="pairing">
+                {qr ? <Image src={qr} alt="Pairing QR code" unoptimized width={230} height={230} /> : <div />}
+                <div className="pairing-detail">
+                  <p className="data-meta">Pairing code — shown once, valid for five minutes</p>
+                  <p className="pairing-code mono">{pairing.code}</p>
+                  <p className="data-meta">
+                    {seconds > 0 ? `Expires in ${minutes}:${secs}` : "Expired — create a new code"}
+                  </p>
+                  <div className="actions-row">
+                    <Button variant="secondary" size="sm" onClick={copyCode}>
+                      {copied ? "Copied" : "Copy Pairing Code"}
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={create} disabled={busy}>
+                      {busy ? "Working…" : "Refresh QR Code"}
+                    </Button>
+                    <Button variant="danger" size="sm" onClick={cancel}>
+                      Cancel Pairing
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="How pairing works">
+            <ol className="steps-list">
+              <li>Open the SwipPay Android app and choose Pair a Device.</li>
+              <li>Scan the QR code or enter the eight-digit code manually.</li>
+              <li>Review the detected phone on this page, then approve it.</li>
+              <li>Complete SMS monitoring setup and test synchronization.</li>
+            </ol>
+            <p className="data-meta">
+              Open the SwipPay Android app and select Pair a Device. Scan this QR code to connect your phone.
+            </p>
+          </Panel>
+        </div>
+
+        <div>
+          <Panel title="Android setup requirements">
+            <ul className="steps-list">
+              <li>Android phone with the SwipPay app installed.</li>
+              <li>SMS and notification access for payment messages.</li>
+              <li>Camera permission for QR scanning, or manual code entry.</li>
+            </ul>
+          </Panel>
+
+          <Panel title="Security information">
+            <p className="data-meta">
+              Pairing codes are short-lived and single use. Never share a code with anyone. Credentials are issued only
+              after approval on this page.
+            </p>
+          </Panel>
+
+          <Panel title="Troubleshooting">
+            <ul className="steps-list">
+              <li>If the QR code expires, generate a new pairing session.</li>
+              <li>If camera permission is unavailable, use Enter Pairing Code Manually.</li>
+              <li>If pairing fails, check the server connection and try again.</li>
+            </ul>
+          </Panel>
+        </div>
+      </div>
+
+      <Notice>
+        A pairing code is a credential. Anyone who has it, and the phone, can claim to be yours — create one only when
+        you are holding the phone you mean to pair.
+      </Notice>
     </div>
   );
 }

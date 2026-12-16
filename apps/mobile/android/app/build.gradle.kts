@@ -13,12 +13,12 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "bd.paylix.app"
+    namespace = "bd.swippay.app"
     compileSdk = 35
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "bd.paylix.app"
+        applicationId = "bd.swippay.app"
         minSdk = 24
         targetSdk = 35
         versionCode = 8
@@ -38,14 +38,14 @@ android {
 
     buildTypes {
         release {
-            // Only attach the config when a keystore exists. With no key the
-            // release packaging tasks are still created, and the check below
-            // stops the build before they can produce an unsigned APK.
+            
+            
+            
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            // Debuggable is off by default for release; pinned so a future change
-            // to the defaults cannot quietly turn it on in a shipped build.
+            
+            
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
@@ -72,12 +72,12 @@ android {
     }
 }
 
-// Fail closed, but only when a release artifact is actually being built. A
-// release build with no keystore used to fall back to the debug key, which
-// produces an APK that can never be updated over a properly signed one — and
-// nothing in a directory listing shows it. The check is a dependency of the
-// release packaging tasks, not configuration of every build, so `assembleDebug`
-// on a machine with no release key still works.
+
+
+
+
+
+
 val checkReleaseKeystore by tasks.registering {
     doFirst {
         if (!keystorePropertiesFile.exists()) {
@@ -97,8 +97,8 @@ tasks.matching {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    // FragmentActivity (needed by androidx.biometric) plus the Theme.AppCompat
-    // parent used by LaunchTheme/NormalTheme.
+    
+    
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui:1.7.5")

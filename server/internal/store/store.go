@@ -71,7 +71,7 @@ type Merchant struct {
 	CreatedAt       time.Time  `json:"created_at"`
 }
 
-// MerchantProfile holds the extra signup fields. Optional fields may be empty.
+
 type MerchantProfile struct {
 	FullName       string
 	Username       string
@@ -105,7 +105,10 @@ type Device struct {
 	ID                string     `json:"id"`
 	Name              string     `json:"name"`
 	Platform          string     `json:"platform"`
+	Model             string     `json:"model,omitempty"`
+	OSVersion         string     `json:"os_version,omitempty"`
 	AppVersion        string     `json:"app_version,omitempty"`
+	LastForwardedAt   *time.Time `json:"last_forwarded_at"`
 	ConfigVersion     int        `json:"config_version"`
 	MonitoringEnabled bool       `json:"monitoring_enabled"`
 	LastSeenAt        *time.Time `json:"last_seen_at"`
@@ -141,25 +144,25 @@ type APIKeyAuth struct {
 	Scopes     []string
 }
 
-// The scopes an API key can carry. `secret` keys get ScopeVerify: they call the
-// verify API from the merchant's own server. `publishable` keys get
-// ScopeCheckout and nothing else, because they are meant to be readable in a
-// shop's page. ScopeRead is reserved for read-only admin keys and is not issued
-// by the dashboard today.
+
+
+
+
+
 const (
 	ScopeVerify   = "verify"
 	ScopeRead     = "read"
 	ScopeCheckout = "checkout"
 )
 
-// HasScope reports whether the key may use one scope. A key whose scopes were
-// somehow read as empty is refused everywhere rather than allowed everywhere.
+
+
 func (k APIKeyAuth) HasScope(scope string) bool {
 	return slices.Contains(k.Scopes, scope)
 }
 
-// Checkout session states. Only CheckoutOpen is retryable; everything else is a
-// decision the buyer cannot change by sending the request again.
+
+
 const (
 	CheckoutOpen     = "OPEN"
 	CheckoutVerified = "VERIFIED"
@@ -168,8 +171,8 @@ const (
 	CheckoutExpired  = "EXPIRED"
 )
 
-// CheckoutSession is one buyer-facing payment window. The amount and the order
-// are decided by the merchant's API call, never by the browser.
+
+
 type CheckoutSession struct {
 	ID                  string
 	MerchantID          string
@@ -183,8 +186,8 @@ type CheckoutSession struct {
 	CreatedAt           time.Time
 	ExpiresAt           time.Time
 	CompletedAt         *time.Time
-	// Display fields for the public checkout page and its invoice, joined from
-	// the merchant's own profile.
+	
+	
 	MerchantBusinessName string
 	MerchantFullName     string
 	MerchantPhone        string
@@ -193,8 +196,8 @@ type CheckoutSession struct {
 	MerchantWebsite      string
 }
 
-// MerchantDisplayName is what a buyer should see as the payee: the business name
-// when the merchant gave one, otherwise the account holder's name.
+
+
 func (c CheckoutSession) MerchantDisplayName() string {
 	if c.MerchantBusinessName != "" {
 		return c.MerchantBusinessName
@@ -213,40 +216,60 @@ type MessageRecord struct {
 	DeleteAfter  time.Time
 }
 
+
+
+
+type RiskFactor struct {
+	Kind       string `json:"kind"`
+	Severity   string `json:"severity"`
+	Score      int    `json:"score"`
+	Confidence string `json:"confidence"`
+	Reason     string `json:"reason"`
+}
+
 type TransactionInput struct {
-	Provider     string
-	TrxID        string
-	AmountPaisa  int64
-	SenderNumber string
-	Reference    string
-	OccurredAt   time.Time
-	Fingerprint  string
-	State        string
-	RiskScore    int
-	RiskLevel    string
-	Confidence   string
+	Provider        string
+	TrxID           string
+	AmountPaisa     int64
+	SenderNumber    string
+	Reference       string
+	OccurredAt      time.Time
+	Fingerprint     string
+	State           string
+	RiskScore       int
+	RiskLevel       string
+	Confidence      string
+	RiskFactors     []RiskFactor
+	RiskRuleVersion string
 }
 
 type Transaction struct {
-	ID                    string     `json:"id"`
-	Provider              string     `json:"provider"`
-	TrxID                 string     `json:"trx_id"`
-	AmountPaisa           int64      `json:"amount_paisa"`
-	SenderNumber          string     `json:"sender_number"`
-	Reference             string     `json:"reference"`
-	OccurredAt            time.Time  `json:"occurred_at"`
-	State                 string     `json:"state"`
-	RiskScore             int        `json:"risk_score"`
-	RiskLevel             string     `json:"risk_level"`
-	Confidence            string     `json:"confidence"`
-	Fingerprint           string     `json:"fingerprint,omitempty"`
-	ClaimedOrderID        *string    `json:"claimed_order_id"`
-	ClaimedAt             *time.Time `json:"claimed_at"`
-	RefundedPaisa         int64      `json:"refunded_paisa"`
-	ReviewedAt            *time.Time `json:"reviewed_at"`
-	ReviewNote            string     `json:"review_note,omitempty"`
-	ReviewVerificationRef string     `json:"review_verification_ref,omitempty"`
-	CreatedAt             time.Time  `json:"created_at"`
+	ID          string `json:"id"`
+	Provider    string `json:"provider"`
+	TrxID       string `json:"trx_id"`
+	AmountPaisa int64  `json:"amount_paisa"`
+	
+	SenderNumber          string       `json:"-"`
+	SenderMasked          string       `json:"sender_masked"`
+	Reference             string       `json:"reference"`
+	OccurredAt            time.Time    `json:"occurred_at"`
+	State                 string       `json:"state"`
+	RiskScore             int          `json:"risk_score"`
+	RiskLevel             string       `json:"risk_level"`
+	Confidence            string       `json:"confidence"`
+	RiskFactors           []RiskFactor `json:"risk_factors"`
+	RiskRuleVersion       string       `json:"risk_rule_version"`
+	HasDuplicate          bool         `json:"has_duplicate"`
+	Fingerprint           string       `json:"fingerprint,omitempty"`
+	ClaimedOrderID        *string      `json:"claimed_order_id"`
+	ClaimedAt             *time.Time   `json:"claimed_at"`
+	RefundedPaisa         int64        `json:"refunded_paisa"`
+	ReviewedAt            *time.Time   `json:"reviewed_at"`
+	ReviewNote            string       `json:"review_note,omitempty"`
+	ReviewVerificationRef string       `json:"review_verification_ref,omitempty"`
+	VerifiedBy            string       `json:"verified_by,omitempty"`
+	UpdatedAt             time.Time    `json:"updated_at"`
+	CreatedAt             time.Time    `json:"created_at"`
 }
 
 type Webhook struct {

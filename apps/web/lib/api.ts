@@ -1,6 +1,6 @@
 export class ApiError extends Error {
   status: number;
-  /** retryable marks a failure that is worth trying again: the server is waking up. */
+  
   retryable: boolean;
 
   constructor(message: string, status: number, retryable = false) {
@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 function csrfToken() {
-  const match = document.cookie.match(/(?:^|; )paylix_csrf=([^;]*)/);
+  const match = document.cookie.match(/(?:^|; )swippay_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
@@ -49,7 +49,7 @@ export async function api<T>(
       const data = (await response.json()) as { error?: string };
       if (data?.error) message = data.error;
     } catch {
-      // A proxy or a cold start can answer with HTML or an empty body.
+      
     }
     const waking = response.status === 502 || response.status === 503 || response.status === 504;
     if (!message) {
@@ -58,9 +58,9 @@ export async function api<T>(
         : "Something went wrong. Try again.";
     }
     if (response.status === 401 && typeof window !== "undefined") {
-      // The shell listens for this and sends the visitor back to sign in, so a
-      // session that expired mid-session does not leave a panel stuck on an error.
-      window.dispatchEvent(new CustomEvent("paylix:unauthorized"));
+      
+      
+      window.dispatchEvent(new CustomEvent("swippay:unauthorized"));
     }
     throw new ApiError(message, response.status, waking);
   }

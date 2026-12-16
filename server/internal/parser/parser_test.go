@@ -79,8 +79,8 @@ func TestParseRocket(t *testing.T) {
 	}
 }
 
-// Each provider has its own parser, so one provider's wording must not be
-// accepted for another provider.
+
+
 func TestProviderParsersAreDistinct(t *testing.T) {
 	nagadBody := readSample(t, "nagad_txnid.txt")
 	if _, err := Parse("bkash", nagadBody, time.Now()); !errors.Is(err, ErrUnrecognized) {
@@ -105,8 +105,6 @@ func TestUnknownProviderIsRejected(t *testing.T) {
 	}
 }
 
-// The message in the brief: a real looking body, sent from a personal number.
-// The body parses, but the parser must never be the thing that decides trust.
 func TestFakeLookalikeBodyStillParses(t *testing.T) {
 	result, err := Parse("bkash", readSample(t, "fake_lookalike_received.txt"), time.Now())
 	if err != nil {
@@ -132,7 +130,7 @@ func TestMessageTimestampIsReadAndNormalised(t *testing.T) {
 	if result.TimestampSource != TimestampFromMessage {
 		t.Fatalf("timestamp source = %s", result.TimestampSource)
 	}
-	// 10/12/2026 13:15 in Bangladesh time is 07:15 UTC.
+	
 	want := time.Date(2026, 12, 10, 7, 15, 0, 0, time.UTC)
 	if !result.OccurredAt.Equal(want) {
 		t.Fatalf("occurred at = %s, want %s", result.OccurredAt, want)
@@ -179,15 +177,15 @@ func TestRejectsUnrelatedMessages(t *testing.T) {
 	}
 }
 
-// A balance-only message must not become a payment.
+
 func TestBalanceOnlyMessageIsNotAPayment(t *testing.T) {
 	if _, err := Parse("bkash", "Your balance is Tk 9,999.00. TrxID BALANCE123.", time.Now()); !errors.Is(err, ErrNotReceived) {
 		t.Fatalf("balance-only message was accepted: %v", err)
 	}
 }
 
-// A TrxID that does not have the provider's shape must be rejected rather than
-// guessed at.
+
+
 func TestRejectsTrxIDWithWrongShape(t *testing.T) {
 	body := "You have received Tk 100.00 from 01700000000. TrxID ab-12"
 	if _, err := Parse("bkash", body, time.Now()); !errors.Is(err, ErrUnrecognized) {

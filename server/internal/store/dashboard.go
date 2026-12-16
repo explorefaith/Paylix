@@ -2,15 +2,19 @@ package store
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// DashboardSummary returns the payment activity counters for one merchant.
-// Every number is a real aggregate over the merchant's own rows.
+
+
 func (s *Store) DashboardSummary(ctx context.Context, merchantID string) (DashboardSummary, error) {
 	var summary DashboardSummary
 	err := s.pool.QueryRow(ctx,
 		`SELECT
 		   (SELECT count(*) FROM transactions WHERE merchant_id = $1),
+		   (SELECT count(DISTINCT sender_number) FROM transactions WHERE merchant_id = $1 AND sender_number <> ''),
 		   (SELECT count(*) FROM transactions WHERE merchant_id = $1 AND state = 'VERIFIED'),
 		   (SELECT count(*) FROM transactions WHERE merchant_id = $1 AND state IN ('PENDING','SMS_RECEIVED','VALIDATION_PENDING','PROVISIONAL_MATCH')),
 		   (SELECT count(*) FROM transactions WHERE merchant_id = $1 AND state IN ('REJECTED','SENDER_REJECTED')),
@@ -31,7 +35,7 @@ func (s *Store) DashboardSummary(ctx context.Context, merchantID string) (Dashbo
 		   (SELECT count(*) FROM payment_orders WHERE merchant_id = $1 AND state = 'REJECTED'),
 		   (SELECT count(*) FROM payment_orders WHERE merchant_id = $1 AND state IN ('PENDING','SMS_RECEIVED','VALIDATION_PENDING','PROVISIONAL_MATCH')),
 		   (SELECT max(last_seen_at) FROM devices WHERE merchant_id = $1 AND revoked_at IS NULL)`,
-		merchantID).Scan(&summary.TotalTransactions, &summary.VerifiedPayments, &summary.PendingPayments,
+		merchantID).Scan(&summary.TotalTransactions, &summary.UniqueCustomers, &summary.VerifiedPayments, &summary.PendingPayments,
 		&summary.RejectedTransactions, &summary.SuspiciousTransactions, &summary.UnderReview,
 		&summary.VerifiedAmountPaisa, &summary.TrustedSenders, &summary.TrustedSendersActive,
 		&summary.Devices, &summary.DevicesMonitoring, &summary.DevicesPaused, &summary.OpenFraudEvents,
@@ -50,8 +54,8 @@ func monitoringStatus(summary DashboardSummary) string {
 	case summary.Devices == 0:
 		return "no_device"
 	case summary.DevicesMonitoring == 0 && summary.DevicesPaused > 0:
-		// The merchant switched every phone off from the dashboard, which is a
-		// different situation from a phone whose own monitoring is off.
+		
+		
 		return "paused"
 	case summary.DevicesMonitoring == 0:
 		return "monitoring_off"
@@ -62,9 +66,9 @@ func monitoringStatus(summary DashboardSummary) string {
 	}
 }
 
-// DeviceSummary is the phone dashboard: what this device has seen and how the
-// merchant's payments stand. Every value is a real count over the device's own
-// evidence and the merchant's transactions.
+
+
+
 type DeviceSummary struct {
 	Device           Device     `json:"device"`
 	MerchantEmail    string     `json:"merchant_email"`
@@ -85,8 +89,8 @@ type DeviceSummary struct {
 	Recent           []Evidence `json:"recent"`
 }
 
-// DeviceSummaryFor returns the dashboard for one device. The recent list is the
-// device's own latest evidence, with the payer number masked.
+
+
 func (s *Store) DeviceSummaryFor(ctx context.Context, merchantID, deviceID string, recentLimit int) (DeviceSummary, error) {
 	device, err := s.GetDevice(ctx, merchantID, deviceID)
 	if err != nil {
@@ -139,8 +143,8 @@ func deviceMonitoringState(device Device) string {
 	}
 }
 
-// ListTransactionsFiltered returns transactions with optional state and provider
-// filters, newest first.
+
+
 func (s *Store) ListTransactionsFiltered(ctx context.Context, merchantID, state, provider string, limit int) ([]Transaction, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+transactionColumns+` FROM transactions
@@ -161,26 +165,35 @@ func (s *Store) ListTransactionsFiltered(ctx context.Context, merchantID, state,
 	return transactions, rows.Err()
 }
 
-// GetTransaction returns one transaction for the merchant.
+
 func (s *Store) GetTransaction(ctx context.Context, merchantID, id string) (Transaction, error) {
 	var item Transaction
 	err := s.pool.QueryRow(ctx,
 		`SELECT `+transactionColumns+` FROM transactions WHERE id = $1 AND merchant_id = $2`,
 		id, merchantID).Scan(transactionScanTargets(&item)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Transaction{}, ErrNotFound
+	}
 	if err != nil {
 		return Transaction{}, err
 	}
 	return item, nil
 }
 
-const transactionColumns = `id::text, provider, trx_id, amount_paisa, sender_number, reference, occurred_at,
+const transactionColumns = `id::text, provider, trx_id, amount_paisa, sender_number,
+	CASE WHEN length(sender_number) > 4 THEN left(sender_number, 4) || repeat('*', GREATEST(length(sender_number) - 6, 0)) || right(sender_number, 2) ELSE '****' END,
+	reference, occurred_at,
 	state, risk_score, risk_level, confidence, COALESCE(fingerprint, ''), claimed_order_id, claimed_at,
-	reviewed_at, COALESCE(review_note, ''), COALESCE(review_verification_ref, ''), created_at,
-	COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.transaction_id = transactions.id), 0)::bigint`
+	reviewed_at, COALESCE(review_note, ''), COALESCE(review_verification_ref, ''), COALESCE(verified_by, ''),
+	COALESCE(risk_factors, '[]'::jsonb), COALESCE(risk_rule_version, 'v1'), updated_at, created_at,
+	COALESCE((SELECT SUM(r.amount_paisa) FROM refunds r WHERE r.transaction_id = transactions.id), 0)::bigint,
+	EXISTS (SELECT 1 FROM fraud_events fe WHERE fe.merchant_id = transactions.merchant_id
+	        AND fe.transaction_id = transactions.id AND fe.kind = 'duplicate_transaction')`
 
 func transactionScanTargets(t *Transaction) []any {
-	return []any{&t.ID, &t.Provider, &t.TrxID, &t.AmountPaisa, &t.SenderNumber, &t.Reference,
-		&t.OccurredAt, &t.State, &t.RiskScore, &t.RiskLevel, &t.Confidence, &t.Fingerprint,
+	return []any{&t.ID, &t.Provider, &t.TrxID, &t.AmountPaisa, &t.SenderNumber, &t.SenderMasked,
+		&t.Reference, &t.OccurredAt, &t.State, &t.RiskScore, &t.RiskLevel, &t.Confidence, &t.Fingerprint,
 		&t.ClaimedOrderID, &t.ClaimedAt, &t.ReviewedAt, &t.ReviewNote, &t.ReviewVerificationRef,
-		&t.CreatedAt, &t.RefundedPaisa}
+		&t.VerifiedBy, &t.RiskFactors, &t.RiskRuleVersion, &t.UpdatedAt, &t.CreatedAt,
+		&t.RefundedPaisa, &t.HasDuplicate}
 }

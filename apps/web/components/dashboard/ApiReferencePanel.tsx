@@ -6,17 +6,7 @@ import { CopyButton, FilterChip, FilterBar, Notice, Panel, Table } from "@/compo
 
 const BASE_URL = "https://swippay.vercel.app/backend";
 
-/**
- * The developer surface, in one page.
- *
- * The ordering is deliberate: a reader who has never used the API should be able
- * to go from "what is this" to "it works in my checkout" without leaving the
- * page, and a reader whose integration just broke should find the failure they
- * are looking at in the troubleshooting table. Snippets are the same request
- * written for three runtimes, because the mistakes that cost an afternoon —
- * paisa versus taka, the proxied path, the CSRF-less write — are the same in all
- * of them.
- */
+
 export function ApiReferencePanel() {
   const [tab, setTab] = useState<"start" | "verify" | "webhook" | "errors" | "trouble">("start");
 
@@ -82,7 +72,7 @@ function GettingStarted() {
         label="curl"
         language="bash"
         code={`curl -X POST ${BASE_URL}/v1/verify \\
-  -H "Authorization: Bearer $PAYLIX_KEY" \\
+  -H "Authorization: Bearer $SWIPPAY_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "provider": "bkash",
@@ -141,7 +131,7 @@ function VerifyReference() {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: \`Bearer \${process.env.PAYLIX_KEY}\`,
+      Authorization: \`Bearer \${process.env.SWIPPAY_KEY}\`,
     },
     body: JSON.stringify({
       provider: "bkash",
@@ -180,7 +170,7 @@ curl_setopt_array($ch, [
     CURLOPT_TIMEOUT => 60,
     CURLOPT_HTTPHEADER => [
         'Content-Type: application/json',
-        'Authorization: Bearer ' . getenv('PAYLIX_KEY'),
+        'Authorization: Bearer ' . getenv('SWIPPAY_KEY'),
     ],
     CURLOPT_POSTFIELDS => json_encode($payload),
 ]);
@@ -217,7 +207,7 @@ function WebhookReference() {
 app.post("/swippay/webhook", express.raw({ type: "application/json" }), (req, res) => {
   const received = req.header("X-SwipPay-Signature") ?? "";
   const expected = crypto
-    .createHmac("sha256", process.env.PAYLIX_WEBHOOK_SECRET)
+    .createHmac("sha256", process.env.SWIPPAY_WEBHOOK_SECRET)
     .update(req.body) // the raw bytes, not a re-serialised object
     .digest("hex");
 
@@ -331,7 +321,7 @@ function Troubleshooting() {
   );
 }
 
-/** A documentation table: headings and rows given by the caller, nothing inferred. */
+
 function DocTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: string[][] }) {
   return (
     <Table label={caption}>

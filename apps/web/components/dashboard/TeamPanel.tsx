@@ -46,11 +46,7 @@ function statusTone(status: string): "verified" | "pending" | "rejected" | "neut
   }
 }
 
-/**
- * The team: the owner, the accepted members and the pending one-time
- * invitations. Only an owner or an admin may invite, change a role or remove a
- * member; every role may read the team, and the server enforces the same rule.
- */
+
 export function TeamPanel({ role }: { role: string }) {
   const { data, error, setError, reload } = useApi<TeamSnapshot>("/v1/team", "Could not load the team.");
   const canManage = role === "owner" || role === "admin";

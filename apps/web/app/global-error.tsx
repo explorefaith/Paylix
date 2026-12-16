@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * The last boundary: what renders when the root layout itself fails.
- *
- * It replaces the whole document, so it brings its own `<html>`, `<body>` and
- * styles — the site's stylesheet, fonts and language provider are not available
- * here, and it must stay readable without them. The copy is English only for the
- * same reason: the provider that would translate it is what broke.
- */
+
 export default function GlobalErrorPage({
   error,
   retry,
@@ -100,9 +93,8 @@ export default function GlobalErrorPage({
                 Try again
               </button>
             ) : null}
-            {/* A plain anchor on purpose: the app router is part of the shell that just failed,
-                and a full navigation is the one thing that reliably escapes it. */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            {}
+            {}
             <a
               href="/"
               style={{

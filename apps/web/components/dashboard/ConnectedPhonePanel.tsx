@@ -23,15 +23,7 @@ import {
 
 type View = "running" | "paused" | "revoked";
 
-/**
- * The phones, and what can be done to each one.
- *
- * Two different refusals live here. Pausing is reversible: the phone keeps its
- * pairing and its key and comes back exactly as it was. Revoking is permanent:
- * the key can never be used again and the phone must be paired afresh. The
- * distinction matters at 2am, so it is spelled out on the card rather than
- * implied by a button label.
- */
+
 export function ConnectedPhonePanel() {
   const devices = useApi<{ devices: Device[] }>("/v1/devices", "Could not load your phones.");
   const [view, setView] = useState<View>("running");

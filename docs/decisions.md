@@ -61,7 +61,7 @@
 21. **Rate limits live in PostgreSQL when a database is present.** A window counter row per key and
     window coordinates several API instances; tests without a database keep the small in-memory
     limiter. Cleanup deletes old windows. The client IP comes from the connection address unless it
-    is a configured trusted proxy (`PAYLIX_TRUSTED_PROXIES`), so a forwarded header cannot choose
+    is a configured trusted proxy (`swippay_TRUSTED_PROXIES`), so a forwarded header cannot choose
     the bucket.
 22. **Additions to the MVP API.** A signed `GET /v1/device/senders` endpoint lets the phone show and
     filter the server allowlist. It does not change the store verification contract.
@@ -99,7 +99,7 @@
     sets the CSP header with it, and Next.js receives the same nonce, so script tags do not need
     `unsafe-inline`. The checkout page alone allows framing (`frame-ancestors *`) because merchants
     embed it. The API keeps its own restrictive CSP.
-35. **Master key rotation is a separate command.** `PAYLIX_MASTER_KEY_PREVIOUS` lets the API decrypt
+35. **Master key rotation is a separate command.** `swippay_MASTER_KEY_PREVIOUS` lets the API decrypt
     old ciphertext while `cmd/rekey` rewrites devices, messages, webhooks and TOTP credentials in
     batches and verifies them. Identifier hashes (`restricted_identifiers`) are keyed by the master
     key and are not rewritten, so restrictions created under the old key stop matching after a

@@ -10,7 +10,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"paylix/server/migrations"
+	"swippay/server/migrations"
 )
 
 func Migrate(databaseURL string) error {

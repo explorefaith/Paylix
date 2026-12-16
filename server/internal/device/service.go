@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
 var ErrInvalidPairingCode = errors.New("pairing code is invalid or expired")

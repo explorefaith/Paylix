@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"paylix/server/internal/auth"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/store"
 )
 
 func csrf(cookies []*http.Cookie) map[string]string {
@@ -54,14 +54,14 @@ func inviteMember(t *testing.T, srv *Server, ownerCookies []*http.Cookie, role s
 	return acc.Result().Cookies()[0], email, mp.Member.ID
 }
 
-// H2: demoted member keeps old role in live session
+
 func TestRedTeamH2_DemotedMemberKeepsAdmin(t *testing.T) {
 	srv := newTestServer(t)
 	owner := registerMerchant(t, srv)
 	mid := merchantIDOf(t, srv, owner)
 	mcookie, _, memberID := inviteMember(t, srv, owner, "admin")
 	cookies := []*http.Cookie{mcookie}
-	// get csrf from me
+	
 	me := doJSON(t, srv, "GET", "/v1/auth/me", nil, requestOptions{cookies: cookies})
 	var payload struct {
 		CSRF string `json:"csrf_token"`
@@ -71,14 +71,14 @@ func TestRedTeamH2_DemotedMemberKeepsAdmin(t *testing.T) {
 	if payload.Role != "admin" {
 		t.Fatalf("expected admin, got %s body=%s", payload.Role, me.Body.String())
 	}
-	// demote to viewer
+	
 	demote := doJSON(t, srv, "POST", "/v1/team/members/"+memberID+"/role", map[string]string{"role": "viewer"},
 		requestOptions{cookies: owner, headers: csrf(owner)})
 	if demote.Code != http.StatusOK {
 		t.Fatalf("demote failed: %d %s", demote.Code, demote.Body.String())
 	}
 	_ = mid
-	// now try settings write with the SAME old session
+	
 	rec := doJSON(t, srv, "POST", "/v1/api-keys", map[string]string{"name": "evil", "type": "secret"},
 		requestOptions{cookies: cookies, headers: map[string]string{"X-CSRF-Token": payload.CSRF}})
 	t.Logf("H2 old session after demote: create-key status=%d body=%s", rec.Code, rec.Body.String())
@@ -87,12 +87,12 @@ func TestRedTeamH2_DemotedMemberKeepsAdmin(t *testing.T) {
 	}
 }
 
-// H3: setup overwrites confirmed 2FA
+
 func TestRedTeamH3_TwoFactorSetupDowngrade(t *testing.T) {
 	srv := newTestServer(t)
 	owner := registerMerchant(t, srv)
 	mid := merchantIDOf(t, srv, owner)
-	// setup + confirm
+	
 	setup := doJSON(t, srv, "POST", "/v1/merchant/2fa/setup", nil, requestOptions{cookies: owner, headers: csrf(owner)})
 	if setup.Code != http.StatusOK {
 		t.Fatalf("setup: %d %s", setup.Code, setup.Body.String())
@@ -111,12 +111,12 @@ func TestRedTeamH3_TwoFactorSetupDowngrade(t *testing.T) {
 	if conf.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", conf.Code, conf.Body.String())
 	}
-	// attacker with stolen session calls setup again
+	
 	setup2 := doJSON(t, srv, "POST", "/v1/merchant/2fa/setup", nil, requestOptions{cookies: owner, headers: csrf(owner)})
 	t.Logf("H3 second setup status=%d", setup2.Code)
 	cred, _ := srv.store.TOTPFor(context.Background(), mid, "")
 	t.Logf("H3 after second setup confirmed_at=%v (nil means downgraded)", cred.ConfirmedAt)
-	// now login WITHOUT code should succeed if downgraded
+	
 	email := ""
 	me := doJSON(t, srv, "GET", "/v1/auth/me", nil, requestOptions{cookies: owner})
 	var mp struct {
@@ -133,12 +133,12 @@ func TestRedTeamH3_TwoFactorSetupDowngrade(t *testing.T) {
 	}
 }
 
-// H4: login brute force with X-Forwarded-For rotation + no proxy secret
+
 func TestRedTeamH4_LoginBruteForceXFF(t *testing.T) {
 	srv := newTestServer(t)
 	owner := registerMerchant(t, srv)
 	_ = owner
-	// find email via DB? registerMerchant uses random email; instead create known one
+	
 	email := fmt.Sprintf("victim-%s@example.test", uuid.NewString())
 	rec := doJSON(t, srv, "POST", "/v1/auth/register", map[string]string{"email": email, "password": "correct-horse-battery-1"}, requestOptions{})
 	if rec.Code != http.StatusCreated {
@@ -160,7 +160,7 @@ func TestRedTeamH4_LoginBruteForceXFF(t *testing.T) {
 	}
 }
 
-// H4b: pair brute force - clientIP used, XFF rotation (needs real pair code? just count 429)
+
 func TestRedTeamH4b_PairBruteForceXFF(t *testing.T) {
 	srv := newTestServer(t)
 	owner := registerMerchant(t, srv)
@@ -181,7 +181,7 @@ func TestRedTeamH4b_PairBruteForceXFF(t *testing.T) {
 	}
 }
 
-// H5: password reset code brute force - is there per-code/IP limiting beyond attempts=5?
+
 func TestRedTeamH5_ResetCodeBruteForce(t *testing.T) {
 	srv := newTestServer(t)
 	email := fmt.Sprintf("reset-%s@example.test", uuid.NewString())
@@ -189,7 +189,7 @@ func TestRedTeamH5_ResetCodeBruteForce(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("reg: %d %s", rec.Code, rec.Body.String())
 	}
-	// request reset (mail fails silently in dev, but token created if account exists)
+	
 	fp := doJSON(t, srv, "POST", "/v1/auth/forgot-password", map[string]string{"email": email}, requestOptions{})
 	t.Logf("forgot status=%d", fp.Code)
 	blocked := false
@@ -207,13 +207,13 @@ func TestRedTeamH5_ResetCodeBruteForce(t *testing.T) {
 	}
 }
 
-// H6: self-service 2fa endpoints reachable by viewer member (any role)
+
 func TestRedTeamH6_ViewerCanCall2FASetup(t *testing.T) {
 	srv := newTestServer(t)
 	owner := registerMerchant(t, srv)
 	_, _, _ = inviteMember(t, srv, owner, "viewer")
-	// viewer session
-	// re-login member via cookies from invite is lost; instead invite again and capture
+	
+	
 	mcookie, email, _ := inviteMember(t, srv, owner, "viewer")
 	_ = email
 	cookies := []*http.Cookie{mcookie}

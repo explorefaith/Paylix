@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"paylix/server/internal/crypto"
+	"swippay/server/internal/crypto"
 )
 
 func TestSigningString(t *testing.T) {

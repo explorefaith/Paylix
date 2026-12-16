@@ -63,7 +63,7 @@ export function LanguageProvider({
 export function useLanguage(): LanguageValue {
   const value = useContext(LanguageContext);
   if (!value) {
-    // Components rendered outside the provider fall back to English.
+    
     return { locale: "en", t: makeTranslate(dictionaries.en), setLocale: () => {} };
   }
   return value;

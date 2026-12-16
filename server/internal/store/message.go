@@ -2,15 +2,16 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// SaveMessage stores one raw message and, when the message parsed, the
-// transaction it produced. It reports whether the transaction row was newly
-// created: an existing row means this TrxID was already submitted before.
+
+
+
 func (s *Store) SaveMessage(ctx context.Context, message MessageRecord, input *TransactionInput) (string, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -29,16 +30,28 @@ func (s *Store) SaveMessage(ctx context.Context, message MessageRecord, input *T
 	transactionID := ""
 	created := false
 	if input != nil {
+		factors := input.RiskFactors
+		if factors == nil {
+			factors = []RiskFactor{}
+		}
+		encodedFactors, err := json.Marshal(factors)
+		if err != nil {
+			return "", false, err
+		}
+		ruleVersion := input.RiskRuleVersion
+		if ruleVersion == "" {
+			ruleVersion = "v1"
+		}
 		err = tx.QueryRow(ctx,
 			`INSERT INTO transactions (merchant_id, provider, trx_id, amount_paisa, sender_number, reference,
-			   occurred_at, state, risk_score, risk_level, confidence, fingerprint)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
+			   occurred_at, state, risk_score, risk_level, confidence, fingerprint, risk_factors, risk_rule_version)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''), $13::jsonb, $14)
 			 ON CONFLICT (merchant_id, provider, trx_id) DO NOTHING
 			 RETURNING id::text`,
 			message.MerchantID, input.Provider, input.TrxID, input.AmountPaisa,
 			input.SenderNumber, input.Reference, input.OccurredAt, defaultState(input.State),
 			input.RiskScore, defaultRisk(input.RiskLevel), defaultConfidence(input.Confidence),
-			input.Fingerprint).Scan(&transactionID)
+			input.Fingerprint, string(encodedFactors), ruleVersion).Scan(&transactionID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = tx.QueryRow(ctx,
 				`SELECT id::text FROM transactions WHERE merchant_id = $1 AND provider = $2 AND trx_id = $3`,
@@ -60,9 +73,9 @@ func (s *Store) ListTransactions(ctx context.Context, merchantID string, limit i
 	return s.ListTransactionsFiltered(ctx, merchantID, "", "", limit)
 }
 
-// UpdateTransactionState moves one transaction to a new state with the risk that
-// caused it. It refuses to move a verified or rejected transaction, so a retry
-// cannot reopen a settled payment.
+
+
+
 func (s *Store) UpdateTransactionState(ctx context.Context, merchantID, id, state string, riskScore int, riskLevel, confidence string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE transactions SET state = $3, risk_score = GREATEST(risk_score, $4),
@@ -78,7 +91,36 @@ func (s *Store) UpdateTransactionState(ctx context.Context, merchantID, id, stat
 	return nil
 }
 
-// SetTransactionFingerprint attaches a fingerprint to an existing transaction.
+
+
+
+func (s *Store) SetTransactionEvaluation(ctx context.Context, merchantID, id, state string, riskScore int, riskLevel, confidence string, factors []RiskFactor, ruleVersion string) error {
+	if factors == nil {
+		factors = []RiskFactor{}
+	}
+	encoded, err := json.Marshal(factors)
+	if err != nil {
+		return err
+	}
+	if ruleVersion == "" {
+		ruleVersion = "v1"
+	}
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE transactions SET state = $3, risk_score = GREATEST(risk_score, $4),
+		   risk_level = $5, confidence = $6, risk_factors = $7::jsonb, risk_rule_version = $8,
+		   updated_at = now()
+		 WHERE id = $1 AND merchant_id = $2 AND state NOT IN ('VERIFIED', 'REJECTED')`,
+		id, merchantID, state, riskScore, riskLevel, confidence, string(encoded), ruleVersion)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+
 func (s *Store) SetTransactionFingerprint(ctx context.Context, id, fingerprint string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE transactions SET fingerprint = COALESCE(fingerprint, NULLIF($2, '')) WHERE id = $1`,
@@ -86,7 +128,7 @@ func (s *Store) SetTransactionFingerprint(ctx context.Context, id, fingerprint s
 	return err
 }
 
-// TransactionByTrxID returns the transaction for a provider and TrxID.
+
 func (s *Store) TransactionByTrxID(ctx context.Context, merchantID, provider, trxID string) (Transaction, error) {
 	var item Transaction
 	err := s.pool.QueryRow(ctx,
@@ -99,9 +141,9 @@ func (s *Store) TransactionByTrxID(ctx context.Context, merchantID, provider, tr
 	return item, err
 }
 
-// FindFingerprintAnywhere reports whether the same payment fingerprint exists
-// under a different merchant. A match is a strong reuse signal, but the caller
-// only sees a boolean: another merchant's data must never leak.
+
+
+
 func (s *Store) FindFingerprintAnywhere(ctx context.Context, fingerprint, excludeMerchantID string) (bool, error) {
 	if fingerprint == "" {
 		return false, nil
@@ -116,6 +158,22 @@ func (s *Store) FindFingerprintAnywhere(ctx context.Context, fingerprint, exclud
 		   WHERE fingerprint = $1 AND merchant_id <> $2
 		 )`, fingerprint, excludeMerchantID).Scan(&exists)
 	return exists, err
+}
+
+
+
+
+func (s *Store) GetMessageRaw(ctx context.Context, merchantID, messageID string) ([]byte, string, time.Time, error) {
+	var raw []byte
+	var provider string
+	var receivedAt time.Time
+	err := s.pool.QueryRow(ctx,
+		`SELECT raw_encrypted, provider, received_at FROM messages WHERE id = $1 AND merchant_id = $2`,
+		messageID, merchantID).Scan(&raw, &provider, &receivedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", time.Time{}, ErrNotFound
+	}
+	return raw, provider, receivedAt, err
 }
 
 type CleanupResult struct {
@@ -158,9 +216,9 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err != nil {
 		return result, err
 	}
-	// A decided checkout session is a receipt the merchant may still want, so it
-	// is kept for longer than it was usable: expired by a month, then gone. The
-	// order and the transaction, which are the real record, are not touched.
+	
+	
+	
 	checkoutTag, err := tx.Exec(ctx,
 		`DELETE FROM checkout_sessions WHERE expires_at < now() - interval '30 days'`)
 	if err != nil {
@@ -173,16 +231,16 @@ func (s *Store) Cleanup(ctx context.Context) (CleanupResult, error) {
 	if err != nil {
 		return result, err
 	}
-	// A recovery token is dead once it expires or is spent, so the row only
-	// records that a link once existed. The week of grace keeps a recent
-	// incident answerable without hoarding dead links for ever.
+	
+	
+	
 	authTokenTag, err := tx.Exec(ctx,
 		`DELETE FROM auth_tokens WHERE expires_at < now() - interval '7 days'`)
 	if err != nil {
 		return result, err
 	}
-	// Rate-limit windows are periodic: yesterday's counter can never be read
-	// again, so the retention job removes it with the other expired rows.
+	
+	
 	if _, err := tx.Exec(ctx, `DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`); err != nil {
 		return result, err
 	}

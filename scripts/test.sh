@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,10 +20,10 @@ if [ -n "$unformatted" ]; then
 fi
 go vet ./...
 go test ./...
-if [ -n "${PAYLIX_TEST_DATABASE_URL:-}" ]; then
+if [ -n "${swippay_TEST_DATABASE_URL:-}" ]; then
   go test ./internal/store ./internal/integration -count=1
 else
-  echo "Skipped PostgreSQL integration tests: PAYLIX_TEST_DATABASE_URL is not set."
+  echo "Skipped PostgreSQL integration tests: swippay_TEST_DATABASE_URL is not set."
 fi
 
 cd ../apps/web

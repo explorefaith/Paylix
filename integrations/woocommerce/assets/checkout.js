@@ -1,4 +1,4 @@
-// SwipPay for WooCommerce: open the hosted checkout and poll until verified.
+
 (function () {
   "use strict";
 
@@ -68,7 +68,7 @@
               }
             })
             .catch(function () {
-              // A transient network error: try again on the next tick.
+              
             });
         }, 4000);
       })

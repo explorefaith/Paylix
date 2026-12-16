@@ -1,9 +1,9 @@
 name: keep-api-awake
 
-# The Render free web service spins down after 15 minutes without traffic.
-# Ping it every 5 minutes during Bangladesh daytime (04:00-16:55 UTC) so the
-# first login of the day does not wait ~50s for a cold start.
-# Off at night to stay well under Render's 750 free instance hours per month.
+
+
+
+
 
 on:
   schedule:
@@ -18,7 +18,7 @@ jobs:
       - name: Ping API health
         run: |
           for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -m 90 -w "%{http_code}" https://paylix-api-gmxz.onrender.com/health || true)
+            code=$(curl -s -o /dev/null -m 90 -w "%{http_code}" https://swippay-api-gmxz.onrender.com/health || true)
             echo "attempt $attempt -> $code"
             if [ "$code" = "200" ]; then exit 0; fi
             sleep 20

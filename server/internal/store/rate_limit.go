@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// AllowRateLimit counts one request against a fixed window for key and reports
-// whether it is within limit. The increment is a single upsert, so two processes
-// handling the same key at the same instant still see one shared counter.
+
+
+
 func (s *Store) AllowRateLimit(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
 	if limit <= 0 || window <= 0 {
 		return false, nil
@@ -26,9 +26,9 @@ func (s *Store) AllowRateLimit(ctx context.Context, key string, limit int, windo
 	return count <= limit, nil
 }
 
-// RateLimitReached reads the current window without counting a request. Login
-// uses it to stop checking passwords after repeated failures while still letting
-// a correct password through for the account owner.
+
+
+
 func (s *Store) RateLimitReached(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
 	if limit <= 0 || window <= 0 {
 		return true, nil

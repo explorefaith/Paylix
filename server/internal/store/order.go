@@ -11,8 +11,8 @@ const orderColumns = `id::text, order_id, expected_amount_paisa, reference, stat
 	matched_transaction_id::text, risk_score, risk_level, reviewed_at, COALESCE(review_note, ''),
 	COALESCE(review_verification_ref, ''), first_seen_at, updated_at`
 
-// UpsertOrder records an order intent. A repeat keeps the first expected amount
-// so a later call cannot quietly rewrite what the store originally asked for.
+
+
 func (s *Store) UpsertOrder(ctx context.Context, input OrderInput) (PaymentOrder, error) {
 	var order PaymentOrder
 	err := s.pool.QueryRow(ctx,
@@ -30,7 +30,7 @@ func (s *Store) UpsertOrder(ctx context.Context, input OrderInput) (PaymentOrder
 	return order, nil
 }
 
-// GetOrder returns one order for the merchant.
+
 func (s *Store) GetOrder(ctx context.Context, merchantID, orderID string) (PaymentOrder, error) {
 	var order PaymentOrder
 	err := s.pool.QueryRow(ctx,
@@ -42,7 +42,7 @@ func (s *Store) GetOrder(ctx context.Context, merchantID, orderID string) (Payme
 	return order, err
 }
 
-// ListOrders returns orders newest first, optionally filtered by state.
+
 func (s *Store) ListOrders(ctx context.Context, merchantID, state string, limit int) ([]PaymentOrder, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+orderColumns+` FROM payment_orders
@@ -63,8 +63,8 @@ func (s *Store) ListOrders(ctx context.Context, merchantID, state string, limit 
 	return orders, rows.Err()
 }
 
-// SetOrderDecision moves an order to a new state and records the risk that
-// caused it. matchedTransactionID may be empty.
+
+
 func (s *Store) SetOrderDecision(ctx context.Context, merchantID, orderID, state string, riskScore int, riskLevel, matchedTransactionID string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE payment_orders
@@ -82,8 +82,8 @@ func (s *Store) SetOrderDecision(ctx context.Context, merchantID, orderID, state
 	return nil
 }
 
-// SetOrdersUnderReview quarantines a set of orders. It returns how many rows
-// changed.
+
+
 func (s *Store) SetOrdersUnderReview(ctx context.Context, merchantID string, orderIDs []string, reason string, riskScore int, riskLevel string) (int64, error) {
 	if len(orderIDs) == 0 {
 		return 0, nil
@@ -100,7 +100,7 @@ func (s *Store) SetOrdersUnderReview(ctx context.Context, merchantID string, ord
 	return tag.RowsAffected(), nil
 }
 
-// OrdersByTransaction returns the orders linked to one transaction.
+
 func (s *Store) OrdersByTransaction(ctx context.Context, merchantID, transactionID string) ([]PaymentOrder, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+orderColumns+` FROM payment_orders
@@ -120,10 +120,10 @@ func (s *Store) OrdersByTransaction(ctx context.Context, merchantID, transaction
 	return orders, rows.Err()
 }
 
-// ReviewOrder is the only path from UNDER_REVIEW to VERIFIED. An approval must
-// carry an independent verification reference: a merchant cannot mark a payment
-// verified on their word alone. It updates the order and the matched transaction
-// together.
+
+
+
+
 func (s *Store) ReviewOrder(ctx context.Context, merchantID, orderID, state, note, verificationRef, actor string) (PaymentOrder, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

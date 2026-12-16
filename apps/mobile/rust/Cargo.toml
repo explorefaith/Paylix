@@ -1,5 +1,5 @@
 [package]
-name = "paylix_core"
+name = "swippay_core"
 version = "0.1.0"
 edition = "2021"
 description = "SwipPay core: payment SMS parser, HMAC signing and device API client"
@@ -7,7 +7,7 @@ license = "MIT"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
-name = "paylix_core"
+name = "swippay_core"
 
 [dependencies]
 hmac = "0.12"

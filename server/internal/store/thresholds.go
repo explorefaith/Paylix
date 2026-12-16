@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// RiskThresholds are the merchant's two risk level boundaries.
+
 type RiskThresholds struct {
 	ReviewFrom     string `json:"review_from"`
 	QuarantineFrom string `json:"quarantine_from"`

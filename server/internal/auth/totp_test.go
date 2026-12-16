@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// The published RFC 6238 test vector, truncated to six digits: with the ASCII
-// secret "12345678901234567890" at 59 seconds past the epoch the code is 287082.
-// If this ever changes, every authenticator app in the world disagrees with us.
+
+
+
 func TestTOTPMatchesTheRFCVector(t *testing.T) {
 	secret, err := DecodeTOTPSecret("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
 	if err != nil {
@@ -71,7 +71,7 @@ func TestTOTPSecretsAreUniqueAndDecodable(t *testing.T) {
 	if first == second {
 		t.Fatal("two enrolments produced the same secret")
 	}
-	// Lower case and spaces are what a user pastes back from an app.
+	
 	if _, err := DecodeTOTPSecret(strings.ToLower(" " + first + " ")); err != nil {
 		t.Fatalf("a pasted secret was not accepted: %v", err)
 	}
@@ -97,8 +97,8 @@ func TestRecoveryCodesAreSingleUseAndNormalised(t *testing.T) {
 	if len(codes) != 3 || len(hashes) != 3 {
 		t.Fatalf("got %d codes and %d hashes", len(codes), len(hashes))
 	}
-	// A user may retype a code in upper case or without the dash: it must still
-	// match the stored hash, and the hash must not be the code itself.
+	
+	
 	raw := strings.ToUpper(strings.ReplaceAll(codes[0], "-", ""))
 	if string(HashRecoveryCode(raw)) != string(hashes[0]) {
 		t.Fatal("a normalised recovery code did not match its stored hash")

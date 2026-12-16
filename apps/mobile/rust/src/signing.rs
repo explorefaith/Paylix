@@ -1,5 +1,5 @@
-//! HMAC-SHA256 signing for device API requests.
-//! Same scheme the Go server checks: METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256(body).
+
+
 
 use hmac::{Hmac, Mac};
 use rand::RngCore;
@@ -25,7 +25,7 @@ pub fn new_nonce() -> String {
     hex::encode(bytes)
 }
 
-/// Build the signature for one device request.
+
 pub fn sign(secret: &str, method: &str, path: &str, timestamp: &str, nonce: &str, body: &[u8]) -> String {
     let body_hash = sha256_hex(body);
     let message = format!(
@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn known_vector() {
-        // FIPS-style sanity: sha256("abc") is well known.
+        
         assert_eq!(
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

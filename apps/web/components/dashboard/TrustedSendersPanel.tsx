@@ -18,14 +18,7 @@ import {
 } from "@/components/ui/Primitives";
 import { ProviderLabel } from "@/components/ui/ProviderLogo";
 
-/**
- * The senders the phone watches, and every message each one has produced.
- *
- * Read only by design: SMS configuration lives in the Android app, and the
- * server rechecks every arriving message against what the phone declared. What
- * this page is for is answering "has this sender ever actually paid me?" — so a
- * sender opens into its own message history, newest first.
- */
+
 export function TrustedSendersPanel() {
   const senders = useApi<{ trusted_senders: TrustedSender[] }>(
     "/v1/allowed-senders",
@@ -111,7 +104,7 @@ export function TrustedSendersPanel() {
   );
 }
 
-/** One sender's history: what arrived, for how much, and what SwipPay decided. */
+
 function SenderDrawer({ sender, onClose }: { sender: TrustedSender | null; onClose: () => void }) {
   const path = sender ? `/v1/evidence?sender=${encodeURIComponent(sender.sender_id)}&limit=100` : "";
   const history = useApi<{ evidence: SmsEvidence[] }>(path, "Could not load this sender's messages.");

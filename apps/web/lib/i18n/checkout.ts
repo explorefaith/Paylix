@@ -1,10 +1,6 @@
 import type { Locale } from "./core";
 
-/**
- * Buyer-facing checkout copy. Unlike the landing page dictionary this one covers
- * one screen, so every locale carries every key: a missing translation is a
- * build error, not an English sentence in the middle of a Bangla receipt.
- */
+
 const en = {
   "checkout.loading": "Opening the checkout…",
   "checkout.unavailableTitle": "Checkout unavailable",

@@ -33,18 +33,11 @@ import {
 
 type Tab = "events" | "review" | "evidence" | "identifiers";
 
-/**
- * Fraud review.
- *
- * Everything suspicious is listed with the reason it was recorded, so the
- * merchant can decide. A payment can only become verified here through an
- * explicit review that carries an independent verification reference: the
- * merchant's word alone is never treated as proof of payment.
- */
+
 export function FraudReviewPanel() {
   const [tab, setTab] = useState<Tab>("events");
-  // The reviewer's first question is "how much is waiting for me", so the
-  // workload is answered above the tabs rather than by opening each one.
+  
+  
   const summary = useApi<{ summary: DashboardSummary }>("/v1/dashboard/summary", "Could not load the risk summary.");
   const totals = summary.data?.summary;
 

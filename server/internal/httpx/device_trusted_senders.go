@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/parser"
-	"paylix/server/internal/store"
+	"swippay/server/internal/parser"
+	"swippay/server/internal/store"
 )
 
-// Sender trust is configured from the Android app only. The website has no
-// interface that can add, remove, trust or override a sender.
+
+
 
 type senderInput struct {
 	Provider string `json:"provider"`
@@ -25,14 +25,14 @@ type senderInput struct {
 
 type setSendersInput struct {
 	Senders []senderInput `json:"senders"`
-	// Mode "add" adds or re-enables the listed senders. Mode "replace" also
-	// disables every other sender that this device added.
+	
+	
 	Mode string `json:"mode"`
 }
 
-// validateSenderInput checks one sender against the provider catalog. The
-// provider is identified from the actual originating address: an address the
-// catalog already knows under a different provider is refused.
+
+
+
 func (s *Server) validateSenderInput(r *http.Request, address, provider string) (string, string, error) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	address = strings.TrimSpace(address)
@@ -72,8 +72,8 @@ func (s *Server) deviceTrustedSenders(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"trusted_senders": senders,
-		// The previous key is kept so an app build that predates this endpoint
-		// keeps working while it is upgraded.
+		
+		
 		"allowed_senders": legacySenders(senders),
 		"config_version":  device.ConfigVersion,
 	})
@@ -106,8 +106,8 @@ func (s *Server) setDeviceTrustedSenders(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "mode must be add or replace")
 		return
 	}
-	// Validate every sender before writing any of them, so a bad entry cannot
-	// leave a half applied configuration behind.
+	
+	
 	type accepted struct {
 		provider   string
 		senderID   string
@@ -280,8 +280,8 @@ func (s *Server) setDeviceTrustedSenderStatus(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]any{"trusted_sender": sender, "config_version": version})
 }
 
-// trustedSenderHistory returns the configuration change history so the app can
-// show what changed and when.
+
+
 func (s *Server) trustedSenderHistory(w http.ResponseWriter, r *http.Request) {
 	device, _ := deviceFrom(r.Context())
 	entries, err := s.store.ListAudit(r.Context(), device.MerchantID, "trusted_sender", pathLimit(r))
@@ -292,8 +292,8 @@ func (s *Server) trustedSenderHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"history": entries})
 }
 
-// providerCatalog tells the app which providers exist and which addresses are
-// known for them, so the app can label a sender from its real address.
+
+
 func (s *Server) providerCatalog(w http.ResponseWriter, r *http.Request) {
 	providers, err := s.store.ListProviders(r.Context())
 	if err != nil {
@@ -317,7 +317,7 @@ func (s *Server) deviceSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"summary": summary, "server_time": time.Now().UTC()})
 }
 
-// legacySenders presents trusted senders in the older allowed_senders shape.
+
 func legacySenders(senders []store.TrustedSender) []map[string]any {
 	legacy := make([]map[string]any, 0, len(senders))
 	for _, sender := range senders {
@@ -354,8 +354,8 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-// logAuditError records an audit write failure without failing the action the
-// merchant just completed.
+
+
 func logAuditError(r *http.Request, err error) {
 	log.Printf("audit %s %s: %v", r.Method, r.URL.Path, err)
 }

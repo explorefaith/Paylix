@@ -28,7 +28,7 @@ func TestEncryptorKeyringDecryptsWithTheOldKey(t *testing.T) {
 		t.Fatalf("reading an old value through the keyring: %q, %v", plaintext, err)
 	}
 
-	// New writes use the current key only.
+	
 	fromRing, err := ring.Encrypt([]byte("written after rotation"), context)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestEncryptorKeyringDecryptsWithTheOldKey(t *testing.T) {
 		t.Fatalf("the old key should not open a value written by the keyring: %v", err)
 	}
 
-	// A wrong key and a wrong context are both refused.
+	
 	wrongKey, err := NewEncryptor([]byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
 	if err != nil {
 		t.Fatal(err)

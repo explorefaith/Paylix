@@ -8,9 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SessionRecord is what is stored when somebody signs in. MemberID is empty for
-// the owner, and UserAgent/IP are recorded so the dashboard can show and revoke
-// sessions the way Stripe-like tools do.
+
+
+
 type SessionRecord struct {
 	MerchantID string
 	MemberID   string
@@ -22,7 +22,7 @@ type SessionRecord struct {
 	IP         string
 }
 
-// SessionSummary is one row of the signed-in-sessions list.
+
 type SessionSummary struct {
 	ID         string     `json:"id"`
 	MemberID   string     `json:"member_id,omitempty"`
@@ -53,11 +53,11 @@ func (s *Store) CreateSessionRecord(ctx context.Context, record SessionRecord) e
 	return err
 }
 
-// SessionByToken resolves a session cookie. Revoked sessions and sessions whose
-// merchant is gone do not resolve. For a member the session's stored role is
-// refreshed from the live member row on every request, so demoting a member
-// takes effect on the very next request instead of only after re-login. The
-// owner has no member row, so its stored role (owner) is used as-is.
+
+
+
+
+
 func (s *Store) SessionByToken(ctx context.Context, tokenHash []byte) (AuthSession, error) {
 	var session AuthSession
 	err := s.pool.QueryRow(ctx,
@@ -82,8 +82,8 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	return err
 }
 
-// ListSessions returns a merchant's live sessions, newest first. Expired and
-// revoked rows are omitted.
+
+
 func (s *Store) ListSessions(ctx context.Context, merchantID string, limit int) ([]SessionSummary, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT s.id::text, COALESCE(s.member_id::text, ''), COALESCE(member.email, m.email),
@@ -113,8 +113,8 @@ func (s *Store) ListSessions(ctx context.Context, merchantID string, limit int) 
 	return sessions, rows.Err()
 }
 
-// RevokeSession ends one session inside a merchant. Signing out the session you
-// are using is done with DeleteSession instead.
+
+
 func (s *Store) RevokeSession(ctx context.Context, merchantID, sessionID string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET revoked_at = now()
@@ -128,8 +128,8 @@ func (s *Store) RevokeSession(ctx context.Context, merchantID, sessionID string)
 	return nil
 }
 
-// RevokeOtherSessions ends every session except the one given, returning how many
-// were ended. This is "sign out everywhere else".
+
+
 func (s *Store) RevokeOtherSessions(ctx context.Context, merchantID, keepSessionID string) (int64, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET revoked_at = now()
@@ -141,10 +141,10 @@ func (s *Store) RevokeOtherSessions(ctx context.Context, merchantID, keepSession
 	return tag.RowsAffected(), nil
 }
 
-// RevokeAllSessions ends every session for one principal — the owner when
-// memberID is empty, otherwise that member. A password reset does this: whoever
-// holds an old session, including the person who forgot the password, has to
-// sign in again with the new one.
+
+
+
+
 func (s *Store) RevokeAllSessions(ctx context.Context, merchantID, memberID string) (int64, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET revoked_at = now()
@@ -158,9 +158,9 @@ func (s *Store) RevokeAllSessions(ctx context.Context, merchantID, memberID stri
 	return tag.RowsAffected(), nil
 }
 
-// TouchSession records activity and, when it is missing, fills in the address and
-// user agent the session was actually used from. It writes at most once every
-// few minutes so that a busy dashboard does not turn every request into a write.
+
+
+
 func (s *Store) TouchSession(ctx context.Context, sessionID, ip, userAgent string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE sessions
@@ -172,12 +172,12 @@ func (s *Store) TouchSession(ctx context.Context, sessionID, ip, userAgent strin
 	return err
 }
 
-// OwnerLastSeen returns the owner's most recent sign-in.
-//
-// The owner is the merchant row itself and has no member row, so its sessions
-// are the ones with no member_id. "Last sign-in" is the newest activity across
-// those, falling back to when the session was created for one that has not been
-// used since. Revoked sessions still count: the sign-in did happen.
+
+
+
+
+
+
 func (s *Store) OwnerLastSeen(ctx context.Context, merchantID string) (*time.Time, error) {
 	var at *time.Time
 	err := s.pool.QueryRow(ctx,

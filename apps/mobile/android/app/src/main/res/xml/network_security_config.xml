@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Release policy: no cleartext anywhere.
-     The emulator and loopback exceptions live in the debug source set
-     (src/debug/res/xml/network_security_config.xml), so a shipped build cannot
-     be talked into plain HTTP by a host that happens to resolve to a loopback
-     address. -->
+
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

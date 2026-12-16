@@ -8,9 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// MemberInvite is a one-time code that lets one person join a merchant. There is
-// no mailer in this project, so the owner shares the code by hand; the code is
-// stored only as a hash and can be used once.
+
+
+
 type MemberInvite struct {
 	ID         string     `json:"id"`
 	Email      string     `json:"email"`
@@ -30,8 +30,8 @@ func scanInvite(row pgx.Row) (MemberInvite, error) {
 	return invite, err
 }
 
-// CreateInvite stores a hashed invite code. The caller generates and shows the
-// code; only its SHA-256 hash is kept.
+
+
 func (s *Store) CreateInvite(ctx context.Context, merchantID, email, role string, codeHash []byte, expiresAt time.Time) (MemberInvite, error) {
 	invite, err := scanInvite(s.pool.QueryRow(ctx,
 		`INSERT INTO member_invites (merchant_id, email, role, code_hash, expires_at)
@@ -44,8 +44,8 @@ func (s *Store) CreateInvite(ctx context.Context, merchantID, email, role string
 	return invite, err
 }
 
-// ListInvites returns a merchant's invitations, newest first. Expired and
-// accepted rows are included so the owner can see what happened to them.
+
+
 func (s *Store) ListInvites(ctx context.Context, merchantID string, limit int) ([]MemberInvite, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+inviteColumns+`
@@ -68,7 +68,7 @@ func (s *Store) ListInvites(ctx context.Context, merchantID string, limit int) (
 	return invites, rows.Err()
 }
 
-// RevokeInvite marks an invitation unusable.
+
 func (s *Store) RevokeInvite(ctx context.Context, merchantID, inviteID string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE member_invites SET revoked_at = now()
@@ -83,9 +83,9 @@ func (s *Store) RevokeInvite(ctx context.Context, merchantID, inviteID string) e
 	return nil
 }
 
-// ConsumeInvite turns an unused, unexpired code into an active member. The
-// conditional update and the insert commit together, so a code can never create
-// two members even if it is submitted twice at the same moment.
+
+
+
 func (s *Store) ConsumeInvite(ctx context.Context, codeHash []byte, passwordHash string) (MerchantMember, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

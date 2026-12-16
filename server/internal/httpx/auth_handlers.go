@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/auth"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	// Code is the six digit authenticator code, or a recovery code, and is only
-	// needed once two-factor is enabled for the account.
+	
+	
 	Code string `json:"code"`
 }
 
@@ -51,7 +51,7 @@ var (
 	legalDocSet = map[string]bool{"trade_license": true, "nid": true, "passport": true, "company_registration": true, "tax_certificate": true, "other": true}
 )
 
-// parseProfile validates optional signup fields. Empty means not given.
+
 func parseProfile(input registerInput) (store.MerchantProfile, string) {
 	p := store.MerchantProfile{
 		FullName:     strings.TrimSpace(input.FullName),
@@ -151,8 +151,8 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	merchant, err := s.store.CreateMerchantWithProfile(r.Context(), email, passwordHash, profile)
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			// Do not reveal whether the email exists. Same public shape as a
-			// real signup, but no account and no session are created.
+			
+			
 			writeJSON(w, http.StatusCreated, map[string]any{
 				"merchant":       nil,
 				"email_accepted": true,
@@ -170,8 +170,8 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	// Soft verification: the account works now, and the inbox gets a link to
-	// prove itself. Mail failure must never fail a registration that succeeded.
+	
+	
 	s.issueVerificationAfterRegister(r.Context(), principal{merchantID: merchant.ID, role: store.RoleOwner, email: email})
 	writeJSON(w, http.StatusCreated, map[string]any{"merchant": merchant, "csrf_token": csrf, "role": store.RoleOwner, "email_verified": false})
 }
@@ -187,9 +187,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := auth.NormalizeEmail(input.Email)
-	// Failed attempts are counted per email + IP pair, not per email alone, so
-	// an attacker cannot lock the real owner out by failing guesses from
-	// elsewhere. Only failures count; a correct password is never blocked here.
+	
+	
+	
 	failKey := "login-fail:" + email + ":" + s.clientIP(r)
 	if s.limitReached(r.Context(), failKey, 8, 15*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
@@ -228,9 +228,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	// The dashboard seeds its account cache from this response, so a field the
-	// dashboard reads must be here: without it the verification banner would not
-	// appear until the next full load.
+	
+	
+	
 	verified, err := s.store.EmailVerified(r.Context(), who.merchantID, who.memberID)
 	if err != nil {
 		s.internalError(w, err)
@@ -256,7 +256,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// principal is whoever is signing in: the owner (the merchants row) or a member.
+
 type principal struct {
 	merchantID string
 	memberID   string
@@ -268,8 +268,8 @@ func (p principal) userJSON() map[string]any {
 	return map[string]any{"email": p.email, "role": p.role, "member_id": p.memberID, "owner": p.memberID == ""}
 }
 
-// findPrincipal resolves an email to the owner or to a member. The owner is tried
-// first, exactly as before members existed, so existing accounts are unaffected.
+
+
 func (s *Server) findPrincipal(r *http.Request, email string) (principal, string, error) {
 	merchant, passwordHash, err := s.store.MerchantByEmail(r.Context(), email)
 	if err == nil {
@@ -282,16 +282,16 @@ func (s *Server) findPrincipal(r *http.Request, email string) (principal, string
 	if err != nil {
 		return principal{}, "", err
 	}
-	// A member who has not accepted an invitation yet cannot sign in, and a
-	// removed member does not exist as far as signing in is concerned.
+	
+	
 	if member.Status != "active" {
 		return principal{}, "", store.ErrNotFound
 	}
 	return principal{merchantID: member.MerchantID, memberID: member.ID, role: member.Role, email: member.Email}, memberHash, nil
 }
 
-// checkTwoFactor enforces a confirmed authenticator when one exists. It writes the
-// response and returns false when the caller should stop.
+
+
 func (s *Server) checkTwoFactor(w http.ResponseWriter, r *http.Request, who principal, code string) bool {
 	credential, err := s.store.TOTPFor(r.Context(), who.merchantID, who.memberID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -302,7 +302,7 @@ func (s *Server) checkTwoFactor(w http.ResponseWriter, r *http.Request, who prin
 		return false
 	}
 	if credential.ConfirmedAt == nil {
-		// Enrolment was started and abandoned; it does not protect anything yet.
+		
 		return true
 	}
 	if strings.TrimSpace(code) == "" {
@@ -329,7 +329,7 @@ func (s *Server) checkTwoFactor(w http.ResponseWriter, r *http.Request, who prin
 		}
 		return true
 	}
-	// Not a live code, so it may be a recovery code.
+	
 	used, err := s.store.ConsumeRecoveryCode(r.Context(), credential.ID, auth.HashRecoveryCode(code))
 	if err != nil {
 		s.internalError(w, err)

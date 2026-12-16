@@ -1,20 +1,25 @@
 package httpx
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
-// The monitoring dashboard, transaction detail, order review, fraud review and
-// audit endpoints. Every number returned here is a query over the merchant's own
-// rows; nothing is hardcoded.
+
+
+
 
 func (s *Server) dashboardSummary(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
@@ -26,19 +31,25 @@ func (s *Server) dashboardSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"summary": summary})
 }
 
-// listTransactions returns transactions with optional state and provider
-// filters. Empty filters mean no filter.
+
+
 func (s *Server) listTransactionsFiltered(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	state := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("state")))
 	provider := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("provider")))
-	if state != "" && !validState(state) {
+	if state != "" && state != "DUPLICATE" && state != "RECEIVED" && !validState(state) {
 		writeError(w, http.StatusBadRequest, "state is not a known transaction state")
 		return
 	}
-	if provider != "" && !validProvider(provider) {
-		writeError(w, http.StatusBadRequest, "provider is not known")
-		return
+	if provider != "" {
+		if _, err := s.store.GetProvider(r.Context(), provider); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, "provider is not known")
+			} else {
+				s.internalError(w, err)
+			}
+			return
+		}
 	}
 	query, problem := parseListQuery(r)
 	if problem != "" {
@@ -53,8 +64,8 @@ func (s *Server) listTransactionsFiltered(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"transactions": transactions, "pagination": meta})
 }
 
-// transactionDetail returns one transaction with the evidence, orders and fraud
-// events around it, so a merchant can follow the whole validation history.
+
+
 func (s *Server) transactionDetail(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	id := r.PathValue("id")
@@ -76,37 +87,219 @@ func (s *Server) transactionDetail(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	
+	for i := range evidence {
+		if evidence[i].PayerNumber != "" {
+			evidence[i].PayerNumber = fraud.MaskNumber(evidence[i].PayerNumber)
+		}
+	}
 	orders, err := s.store.OrdersByTransaction(r.Context(), session.MerchantID, id)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	events, err := s.store.ListFraudEvents(r.Context(), session.MerchantID, "", "", 200)
+	events, err := s.store.ListFraudEventsForTransaction(r.Context(), session.MerchantID, id, 200)
 	if err != nil {
 		s.internalError(w, err)
 		return
-	}
-	related := make([]store.FraudEvent, 0, 4)
-	for _, event := range events {
-		if event.TransactionID != nil && *event.TransactionID == id {
-			related = append(related, event)
-		}
 	}
 	refunds, err := s.store.ListRefunds(r.Context(), session.MerchantID, id)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
+	auditEntries, err := s.store.ListAuditForSubject(r.Context(), session.MerchantID, "transaction", id, 200)
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	originalMessage := s.maskedOriginalMessage(r, session.MerchantID, evidence)
+	activity := buildTransactionActivity(transaction, evidence, events, auditEntries)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"transaction":  transaction,
-		"evidence":     evidence,
-		"orders":       orders,
-		"fraud_events": related,
-		"refunds":      refunds,
+		"transaction":      transaction,
+		"evidence":         evidence,
+		"orders":           orders,
+		"fraud_events":     events,
+		"refunds":          refunds,
+		"audit_entries":    auditEntries,
+		"activity":         activity,
+		"original_message": originalMessage,
 	})
 }
 
-// listOrders returns order intents, optionally filtered by state.
+
+
+
+func (s *Server) maskedOriginalMessage(r *http.Request, merchantID string, evidence []store.Evidence) *string {
+	for _, item := range evidence {
+		if item.MessageID == nil || *item.MessageID == "" {
+			continue
+		}
+		raw, _, _, err := s.store.GetMessageRaw(r.Context(), merchantID, *item.MessageID)
+		if err != nil {
+			continue
+		}
+		plain, err := s.encryptor.Decrypt(raw, []byte("message:"+merchantID))
+		if err != nil {
+			continue
+		}
+		masked := maskSensitiveMessage(string(plain))
+		return &masked
+	}
+	return nil
+}
+
+var (
+	messageLongDigits = regexp.MustCompile(`\d{11,}`)
+	messageEmail      = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+)
+
+func maskSensitiveMessage(message string) string {
+	masked := messageLongDigits.ReplaceAllStringFunc(message, func(value string) string {
+		if len(value) <= 4 {
+			return "****"
+		}
+		return value[:4] + strings.Repeat("*", len(value)-6) + value[len(value)-2:]
+	})
+	return messageEmail.ReplaceAllString(masked, "[email hidden]")
+}
+
+type transactionActivity struct {
+	Kind   string    `json:"kind"`
+	Title  string    `json:"title"`
+	Detail string    `json:"detail,omitempty"`
+	Actor  string    `json:"actor"`
+	At     time.Time `json:"at"`
+}
+
+
+
+func buildTransactionActivity(transaction store.Transaction, evidence []store.Evidence, events []store.FraudEvent, audits []store.AuditEntry) []transactionActivity {
+	activity := make([]transactionActivity, 0, len(evidence)+len(events)+len(audits)+3)
+
+	receivedAt := transaction.CreatedAt
+	actor := "Connected device"
+	if len(evidence) > 0 {
+		if evidence[0].ReceivedAt.Before(receivedAt) {
+			receivedAt = evidence[0].ReceivedAt
+		}
+		if evidence[0].DeviceName != "" {
+			actor = evidence[0].DeviceName
+		}
+	}
+	provider := strings.ToUpper(transaction.Provider[:1]) + transaction.Provider[1:]
+	activity = append(activity, transactionActivity{
+		Kind: "received", Title: "Payment message received", Actor: actor, At: receivedAt,
+		Detail: provider + " message from " + transaction.Provider,
+	})
+
+	for _, item := range evidence {
+		detail := "Parsed by the " + provider + " parser"
+		if item.ParseStatus != "parsed" {
+			detail = "Message could not be read as a complete payment"
+			if item.RejectionReason != "" {
+				detail += ": " + item.RejectionReason
+			}
+		}
+		activity = append(activity, transactionActivity{
+			Kind: "parsed", Title: "Message parsed", Detail: detail,
+			Actor: "SwipPay ingestion", At: item.CreatedAt,
+		})
+	}
+
+	activity = append(activity, transactionActivity{
+		Kind: "evaluated", Title: "Risk evaluated",
+		Detail: fmt.Sprintf("%s risk · %d%% · rule %s", transaction.RiskLevel, transaction.RiskScore, transaction.RiskRuleVersion),
+		Actor:  "SwipPay risk engine", At: transaction.CreatedAt,
+	})
+	for _, event := range events {
+		reason := transactionEventReason(event)
+		activity = append(activity, transactionActivity{
+			Kind: "risk_event", Title: "Risk event recorded", Detail: reason,
+			Actor: "SwipPay risk engine", At: event.CreatedAt,
+		})
+	}
+
+	for _, entry := range audits {
+		title := "Review updated"
+		kind := "reviewed"
+		switch entry.Action {
+		case "transaction.review.started":
+			title = "Review started"
+			kind = "review_started"
+		case "transaction.review.approved":
+			title = "Payment approved"
+			kind = "verified"
+		case "transaction.review.rejected":
+			title = "Payment rejected"
+			kind = "rejected"
+		case "transaction.note_added":
+			title = "Internal note added"
+			kind = "note"
+		}
+		actorLabel := entry.ActorID
+		if actorLabel == "" {
+			actorLabel = "Authorized user"
+		}
+		detail := ""
+		if entry.Detail != nil {
+			if email, ok := entry.Detail["actor_email"].(string); ok && email != "" {
+				actorLabel = email
+			}
+			reason, _ := entry.Detail["reason"].(string)
+			previous, _ := entry.Detail["previous_state"].(string)
+			next, _ := entry.Detail["new_state"].(string)
+			if previous != "" || next != "" {
+				detail = strings.TrimSpace(previous + " → " + next)
+			}
+			if reason != "" {
+				if detail != "" {
+					detail += " · "
+				}
+				detail += reason
+			}
+		}
+		activity = append(activity, transactionActivity{
+			Kind: kind, Title: title, Detail: detail, Actor: actorLabel, At: entry.CreatedAt,
+		})
+	}
+	if transaction.ReviewedAt != nil && !hasReviewAudit(audits) {
+		actorLabel := transaction.VerifiedBy
+		if actorLabel == "" {
+			actorLabel = "Authorized user"
+		}
+		activity = append(activity, transactionActivity{
+			Kind: "reviewed", Title: "Verification recorded", Detail: transactionStatusText(transaction),
+			Actor: actorLabel, At: *transaction.ReviewedAt,
+		})
+	}
+	sort.SliceStable(activity, func(i, j int) bool { return activity[i].At.Before(activity[j].At) })
+	return activity
+}
+
+func transactionEventReason(event store.FraudEvent) string {
+	if len(event.Detail) == 0 {
+		return event.Kind
+	}
+	var detail map[string]any
+	if err := json.Unmarshal(event.Detail, &detail); err == nil {
+		if reason, ok := detail["reason"].(string); ok && reason != "" {
+			return reason
+		}
+	}
+	return event.Kind
+}
+
+func hasReviewAudit(entries []store.AuditEntry) bool {
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Action, "transaction.review.") {
+			return true
+		}
+	}
+	return false
+}
+
+
 func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	state := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("state")))
@@ -119,6 +312,10 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, problem)
 		return
 	}
+	if query.Sort != "" && query.Sort != "newest" && query.Sort != "oldest" {
+		writeError(w, http.StatusBadRequest, "sort must be newest or oldest")
+		return
+	}
 	orders, meta, err := s.store.ListOrdersPage(r.Context(), session.MerchantID, state, query)
 	if err != nil {
 		s.internalError(w, err)
@@ -127,8 +324,8 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"orders": orders, "pagination": meta})
 }
 
-// reviewOrder is the only path from a review state to a verified payment. An
-// approval must carry an independent verification reference.
+
+
 func (s *Server) reviewOrder(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	orderID := strings.TrimSpace(r.PathValue("id"))
@@ -167,7 +364,7 @@ func (s *Server) reviewOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"order": order})
 }
 
-// listFraudEvents returns the recorded suspicious events, newest first.
+
 func (s *Server) listFraudEvents(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	kind := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("kind")))
@@ -184,8 +381,8 @@ func (s *Server) listFraudEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"fraud_events": events})
 }
 
-// listEvidence returns the SMS evidence behind the monitoring decisions. The
-// message text is never included: only what was claimed and what was decided.
+
+
 func (s *Server) listEvidence(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	state := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("state")))
@@ -198,8 +395,8 @@ func (s *Server) listEvidence(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "state is not a known state")
 		return
 	}
-	// The originating address, so one sender's own history can be read. A real
-	// address is short; anything longer is not one.
+	
+	
 	sender := strings.TrimSpace(r.URL.Query().Get("sender"))
 	if len(sender) > 100 {
 		writeError(w, http.StatusBadRequest, "sender is not a valid address")
@@ -224,8 +421,8 @@ func (s *Server) listRestrictedIdentifiers(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]any{"restricted_identifiers": items})
 }
 
-// liftRestriction lets a merchant clear a restriction after a review. The actor
-// and the note are recorded.
+
+
 func (s *Server) liftRestriction(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	id := r.PathValue("id")
@@ -255,7 +452,7 @@ func (s *Server) liftRestriction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"restricted_identifier": identifier})
 }
 
-// resolveFraudEvent closes an event after the merchant has looked at it.
+
 func (s *Server) resolveFraudEvent(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	id := r.PathValue("id")
@@ -291,7 +488,7 @@ func (s *Server) resolveFraudEvent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"fraud_event": event})
 }
 
-// listAuditLogs returns the configuration and review history.
+
 func (s *Server) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	subjectType := strings.TrimSpace(r.URL.Query().Get("subject_type"))
@@ -303,8 +500,8 @@ func (s *Server) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"audit_logs": entries})
 }
 
-// listProvidersWeb exposes the provider catalog to the dashboard as read only
-// configuration.
+
+
 func (s *Server) listProvidersWeb(w http.ResponseWriter, r *http.Request) {
 	providers, err := s.store.ListProviders(r.Context())
 	if err != nil {

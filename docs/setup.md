@@ -18,8 +18,8 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `PAYLIX_MASTER_KEY`. It must decode to exactly 32 bytes. The value in
-`.env.example` is a public development key and is rejected when `PAYLIX_ENV=production`.
+Put the generated value in `swippay_MASTER_KEY`. It must decode to exactly 32 bytes. The value in
+`.env.example` is a public development key and is rejected when `swippay_ENV=production`.
 
 Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 
@@ -27,22 +27,22 @@ Change `POSTGRES_PASSWORD` too. Never commit `.env`.
 |---|---|
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local database credentials |
 | `DATABASE_URL` | API database connection |
-| `PAYLIX_ADDR` | API listen address, default `:8080` |
-| `PAYLIX_ENV` | `development` or `production` |
-| `PAYLIX_PUBLIC_URL` | Public web URL, used for production checks |
-| `PAYLIX_CORS_ORIGINS` | Comma-separated web origins |
-| `PAYLIX_COOKIE_SECURE` | Must be `true` in production |
-| `PAYLIX_SESSION_TTL_HOURS` | Session lifetime |
-| `PAYLIX_MASTER_KEY` | Base64 32-byte key for encrypting SMS, device and webhook secrets |
-| `PAYLIX_MASTER_KEY_PREVIOUS` | Optional previous master key, accepted only while rotating keys (see Operations) |
-| `PAYLIX_TRUSTED_PROXIES` | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` is trusted for client IP limits. Leave empty when clients connect directly |
-| `PAYLIX_RETENTION_DAYS` | Raw SMS retention, default 30 |
-| `PAYLIX_MESSAGE_MAX_AGE_DAYS` | How old a device may claim a message is, default 31. Keep it at or above the app's 30-day import lookback and at least `PAYLIX_RETENTION_DAYS`, or imported messages are refused when they arrive |
-| `PAYLIX_CHECKOUT_TTL_MINUTES` | How long a hosted checkout link stays usable, default 30 (1–1440). The link stands for one amount and one order, so a short window is a stale-price guard |
-| `PAYLIX_SMTP_HOST`, `PAYLIX_SMTP_PORT` | Relay for account-recovery mail. Port 465 uses implicit TLS, anything else negotiates STARTTLS. Default port 587 |
-| `PAYLIX_SMTP_USERNAME`, `PAYLIX_SMTP_PASSWORD` | Relay credentials, if it needs any. A relay that will not do TLS is refused rather than sent a password |
-| `PAYLIX_MAIL_FROM` | The address recovery mail is sent from. Must be set together with `PAYLIX_SMTP_HOST` |
-| `PAYLIX_MAIL_RELAY_URL`, `PAYLIX_MAIL_RELAY_SECRET` | Optional HTTPS relay for hosts that block outbound SMTP ports. The API posts the message here instead of dialing SMTP directly; the Vercel project serves `/api/internal/mail` and holds `PAYLIX_MAIL_SECRET` plus the SMTP settings |
+| `swippay_ADDR` | API listen address, default `:8080` |
+| `swippay_ENV` | `development` or `production` |
+| `swippay_PUBLIC_URL` | Public web URL, used for production checks |
+| `swippay_CORS_ORIGINS` | Comma-separated web origins |
+| `swippay_COOKIE_SECURE` | Must be `true` in production |
+| `swippay_SESSION_TTL_HOURS` | Session lifetime |
+| `swippay_MASTER_KEY` | Base64 32-byte key for encrypting SMS, device and webhook secrets |
+| `swippay_MASTER_KEY_PREVIOUS` | Optional previous master key, accepted only while rotating keys (see Operations) |
+| `swippay_TRUSTED_PROXIES` | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` is trusted for client IP limits. Leave empty when clients connect directly |
+| `swippay_RETENTION_DAYS` | Raw SMS retention, default 30 |
+| `swippay_MESSAGE_MAX_AGE_DAYS` | How old a device may claim a message is, default 31. Keep it at or above the app's 30-day import lookback and at least `swippay_RETENTION_DAYS`, or imported messages are refused when they arrive |
+| `swippay_CHECKOUT_TTL_MINUTES` | How long a hosted checkout link stays usable, default 30 (1–1440). The link stands for one amount and one order, so a short window is a stale-price guard |
+| `swippay_SMTP_HOST`, `swippay_SMTP_PORT` | Relay for account-recovery mail. Port 465 uses implicit TLS, anything else negotiates STARTTLS. Default port 587 |
+| `swippay_SMTP_USERNAME`, `swippay_SMTP_PASSWORD` | Relay credentials, if it needs any. A relay that will not do TLS is refused rather than sent a password |
+| `swippay_MAIL_FROM` | The address recovery mail is sent from. Must be set together with `swippay_SMTP_HOST` |
+| `swippay_MAIL_RELAY_URL`, `swippay_MAIL_RELAY_SECRET` | Optional HTTPS relay for hosts that block outbound SMTP ports. The API posts the message here instead of dialing SMTP directly; the Vercel project serves `/api/internal/mail` and holds `swippay_MAIL_SECRET` plus the SMTP settings |
 | `INTERNAL_API_URL` | Web server's private API URL |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL for metadata and HSTS |
 
@@ -53,11 +53,11 @@ link goes nowhere, so a forgotten password cannot be recovered. In development t
 the API log, which is enough to test the flow. In production, configure your own mailbox:
 
 ```bash
-PAYLIX_SMTP_HOST=smtp.gmail.com
-PAYLIX_SMTP_PORT=587
-PAYLIX_SMTP_USERNAME=you@gmail.com
-PAYLIX_SMTP_PASSWORD=            # an app password, not your account password
-PAYLIX_MAIL_FROM=SwipPay <you@gmail.com>
+swippay_SMTP_HOST=smtp.gmail.com
+swippay_SMTP_PORT=587
+swippay_SMTP_USERNAME=you@gmail.com
+swippay_SMTP_PASSWORD=            # an app password, not your account password
+swippay_MAIL_FROM=SwipPay <you@gmail.com>
 ```
 
 Generate the app password in your mail provider's security settings and put it only in the host's
@@ -97,7 +97,7 @@ The seed creates a demo merchant and fake data. It prints:
 - API key: `plx_demo_DEV_ONLY_KEY_do_not_use_in_production`
 - Device secret: `demo-device-secret-do-not-use-in-production`
 
-The seed refuses to run when `PAYLIX_ENV=production`. The credentials are public test values. Do not
+The seed refuses to run when `swippay_ENV=production`. The credentials are public test values. Do not
 reuse them.
 
 ## 4. Run the end-to-end API check
@@ -109,7 +109,7 @@ OTP rejection, nonce replay, a restricted payer and merchant review, cross-merch
 dashboard and fraud reads, and webhook save and secret rotation.
 
 ```bash
-PAYLIX_API_URL=http://localhost:8080 node scripts/e2e.mjs
+swippay_API_URL=http://localhost:8080 node scripts/e2e.mjs
 ```
 
 Expected output ends with a count. Every scenario must pass:
@@ -135,7 +135,7 @@ verified fake payment, and switches the receiver from `500` to `200`. It then ch
 - the same delivery ID and body on both attempts, so a receiver can deduplicate
 
 ```bash
-PAYLIX_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
+swippay_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
 ```
 
 Expected output includes:
@@ -149,7 +149,7 @@ retry after 84.0s
 duplicate delivery ids 1/2 attempts
 ```
 
-The test takes about two minutes and deletes its temporary receiver. Set `PAYLIX_WEBHOOK_KEEP=1` to
+The test takes about two minutes and deletes its temporary receiver. Set `swippay_WEBHOOK_KEEP=1` to
 keep the receiver for debugging. The first retry waits for the real one-minute backoff and the
 30-second worker interval.
 
@@ -159,10 +159,10 @@ Start PostgreSQL 16 and create a database. Then:
 
 ```bash
 cd server
-export DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable'
-export PAYLIX_MASTER_KEY="$(openssl rand -base64 32)"
-export PAYLIX_ENV=development
-export PAYLIX_CORS_ORIGINS=http://localhost:3000
+export DATABASE_URL='postgres://swippay:password@127.0.0.1:5432/swippay?sslmode=disable'
+export swippay_MASTER_KEY="$(openssl rand -base64 32)"
+export swippay_ENV=development
+export swippay_CORS_ORIGINS=http://localhost:3000
 go run ./cmd/api
 ```
 
@@ -189,7 +189,7 @@ does not need a second CORS origin.
 
 The native Android project is in `apps/mobile`. The SMS receiver, encrypted local queue, signed
 uploads and foreground service are in
-`apps/mobile/android/app/src/main/kotlin/bd/paylix/app`.
+`apps/mobile/android/app/src/main/kotlin/bd/swippay/app`.
 
 Prepare:
 
@@ -201,7 +201,7 @@ cd apps/mobile/android
 Point the app at the API. The default server is `https://swippay.vercel.app/backend`. During pairing you can change the server URL on the pair screen. A local emulator reaches the host at `10.0.2.2` (`http://10.0.2.2:8080`).
 
 For a phone on the same network, use the host's LAN URL and set a matching
-`PAYLIX_CORS_ORIGINS`. Use HTTPS outside local development. The release Android network security
+`swippay_CORS_ORIGINS`. Use HTTPS outside local development. The release Android network security
 config allows no cleartext at all; the debug source set
 (`apps/mobile/android/app/src/debug/res/xml/network_security_config.xml`) adds `10.0.2.2`,
 `localhost` and `127.0.0.1` for local development, and never ships.
@@ -269,13 +269,13 @@ npm run lint
 npm run build
 ```
 
-The script also runs the concurrency test when `PAYLIX_TEST_DATABASE_URL` is set, and checks
+The script also runs the concurrency test when `swippay_TEST_DATABASE_URL` is set, and checks
 Android (Gradle) and Rust checks when Java 21 and Rust are installed. The PostgreSQL
 integration tests need a database:
 
 ```bash
 cd server
-PAYLIX_TEST_DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable' \
+swippay_TEST_DATABASE_URL='postgres://swippay:password@127.0.0.1:5432/swippay?sslmode=disable' \
   go test ./internal/store -run 'TestConcurrentClaims|TestCleanupDeletesExpiredMessages' -v
 ```
 
@@ -291,8 +291,8 @@ cd apps/mobile
 
 ## 8. Production checklist
 
-- Set `PAYLIX_ENV=production` and `PAYLIX_COOKIE_SECURE=true`.
-- Use HTTPS for `PAYLIX_PUBLIC_URL` and every CORS origin.
+- Set `swippay_ENV=production` and `swippay_COOKIE_SECURE=true`.
+- Use HTTPS for `swippay_PUBLIC_URL` and every CORS origin.
 - Generate a new 32-byte master key. Back it up securely; rotation is not automated.
 - Use a database account with the minimum required rights and TLS on `DATABASE_URL`.
 - Put the API and web app behind a TLS reverse proxy. Do not expose PostgreSQL.
@@ -310,9 +310,9 @@ cd apps/mobile
 
 ### Environment additions
 
-- `PAYLIX_TRUSTED_PROXIES`: comma-separated proxy addresses or CIDRs. Set this only when a reverse
-  proxy sits in front of the API. Example: `PAYLIX_TRUSTED_PROXIES=10.0.0.10,172.16.0.0/12`.
-- `PAYLIX_MASTER_KEY_PREVIOUS`: optional previous base64 32-byte master key. Set it during a key
+- `swippay_TRUSTED_PROXIES`: comma-separated proxy addresses or CIDRs. Set this only when a reverse
+  proxy sits in front of the API. Example: `swippay_TRUSTED_PROXIES=10.0.0.10,172.16.0.0/12`.
+- `swippay_MASTER_KEY_PREVIOUS`: optional previous base64 32-byte master key. Set it during a key
   rotation and clear it after the rekey finishes.
 
 Both variables are in `.env.example` and `.env.production.example`.
@@ -328,13 +328,13 @@ Both variables are in `.env.example` and `.env.production.example`.
 ### Rotate the master key
 
 1. Generate a new key: `openssl rand -base64 32`. Keep the old value.
-2. Stop the API or set both keys: `PAYLIX_MASTER_KEY` is the new key and
-   `PAYLIX_MASTER_KEY_PREVIOUS` is the old key. Start the API. It can now decrypt old rows and
+2. Stop the API or set both keys: `swippay_MASTER_KEY` is the new key and
+   `swippay_MASTER_KEY_PREVIOUS` is the old key. Start the API. It can now decrypt old rows and
    encrypt new rows with the new key.
 3. Run `go run ./cmd/rekey` against the same `DATABASE_URL`. It rewrites devices, messages,
    webhooks and TOTP credentials in batches, then verifies that every row decrypts with the new
    key. It is safe to run again; `-verify-only` checks without writing.
-4. Clear `PAYLIX_MASTER_KEY_PREVIOUS` and restart the API.
+4. Clear `swippay_MASTER_KEY_PREVIOUS` and restart the API.
 
 Caveat: identifier hashes in `restricted_identifiers` (used for restricted payers) are keyed by the
 master key and are **not** rewritten by `rekey`. Restrictions created under the old key stop matching
@@ -354,7 +354,7 @@ after rotation. Review or clear restricted identifiers before rotating.
   Alerts (`PUT /v1/merchant/alerts`). The worker mails review-needed payments, new fraud events,
   offline monitoring phones and one daily summary per Dhaka day for yesterday. The daily summary has
   English and Bangla counts.
-- Configure `PAYLIX_SMTP_*` and `PAYLIX_MAIL_FROM` for real mail. Without a relay, development logs
+- Configure `swippay_SMTP_*` and `swippay_MAIL_FROM` for real mail. Without a relay, development logs
   mail instead.
 
 ### Webhooks and refunds

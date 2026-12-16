@@ -58,7 +58,7 @@ Prerequisites: Docker Compose, or Go 1.23+, Node 20.9+ and PostgreSQL 16.
 ```bash
 cp .env.example .env
 openssl rand -base64 32
-# Put the generated value in PAYLIX_MASTER_KEY, then:
+# Put the generated value in swippay_MASTER_KEY, then:
 ./scripts/dev.sh
 ```
 
@@ -149,7 +149,7 @@ This checks Go formatting, runs `go vet`, unit tests, ESLint and a production we
 webhook check needs internet access and runs separately:
 
 ```bash
-PAYLIX_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
+swippay_API_URL=http://localhost:8080 node scripts/webhook-e2e.mjs
 ```
 
 It sends a real delivery to a temporary public HTTPS receiver and checks the signature, the first
@@ -159,7 +159,7 @@ The integration tests cover simultaneous claims and SMS retention:
 
 ```bash
 cd server
-PAYLIX_TEST_DATABASE_URL='postgres://paylix:password@127.0.0.1:5432/paylix?sslmode=disable' \
+swippay_TEST_DATABASE_URL='postgres://swippay:password@127.0.0.1:5432/swippay?sslmode=disable' \
   go test ./internal/store -run 'TestConcurrentClaims|TestCleanupDeletesExpiredMessages' -v
 ```
 

@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 )
 
-// RecordAudit appends one action to the audit trail. It never fails the caller's
-// main work: a configuration change is reported as done once it is stored, and
-// the audit row is best effort with the error returned for logging.
+
+
+
 func (s *Store) RecordAudit(ctx context.Context, input AuditInput) error {
 	detail := input.Detail
 	if detail == nil {
@@ -24,8 +24,41 @@ func (s *Store) RecordAudit(ctx context.Context, input AuditInput) error {
 	return err
 }
 
-// ListAudit returns audit entries newest first, optionally narrowed to one
-// subject type.
+
+func (s *Store) ListAuditForSubject(ctx context.Context, merchantID, subjectType, subjectID string, limit int) ([]AuditEntry, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT id::text, actor_type, COALESCE(actor_id, ''), action, subject_type, COALESCE(subject_id, ''), detail, created_at
+		 FROM audit_logs
+		 WHERE merchant_id = $1 AND subject_type = $2 AND subject_id = $3
+		 ORDER BY created_at DESC, id DESC LIMIT $4`, merchantID, subjectType, subjectID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	entries := []AuditEntry{}
+	for rows.Next() {
+		var entry AuditEntry
+		var detail []byte
+		if err := rows.Scan(&entry.ID, &entry.ActorType, &entry.ActorID, &entry.Action,
+			&entry.SubjectType, &entry.SubjectID, &detail, &entry.CreatedAt); err != nil {
+			return nil, err
+		}
+		if len(detail) > 0 {
+			entry.Detail = map[string]any{}
+			if err := json.Unmarshal(detail, &entry.Detail); err != nil {
+				entry.Detail = nil
+			}
+		}
+		entries = append(entries, entry)
+	}
+	return entries, rows.Err()
+}
+
+
+
 func (s *Store) ListAudit(ctx context.Context, merchantID, subjectType string, limit int) ([]AuditEntry, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id::text, actor_type, COALESCE(actor_id, ''), action, subject_type, COALESCE(subject_id, ''), detail, created_at

@@ -16,8 +16,7 @@ type VerifyResponse = { result: string; session: CheckoutSession; message?: stri
 
 type Phase = "loading" | "form" | "submitting" | "settled" | "unavailable";
 
-/** Why the page cannot be used. Kept as a code, not as text, so it follows a
-    language change like the rest of the screen. */
+
 type Failure = "open" | "invalid" | "expired" | "rateLimited" | "generic";
 type Notice = "notFound" | "invalid" | "checkFailed" | "rateLimited" | "generic";
 
@@ -36,12 +35,10 @@ const FAILURE_KEYS: Record<Exclude<Failure, "expired">, CheckoutKey> = {
   generic: "checkout.error.generic",
 };
 
-/** How long the buyer gets to read the confirmation before an embedded window
-    closes itself. Long enough to see the tick, short enough not to be a trap. */
+
 const CLOSE_DELAY_MS = 3500;
 
-/** Extra time after the countdown reaches zero before the page asks the server
-    again, so a slow clock or a little network latency never expires a link early. */
+
 const EXPIRY_GRACE_MS = 1200;
 
 function formatRemaining(milliseconds: number) {
@@ -51,21 +48,7 @@ function formatRemaining(milliseconds: number) {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/**
- * The hosted checkout. It is one page for every buyer, opened either in a popup
- * or in an iframe inside the merchant's own shop.
- *
- * Two rules shape the whole component:
- *
- *   1. The buyer chooses nothing but the provider and the TrxID. The amount and
- *      the order come from the session on the server, so a page that has been
- *      edited, or a buyer who types a number into the console, still cannot ask
- *      to settle a Tk 10,000 order with a Tk 1 payment.
- *   2. Two CORS-friendly ways back to the merchant: postMessage to the window
- *      that opened this one, and a plain window.close() for the popup case. The
- *      message carries the session token, so the merchant's page can reject
- *      anything that is not the checkout it opened.
- */
+
 export function CheckoutClient({ token }: { token: string }) {
   const { locale, setLocale } = useLanguage();
   const t = useMemo(() => makeCheckoutT(locale), [locale]);
@@ -80,28 +63,28 @@ export function CheckoutClient({ token }: { token: string }) {
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
-  // Whether this page is running inside the merchant's frame. It is browser state
-  // rather than React state — fixed for the life of the document — so it is read
-  // through an external store instead of being copied into an effect.
+  
+  
+  
   const embedded = useSyncExternalStore(
     () => () => {},
     () => window.self !== window.top,
     () => false,
   );
   const announced = useRef(false);
-  // The difference between the server's clock and this browser's clock, measured
-  // once when the page renders. The countdown uses it so a phone with a wrong
-  // clock still sees the same expiry the server enforces.
+  
+  
+  
   const skewRef = useRef(0);
 
-  // A buyer who has never picked a language gets their browser's language when
-  // SwipPay has it. The cookie, once set, wins from then on.
+  
+  
   useEffect(() => {
     if (document.cookie.split("; ").some((item) => item.startsWith(`${LANG_COOKIE}=`))) return;
     const preferred = (navigator.languages?.[0] ?? navigator.language ?? "").split("-")[0].toLowerCase();
     if (isLocale(preferred) && preferred !== locale) setLocale(preferred);
-    // Run once: this is a default, not a preference that should fight the menu.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
+    
   }, []);
 
   const measureSkew = useCallback((serverTime?: string) => {
@@ -110,8 +93,8 @@ export function CheckoutClient({ token }: { token: string }) {
     if (!Number.isNaN(parsed)) skewRef.current = parsed - Date.now();
   }, []);
 
-  // Every printed receipt and its QR code carry the same facts. The checkout
-  // token is never part of this text, so a scanned or shared copy is safe.
+  
+  
   const receiptLines = useCallback(
     (current: CheckoutSession) => {
       const merchant = current.merchant || t("checkout.merchantFallback");
@@ -135,8 +118,8 @@ export function CheckoutClient({ token }: { token: string }) {
     [t],
   );
 
-  // Build the invoice QR once a verified receipt exists. The QR holds the
-  // receipt summary, not a live checkout link, so a printed copy still works.
+  
+  
   useEffect(() => {
     if (!session || session.state !== "VERIFIED") return;
     let cancelled = false;
@@ -159,7 +142,7 @@ export function CheckoutClient({ token }: { token: string }) {
   const deliver = useCallback(
     (event: "ready" | "result", current: CheckoutSession, outcome: string) => {
       const payload = {
-        type: "paylix:checkout",
+        type: "swippay:checkout",
         event,
         token,
         status: statusOf(current.state),
@@ -169,9 +152,9 @@ export function CheckoutClient({ token }: { token: string }) {
         amount_paisa: current.amount_paisa,
         state: current.state,
       };
-      // The parent's origin is a merchant shop we do not know, so the token in the
-      // payload is what lets our own snippet tell a real checkout message from
-      // anything else on the page.
+      
+      
+      
       if (typeof window !== "undefined" && window.parent && window.parent !== window) {
         window.parent.postMessage(payload, "*");
       }
@@ -207,9 +190,9 @@ export function CheckoutClient({ token }: { token: string }) {
     }
   }, [token, measureSkew]);
 
-  // The session is read once, when the page opens. What the buyer may do with it
-  // is decided entirely by the state it comes back in, so there is nothing to
-  // poll: an open session waits for the buyer, and a decided one is a receipt.
+  
+  
+  
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
@@ -247,9 +230,9 @@ export function CheckoutClient({ token }: { token: string }) {
     };
   }, [token, measureSkew]);
 
-  // The countdown runs from the session's own expiry. When it reaches zero the
-  // page asks the server once more, because the server is the one that closes a
-  // link; the buyer sees "expired" only after that answer.
+  
+  
+  
   useEffect(() => {
     if (phase !== "form" || !session || session.state !== "OPEN") return;
     const expiresAt = new Date(session.expires_at).getTime();
@@ -264,8 +247,8 @@ export function CheckoutClient({ token }: { token: string }) {
       if (asking) return;
       asking = true;
       void refreshSession().then((outcome) => {
-        // Still open: the server's clock has not reached the expiry yet, so the
-        // next tick asks again until it agrees.
+        
+        
         if (outcome === "open") asking = false;
       });
     };
@@ -277,22 +260,22 @@ export function CheckoutClient({ token }: { token: string }) {
     };
   }, [phase, session, refreshSession]);
 
-  // Announce readiness once, so a merchant page can reveal the window it opened
-  // without guessing when the checkout has painted.
+  
+  
   useEffect(() => {
     if (!session || announced.current) return;
     announced.current = true;
     deliver("ready", session, "");
   }, [session, deliver]);
 
-  // After a decision the window closes itself: the merchant's page has already
-  // been told the outcome, so leaving a spent checkout open is just a dead end.
+  
+  
   useEffect(() => {
     if (phase !== "settled" || !session) return;
     const closable = embedded || (typeof window !== "undefined" && window.opener !== null);
     if (!closable) return;
     const timer = setTimeout(() => {
-      if (embedded) return; // The parent removes the frame when it closes.
+      if (embedded) return; 
       window.close();
     }, CLOSE_DELAY_MS);
     return () => clearTimeout(timer);
@@ -310,7 +293,7 @@ export function CheckoutClient({ token }: { token: string }) {
       });
       setSession(data.session);
       if (data.result === "not_found") {
-        // Not a failure: the SMS may simply not have reached SwipPay yet.
+        
         setNotice("notFound");
         setPhase("form");
         return;
@@ -320,8 +303,8 @@ export function CheckoutClient({ token }: { token: string }) {
       deliver("result", data.session, data.result);
     } catch (cause) {
       if (cause instanceof ApiError && (cause.status === 409 || cause.status === 410)) {
-        // The link was decided or expired between loading and submitting. Read
-        // it again so a settled payment becomes its receipt, not an error.
+        
+        
         const outcome = await refreshSession();
         if (outcome === "open") {
           setFailure("generic");
@@ -359,7 +342,7 @@ export function CheckoutClient({ token }: { token: string }) {
         await navigator.share({ title, text });
         return;
       } catch (cause) {
-        // A cancelled share sheet is not an error; anything else falls back to copying.
+        
         if (cause instanceof DOMException && cause.name === "AbortError") return;
       }
     }
@@ -432,7 +415,7 @@ export function CheckoutClient({ token }: { token: string }) {
 
         <div className="checkout-merchant">
           {session.merchant_logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
+            
             <img src={session.merchant_logo} alt={`${merchant} logo`} className="checkout-merchant-logo" />
           ) : (
             <span className="checkout-merchant-logo checkout-merchant-initial" aria-hidden="true">
@@ -478,7 +461,7 @@ export function CheckoutClient({ token }: { token: string }) {
                 </div>
                 <div className="invoice-shop">
                   {session.merchant_logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                    
                     <img src={session.merchant_logo} alt={`${merchant} logo`} className="invoice-shop-logo" />
                   ) : (
                     <span className="invoice-shop-logo invoice-shop-initial" aria-hidden="true">
@@ -552,7 +535,7 @@ export function CheckoutClient({ token }: { token: string }) {
                 </dl>
                 {qrDataUrl ? (
                   <div className="invoice-qr">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {}
                     <img src={qrDataUrl} alt={t("checkout.receipt.qrAlt")} width={144} height={144} />
                     <p>{t("checkout.receipt.qrHint")}</p>
                   </div>
@@ -653,7 +636,7 @@ export function CheckoutClient({ token }: { token: string }) {
   );
 }
 
-/** A short status word for the merchant's page to switch on. */
+
 function statusOf(state: CheckoutSession["state"]) {
   switch (state) {
     case "VERIFIED":

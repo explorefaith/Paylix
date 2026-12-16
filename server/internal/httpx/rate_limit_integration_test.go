@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/config"
+	"swippay/server/internal/config"
 )
 
-// A server configured the way Load configures it uses the shared database
-// counter, so the limit holds across requests and servers on one database.
+
+
 func TestSharedRateLimitUsesTheStore(t *testing.T) {
 	first := newTestServerWithConfig(t, func(cfg *config.Config) { cfg.SharedRateLimits = true })
 	second := newTestServerWithConfig(t, func(cfg *config.Config) { cfg.SharedRateLimits = true })

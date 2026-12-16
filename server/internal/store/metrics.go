@@ -6,20 +6,21 @@ import (
 	"time"
 )
 
-// MetricPoint is one day of payment activity. Days with no activity are present
-// with zeroes, so a chart has no gaps.
+
+
 type MetricPoint struct {
 	Day              string `json:"day"`
 	VerifiedCount    int64  `json:"verified_count"`
 	VerifiedPaisa    int64  `json:"verified_amount_paisa"`
+	ReceivedPaisa    int64  `json:"received_amount_paisa"`
 	ReceivedCount    int64  `json:"received_count"`
 	RejectedCount    int64  `json:"rejected_count"`
 	UnderReviewCount int64  `json:"under_review_count"`
 	SuspiciousCount  int64  `json:"suspicious_count"`
 }
 
-// BreakdownRow is one row of a grouped count, for example per provider or per
-// state.
+
+
 type BreakdownRow struct {
 	Key         string `json:"key"`
 	Count       int64  `json:"count"`
@@ -27,7 +28,7 @@ type BreakdownRow struct {
 	Verified    int64  `json:"verified"`
 }
 
-// DashboardMetrics is the payment activity for one window.
+
 type DashboardMetrics struct {
 	From                 time.Time `json:"from"`
 	To                   time.Time `json:"to"`
@@ -37,23 +38,23 @@ type DashboardMetrics struct {
 	RejectedTransactions int64     `json:"rejected_transactions"`
 	UnderReview          int64     `json:"under_review"`
 	Suspicious           int64     `json:"suspicious_transactions"`
-	// SuccessRate is verified divided by the transactions that reached a decision
-	// inside the window (verified, rejected or suspected). Payments still pending
-	// are left out because they have not been decided yet. It is 0 when nothing
-	// was decided.
+	
+	
+	
+	
 	SuccessRate float64        `json:"verification_success_rate"`
 	Series      []MetricPoint  `json:"series"`
 	ByProvider  []BreakdownRow `json:"by_provider"`
 	ByState     []BreakdownRow `json:"by_state"`
 }
 
-// The pending and rejected state groups, in one place so every query agrees.
+
 const (
 	pendingStates  = `('PENDING','SMS_RECEIVED','VALIDATION_PENDING','PROVISIONAL_MATCH')`
 	rejectedStates = `('REJECTED','SENDER_REJECTED')`
-	// windowFilter constrains a query to the inclusive day window $2..$3. The
-	// dates are passed as text and turned into UTC timestamps explicitly, so the
-	// result does not depend on the server's timezone setting.
+	
+	
+	
 	windowFilter = `t.occurred_at >= ($2::date::timestamp AT TIME ZONE 'UTC')
 	            AND t.occurred_at <  (($3::date + 1)::timestamp AT TIME ZONE 'UTC')`
 )
@@ -63,11 +64,11 @@ func midnightUTC(at time.Time) time.Time {
 	return time.Date(utc.Year(), utc.Month(), utc.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// DashboardMetricsFor returns the daily series and the per-provider and
-// per-state breakdowns for the inclusive day window [from, to]. Every value is a
-// real aggregate over the merchant's own transactions, bucketed by when the
-// payment happened (`occurred_at`), which is the business event rather than the
-// moment the phone reported it.
+
+
+
+
+
 func (s *Store) DashboardMetricsFor(ctx context.Context, merchantID string, from, to time.Time) (DashboardMetrics, error) {
 	start, end := midnightUTC(from), midnightUTC(to)
 	if end.Before(start) {
@@ -90,6 +91,7 @@ func (s *Store) DashboardMetricsFor(ctx context.Context, merchantID string, from
 		 SELECT to_char(d.day, 'YYYY-MM-DD'),
 		   count(t.id) FILTER (WHERE t.state = 'VERIFIED'),
 		   COALESCE(sum(t.amount_paisa) FILTER (WHERE t.state = 'VERIFIED'), 0),
+		   COALESCE(sum(t.amount_paisa), 0),
 		   count(t.id) FILTER (WHERE t.state IN `+pendingStates+`),
 		   count(t.id) FILTER (WHERE t.state IN `+rejectedStates+`),
 		   count(t.id) FILTER (WHERE t.state = 'UNDER_REVIEW'),
@@ -106,7 +108,7 @@ func (s *Store) DashboardMetricsFor(ctx context.Context, merchantID string, from
 	for series.Next() {
 		var point MetricPoint
 		if err := series.Scan(&point.Day, &point.VerifiedCount, &point.VerifiedPaisa,
-			&point.ReceivedCount, &point.RejectedCount, &point.UnderReviewCount,
+			&point.ReceivedPaisa, &point.ReceivedCount, &point.RejectedCount, &point.UnderReviewCount,
 			&point.SuspiciousCount); err != nil {
 			series.Close()
 			return DashboardMetrics{}, err
@@ -142,8 +144,8 @@ func (s *Store) DashboardMetricsFor(ctx context.Context, merchantID string, from
 	}
 	metrics.ByProvider = providerRows
 
-	// The totals are the sum of the state breakdown, so the two can never
-	// disagree.
+	
+	
 	for _, row := range metrics.ByState {
 		metrics.TotalTransactions += row.Count
 		switch row.Key {
@@ -165,7 +167,7 @@ func (s *Store) DashboardMetricsFor(ctx context.Context, merchantID string, from
 	return metrics, nil
 }
 
-// grouped runs a query whose rows are (key, count, amount, verified) triples.
+
 func (s *Store) grouped(ctx context.Context, query string, args ...any) ([]BreakdownRow, error) {
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {

@@ -23,14 +23,7 @@ function ArrowRightIcon() {
 
 const CODE_PATTERN = "[0-9]{6}";
 
-/**
- * Asking for a reset link.
- *
- * The form cannot tell the visitor whether an account exists, because the
- * server does not: it answers the same thing either way. The success state is
- * therefore worded as a condition ("if an account exists…") rather than as a
- * confirmation, which is what keeps the page from being an account finder.
- */
+
 export function ForgotPasswordForm() {
   const t = useT();
   const [email, setEmail] = useState("");
@@ -96,13 +89,7 @@ export function ForgotPasswordForm() {
 
 type ResetMode = "link" | "code";
 
-/**
- * Choosing the new password. The token comes from the email link; the same mail
- * also carries a six-digit code, and either one is enough — they spend the same
- * server-side row, so using one kills the other. The code is for the person
- * reading mail on the phone they are trying to get back into, where the link is
- * awkward.
- */
+
 export function ResetPasswordForm({ token }: { token: string }) {
   const t = useT();
   const [mode, setMode] = useState<ResetMode>(token ? "link" : "code");
@@ -215,11 +202,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
 type VerifyState = "checking" | "done" | "manual";
 
-/**
- * Confirming an inbox. A link verifies on mount because the link is the whole
- * intent; when the visitor arrives without one — or the link has already been
- * spent — the page asks for the email and the six-digit code instead.
- */
+
 export function VerifyEmailPanel({ token }: { token: string }) {
   const t = useT();
   const [state, setState] = useState<VerifyState>(token ? "checking" : "manual");

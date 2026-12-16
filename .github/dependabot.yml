@@ -1,6 +1,6 @@
-# Dependency updates as pull requests. The Go API and the Next site are the two
-# surfaces that carry third-party code into production; the Android app builds
-# from Gradle, which Dependabot also understands.
+
+
+
 version: 2
 updates:
   - package-ecosystem: gomod

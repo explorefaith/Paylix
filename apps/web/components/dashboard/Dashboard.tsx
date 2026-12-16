@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell,
   BookOpen,
   ChevronRight,
   Globe,
@@ -13,7 +12,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -24,7 +22,6 @@ import {
   Settings as SettingsIcon,
   ShieldAlert,
   Smartphone,
-  Sun,
   Users,
   WalletCards,
   Webhook,
@@ -47,9 +44,9 @@ import { TeamPanel } from "./TeamPanel";
 import { WebhookPanel } from "./WebhookPanel";
 import { ApiReferencePanel } from "./ApiReferencePanel";
 import { ConfigHistoryPanel } from "./ConfigHistoryPanel";
-import { ConnectedPhonePanel } from "./ConnectedPhonePanel";
+import { ConnectedDevicesPanel } from "./ConnectedDevicesPanel";
 import { PairPhonePanel } from "./PairPhonePanel";
-import { TrustedSendersPanel } from "./TrustedSendersPanel";
+import { PaymentProvidersPanel } from "./PaymentProvidersPanel";
 import { VerifyEmailBanner } from "./VerifyEmailBanner";
 
 type Section =
@@ -83,8 +80,8 @@ type SectionMeta = {
   intro: string;
 };
 
-// Every working SwipPay screen stays reachable. The reference groups are mapped
-// to real features instead of adding empty destinations.
+
+
 const sections: SectionMeta[] = [
   {
     id: "overview",
@@ -116,7 +113,7 @@ const sections: SectionMeta[] = [
     label: "nav.trustedSenders",
     icon: WalletCards,
     title: "Payment providers",
-    intro: "The senders the phone watches, and every message each sender has produced.",
+    intro: "Manage supported payment providers, trusted senders and payment message configurations.",
   },
   {
     id: "connected-phone",
@@ -197,13 +194,12 @@ const GROUPS: GroupKey[] = [
   "nav.group.workspace",
 ];
 
-const SIDEBAR_KEY = "paylix.sidebar.collapsed";
-const THEME_KEY = "paylix.theme";
+const SIDEBAR_KEY = "swippay.sidebar.collapsed";
 
 export function Dashboard() {
   const [section, setSection] = useState<Section>("overview");
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [navQuery, setNavQuery] = useState("");
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -213,20 +209,14 @@ export function Dashboard() {
       return false;
     }
   });
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "light";
-    try {
-      return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
-    } catch {
-      return "light";
-    }
-  });
   const router = useRouter();
   const t = useDashboardT();
   const collapsedView = collapsed && !mobileNavOpen;
+  const mainRef = useRef<HTMLElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Section lives in the URL fragment, and section changes push a history entry
-  // so Back and Forward move between sections.
+  
+  
   useEffect(() => {
     function apply() {
       const next = window.location.hash.replace(/^#/, "");
@@ -241,12 +231,41 @@ export function Dashboard() {
     };
   }, []);
 
-  // Apply the optional theme token set to the document root.
+  
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    const root = document.documentElement;
+    root.classList.add("dashboard-viewport");
+    return () => root.classList.remove("dashboard-viewport");
+  }, []);
 
-  // The mobile drawer closes with Escape and stops the page behind it scrolling.
+  
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    main.scrollLeft = 0;
+  }, [section]);
+
+  
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [profileMenuOpen]);
+
+  
   useEffect(() => {
     if (!mobileNavOpen) return;
     function onKey(event: KeyboardEvent) {
@@ -261,7 +280,7 @@ export function Dashboard() {
     };
   }, [mobileNavOpen]);
 
-  // A resize back to desktop closes the mobile drawer.
+  
   useEffect(() => {
     const query = window.matchMedia("(min-width: 861px)");
     function onChange(event: MediaQueryListEvent) {
@@ -277,20 +296,7 @@ export function Dashboard() {
       try {
         window.localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
       } catch {
-        // Ignore storage errors.
-      }
-      return next;
-    });
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((value) => {
-      const next = value === "dark" ? "light" : "dark";
-      document.documentElement.dataset.theme = next;
-      try {
-        window.localStorage.setItem(THEME_KEY, next);
-      } catch {
-        // Ignore storage errors.
+        
       }
       return next;
     });
@@ -298,15 +304,15 @@ export function Dashboard() {
 
   const goTo = useCallback((next: Section) => {
     setSection(next);
-    setPaletteOpen(false);
+    setProfileMenuOpen(false);
     setMobileNavOpen(false);
     if (window.location.hash !== `#${next}`) {
       window.history.pushState(null, "", `#${next}`);
     }
   }, []);
 
-  // The account is the shell's only own request. It goes through the shared
-  // cache so a login that just seeded it paints instantly, then refreshes.
+  
+  
   const meState = useApi<{ merchant: MerchantProfile; role: string; email_verified?: boolean }>(
     "/v1/auth/me",
     "Could not load your account.",
@@ -318,28 +324,16 @@ export function Dashboard() {
     if (meState.errorStatus === 401) router.replace("/login");
   }, [meState.errorStatus, router]);
 
-  // A session that expires mid-visit sends the visitor back to sign in, wherever
-  // the request came from.
+  
+  
   useEffect(() => {
     function onUnauthorized() {
       clearApiCache();
       router.replace("/login");
     }
-    window.addEventListener("paylix:unauthorized", onUnauthorized);
-    return () => window.removeEventListener("paylix:unauthorized", onUnauthorized);
+    window.addEventListener("swippay:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("swippay:unauthorized", onUnauthorized);
   }, [router]);
-
-  // Command palette: Cmd/Ctrl+K opens it from anywhere in the dashboard.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPaletteOpen((open) => !open);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const signOut = useCallback(async () => {
     try {
@@ -417,27 +411,43 @@ export function Dashboard() {
           </button>
         </div>
 
-        <button
-          type="button"
-          className="ws-profile"
-          onClick={() => goTo("settings")}
-          title="Open account settings"
-        >
-          <span className="ws-avatar">
-            {merchant.shop_logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={merchant.shop_logo} alt={`${profileName} profile`} />
-            ) : (
-              storeInitial
-            )}
-          </span>
-          <span className="ws-profile-text">
-            <strong>{profileName}</strong>
-            <span>{merchant.email}</span>
-            {role ? <span className="ws-profile-role">{roleLabel(t, role)}</span> : null}
-          </span>
-          <ChevronRight className="ws-profile-chevron" size={16} aria-hidden="true" />
-        </button>
+        <div className="ws-profile-wrap" ref={profileMenuRef}>
+          <button
+            type="button"
+            className="ws-profile"
+            onClick={() => setProfileMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={profileMenuOpen}
+            title="Open account menu"
+          >
+            <span className="ws-avatar">
+              {merchant.shop_logo ? (
+                
+                <img src={merchant.shop_logo} alt={`${profileName} profile`} />
+              ) : (
+                storeInitial
+              )}
+            </span>
+            <span className="ws-profile-text">
+              <strong>{profileName}</strong>
+              <span>{merchant.email}</span>
+              {role ? <span className="ws-profile-role">{roleLabel(t, role)}</span> : null}
+            </span>
+            <ChevronRight className="ws-profile-chevron" size={16} aria-hidden="true" />
+          </button>
+          {profileMenuOpen ? (
+            <div className="ws-profile-menu" role="menu" aria-label="Account menu">
+              <button type="button" role="menuitem" onClick={() => goTo("settings")}>
+                <SettingsIcon size={15} aria-hidden="true" />
+                <span>Account settings</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => void signOut()}>
+                <LogOut size={15} aria-hidden="true" />
+                <span>{t("nav.signOut")}</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
 
         <button type="button" className="ws-connect" onClick={() => goTo("pair-phone")}>
           <Plus size={17} aria-hidden="true" />
@@ -506,15 +516,11 @@ export function Dashboard() {
             <Globe size={16} aria-hidden="true" />
             <span>Public site</span>
           </Link>
-          <button type="button" className="rail-foot-link rail-foot-signout" onClick={signOut}>
-            <LogOut size={16} aria-hidden="true" />
-            <span>{t("nav.signOut")}</span>
-          </button>
         </div>
       </aside>
 
       <div className="app-body">
-        <header className="app-topbar">
+        <header className={section === "transactions" || section === "trusted-senders" ? "app-topbar app-topbar-compact" : "app-topbar"}>
           <div className="topbar-heading">
             <button
               type="button"
@@ -528,63 +534,18 @@ export function Dashboard() {
             <div className="topbar-brand-mobile">
               <Brand small />
             </div>
-            <div className="topbar-heading-copy">
-              <h1>{active.title}</h1>
-              <p>{active.intro}</p>
-            </div>
-          </div>
-          <div className="topbar-actions">
-            <button
-              type="button"
-              className="topbar-search"
-              onClick={() => setPaletteOpen(true)}
-              aria-label={t("nav.search")}
-            >
-              <Search size={16} aria-hidden="true" />
-              <span>{t("nav.search")}</span>
-              <span className="palette-kbd">⌘K</span>
-            </button>
-            <button
-              type="button"
-              className="topbar-icon-btn"
-              onClick={() => goTo("fraud")}
-              aria-label="Risk & alerts"
-              title="Risk & alerts"
-            >
-              <Bell size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="topbar-icon-btn"
-              onClick={toggleTheme}
-              aria-label={t("nav.theme")}
-              title={t("nav.theme")}
-            >
-              {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-            </button>
-            <div className="dashboard-account">
-              {role ? <span className="role-chip">{roleLabel(t, role)}</span> : null}
-              <button
-                className="text-button topbar-signout"
-                type="button"
-                onClick={signOut}
-                aria-label={t("nav.signOut")}
-                title={t("nav.signOut")}
-              >
-                <LogOut size={15} aria-hidden="true" />
-                <span>{t("nav.signOut")}</span>
-              </button>
-            </div>
+            {section !== "transactions" && section !== "trusted-senders" ? (
+              <div className="topbar-heading-copy">
+                <h1>{active.title}</h1>
+                <p>{active.intro}</p>
+              </div>
+            ) : null}
           </div>
         </header>
 
-        {/* The shell follows the page direction, but the panel copy is English
-            only, so the content region stays left to right: an untranslated
-            sentence in an RTL block puts its full stop on the wrong side. */}
-        <main className="app-main" id="main" dir="ltr">
-          {/* Soft verification: only once the account answered, and only while the
-              server says the inbox is unproven. A refresh after verifying (or the
-              resend button's own answer) takes it away. */}
+        {}
+        <main className="app-main" id="main" dir="ltr" ref={mainRef}>
+          {}
           {meState.data?.email_verified === false ? (
             <VerifyEmailBanner onVerified={() => meState.reload()} />
           ) : null}
@@ -596,8 +557,8 @@ export function Dashboard() {
             {section === "webhook" ? <WebhookPanel /> : null}
             {section === "api-reference" ? <ApiReferencePanel /> : null}
             {section === "pair-phone" ? <PairPhonePanel /> : null}
-            {section === "trusted-senders" ? <TrustedSendersPanel /> : null}
-            {section === "connected-phone" ? <ConnectedPhonePanel /> : null}
+            {section === "trusted-senders" ? <PaymentProvidersPanel /> : null}
+            {section === "connected-phone" ? <ConnectedDevicesPanel /> : null}
             {section === "config-history" ? <ConfigHistoryPanel /> : null}
             {section === "team" ? <TeamPanel role={role} /> : null}
             {section === "settings" ? <SettingsPanel role={role} /> : null}
@@ -620,26 +581,16 @@ export function Dashboard() {
             </button>
           );
         })}
-        {/* The sidebar is hidden on a phone, so the remaining sections are
-            reached through the palette, which lists all of them. */}
+        {}
         <button
           type="button"
           aria-current={sections.slice(4).some((item) => item.id === section) ? "page" : undefined}
-          onClick={() => setPaletteOpen(true)}
+          onClick={() => setMobileNavOpen(true)}
         >
-          <LayoutDashboard size={18} aria-hidden="true" />
+          <Menu size={18} aria-hidden="true" />
           <span>{t("nav.more")}</span>
         </button>
       </nav>
-
-      {paletteOpen ? (
-        <CommandPalette
-          section={section}
-          onPick={goTo}
-          onClose={() => setPaletteOpen(false)}
-          onSignOut={signOut}
-        />
-      ) : null}
     </div>
   );
 }
@@ -647,112 +598,4 @@ export function Dashboard() {
 function roleLabel(t: ReturnType<typeof useDashboardT>, role: string): string {
   const key = `role.${role}` as DashboardKey;
   return t(key);
-}
-
-function CommandPalette({
-  section,
-  onPick,
-  onClose,
-  onSignOut,
-}: {
-  section: Section;
-  onPick: (next: Section) => void;
-  onClose: () => void;
-  onSignOut: () => void;
-}) {
-  const t = useDashboardT();
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const matches = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return sections.filter((item) => {
-      if (!needle) return true;
-      return (
-        t(item.label).toLowerCase().includes(needle) ||
-        t(item.group).toLowerCase().includes(needle) ||
-        item.title.toLowerCase().includes(needle)
-      );
-    });
-  }, [query, t]);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  // Clamp during render instead of correcting the index in an effect, so the
-  // highlight can never point past the filtered list.
-  const highlighted = Math.min(activeIndex, Math.max(0, matches.length - 1));
-
-  function onInputKey(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveIndex(Math.min(highlighted + 1, matches.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveIndex(Math.max(highlighted - 1, 0));
-    } else if (event.key === "Enter" && matches[highlighted]) {
-      onPick(matches[highlighted].id);
-    }
-  }
-
-  return (
-    <div
-      className="palette-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t("nav.paletteHint")}>
-        <input
-          ref={inputRef}
-          className="palette-input"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={onInputKey}
-          placeholder={t("nav.paletteHint")}
-          aria-label={t("nav.search")}
-        />
-        {matches.length === 0 ? (
-          <p className="palette-empty">{t("nav.noMatches")}</p>
-        ) : (
-          <ul className="palette-list">
-            {matches.map((item, index) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="palette-item"
-                    data-active={index === highlighted}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => onPick(item.id)}
-                    aria-current={section === item.id ? "page" : undefined}
-                  >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                      <Icon size={17} aria-hidden="true" />
-                      {t(item.label)}
-                    </span>
-                    <span className="palette-group">{t(item.group)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="palette-empty">
-          <button type="button" className="text-button" onClick={onSignOut}>
-            {t("nav.signOut")}
-          </button>{" "}
-          <span className="palette-kbd">Esc</span>
-        </div>
-      </div>
-    </div>
-  );
 }

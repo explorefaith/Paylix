@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// The corpus is the one place a provider's real wording is pinned. Each case
-// names what must come out — or which refusal must happen — so a change to the
-// patterns has to answer to the messages that actually arrive rather than to the
-// shapes the patterns were written for.
+
+
+
+
 type corpusCase struct {
 	Name     string `json:"name"`
 	Provider string `json:"provider"`
@@ -35,9 +35,9 @@ type corpusFile struct {
 	Cases []corpusCase `json:"cases"`
 }
 
-// errorByName maps the sentinel names a case may pin to the errors the parser
-// returns. A name that is not on this list is a mistake in the corpus, not a
-// silent pass.
+
+
+
 var errorByName = map[string]error{
 	"ErrUnrecognized":    ErrUnrecognized,
 	"ErrNotReceived":     ErrNotReceived,
@@ -115,8 +115,6 @@ func TestCorpus(t *testing.T) {
 	}
 }
 
-// Both lists have to stay in step: a provider the parser supports but the corpus
-// never describes is a provider that has never been checked against a message.
 func TestCorpusCoversEveryProvider(t *testing.T) {
 	file := loadCorpus(t)
 	seen := map[string]int{}
@@ -130,11 +128,11 @@ func TestCorpusCoversEveryProvider(t *testing.T) {
 	}
 }
 
-// The corpus is the record of what has been checked. This test names the state
-// of the provider catalog so a parser cannot quietly be called confirmed: the
-// count of real, anonymised messages per provider is zero until somebody has
-// tested one, and this test fails the day that changes without the catalog, the
-// docs and the migration being updated together.
+
+
+
+
+
 func TestCorpusDoesNotClaimConfirmation(t *testing.T) {
 	file := loadCorpus(t)
 	real := map[string]int{}
@@ -148,13 +146,13 @@ func TestCorpusDoesNotClaimConfirmation(t *testing.T) {
 			t.Logf("%s has no real anonymised message yet; the provider catalog must stay unconfirmed", provider)
 		}
 	}
-	// A case must label its source, or nobody can tell what has been verified.
+	
 	for _, testCase := range file.Cases {
 		if testCase.Source != "fake" && testCase.Source != "real" {
 			t.Errorf("case %q has source %q, want fake or real", testCase.Name, testCase.Source)
 		}
 	}
-	if len(real) > 0 && os.Getenv("PAYLIX_CORPUS_REAL") == "" {
+	if len(real) > 0 && os.Getenv("SWIPPAY_CORPUS_REAL") == "" {
 		t.Log(fmt.Sprintf("corpus now holds %v real message(s); update provider_catalog.confirmed when they are signed off", real))
 	}
 }

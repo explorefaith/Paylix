@@ -6,14 +6,14 @@
 # you will still have it in five years. Losing it means no further updates to an
 # installed app, ever: Android only accepts an update signed by the same key.
 #
-#   keytool -genkeypair -v -keystore ~/.keys/paylix-release.jks \
-#     -alias paylix -keyalg RSA -keysize 4096 -validity 10000
+#   keytool -genkeypair -v -keystore ~/.keys/swippay-release.jks \
+#     -alias swippay -keyalg RSA -keysize 4096 -validity 10000
 #
 # Then verify what a build produced with:
 #   scripts/verify-apk-signature.sh <path-to-apk>
-storeFile=/absolute/path/to/paylix-release.jks
+storeFile=/absolute/path/to/swippay-release.jks
 storePassword=change-me
-keyAlias=paylix
+keyAlias=swippay
 keyPassword=change-me
 
 # SHA-256 of the release certificate, lowercase hex without colons. Both

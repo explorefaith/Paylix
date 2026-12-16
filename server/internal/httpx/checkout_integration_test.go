@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
-// createKey creates one API key over the dashboard API and returns the token the
-// dashboard revealed. kind is "secret" or "publishable".
+
+
 func createKey(t *testing.T, srv *Server, cookies []*http.Cookie, kind string) string {
 	t.Helper()
 	body := map[string]string{"name": kind + " key for " + uuid.NewString()[:8]}
@@ -68,9 +68,9 @@ type checkoutPayload struct {
 	} `json:"providers"`
 }
 
-// A publishable key may open a checkout session and nothing else; a secret key
-// may verify and nothing else. Both refusals are 403, because the key is real and
-// the caller needs to hear that it is the wrong kind.
+
+
+
 func TestCheckoutScopesAreEnforced(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -83,7 +83,7 @@ func TestCheckoutScopesAreEnforced(t *testing.T) {
 
 	sessionBody := map[string]any{"order_id": "order-scope-1", "amount": 125000}
 
-	// The publishable key cannot verify a payment itself.
+	
 	verify := doJSON(t, srv, "POST", "/v1/verify",
 		map[string]any{"provider": "bkash", "trx_id": "SCOPE00001", "amount": 125000, "order_id": "order-scope-1"},
 		bearer(publishable))
@@ -91,41 +91,41 @@ func TestCheckoutScopesAreEnforced(t *testing.T) {
 		t.Fatalf("a publishable key verified a payment: %d %s", verify.Code, verify.Body.String())
 	}
 
-	// The secret key cannot open a session.
+	
 	open := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer(secret))
 	if open.Code != http.StatusForbidden {
 		t.Fatalf("a secret key opened a checkout session: %d %s", open.Code, open.Body.String())
 	}
 
-	// A publishable key alone cannot pick an order and amount.
+	
 	unregistered := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer(publishable))
 	if unregistered.Code != http.StatusForbidden {
 		t.Fatalf("an unregistered order opened a session: %d %s", unregistered.Code, unregistered.Body.String())
 	}
-	// The merchant's server registers the order with the secret key first.
+	
 	registerOrder(t, srv, secret, "order-scope-1", 125000)
-	// A different amount for the same order is still refused.
+	
 	wrongAmount := doJSON(t, srv, "POST", "/v1/checkout/sessions",
 		map[string]any{"order_id": "order-scope-1", "amount": 1}, bearer(publishable))
 	if wrongAmount.Code != http.StatusForbidden {
 		t.Fatalf("a wrong amount opened a session: %d %s", wrongAmount.Code, wrongAmount.Body.String())
 	}
-	// The publishable key can now open it.
+	
 	created := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer(publishable))
 	if created.Code != http.StatusCreated {
 		t.Fatalf("opening a session failed: %d %s", created.Code, created.Body.String())
 	}
 
-	// An unknown key of either family is still just invalid.
+	
 	unknown := doJSON(t, srv, "POST", "/v1/checkout/sessions", sessionBody, bearer("pk_"+strings.Repeat("a", 43)))
 	if unknown.Code != http.StatusUnauthorized {
 		t.Fatalf("an unknown publishable key returned %d", unknown.Code)
 	}
 }
 
-// The whole buyer path: open a session, fail to find the payment, find it, and
-// get a receipt. The amount and the order come from the session, so the popup
-// cannot ask for a cheaper payment.
+
+
+
 func TestCheckoutSessionLifecycle(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -135,7 +135,7 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 	registerOrder(t, srv, secret, "order-checkout-1", 125000)
 	token := openSession(t, srv, publishable, "order-checkout-1", 125000)
 
-	// The public read needs no key at all and hides the merchant's identifiers.
+	
 	read := doJSON(t, srv, "GET", "/v1/checkout/sessions/"+token, nil, requestOptions{})
 	if read.Code != http.StatusOK {
 		t.Fatalf("reading the session failed: %d %s", read.Code, read.Body.String())
@@ -166,8 +166,8 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 		t.Fatalf("the public session leaks the merchant id: %s", encoded)
 	}
 
-	// A payment the server has not seen is not a verdict and the session stays
-	// open, so the buyer can try again in a few seconds.
+	
+	
 	missing := doJSON(t, srv, "POST", "/v1/checkout/sessions/"+token+"/verify",
 		map[string]any{"provider": "bkash", "trx_id": "CHECKOUT01"}, requestOptions{})
 	if missing.Code != http.StatusOK {
@@ -181,7 +181,7 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 		t.Fatalf("a payment that has not arrived is not retryable: %#v", pending)
 	}
 
-	// The payment arrives from the merchant's phone.
+	
 	insertCheckoutTransaction(t, srv, merchantID, "CHECKOUT01", 125000)
 
 	verified := doJSON(t, srv, "POST", "/v1/checkout/sessions/"+token+"/verify",
@@ -199,7 +199,7 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 	if receipt.Session.TrxID != "CHECKOUT01" || receipt.Session.ProviderName != "bKash" {
 		t.Fatalf("the receipt does not name the payment: %#v", receipt.Session)
 	}
-	// The payer is masked, so a receipt never turns into a list of numbers.
+	
 	payer := receipt.Session.Payer
 	if !strings.HasPrefix(payer, "0170") || !strings.HasSuffix(payer, "00") || !strings.Contains(payer, "*") {
 		t.Fatalf("the receipt does not show a masked payer: %q", payer)
@@ -211,21 +211,21 @@ func TestCheckoutSessionLifecycle(t *testing.T) {
 		t.Fatal("a verified session has no completion time")
 	}
 
-	// The decision cannot be replayed or reopened.
+	
 	replay := doJSON(t, srv, "POST", "/v1/checkout/sessions/"+token+"/verify",
 		map[string]any{"provider": "bkash", "trx_id": "CHECKOUT01"}, requestOptions{})
 	if replay.Code != http.StatusConflict {
 		t.Fatalf("a decided session accepted a second verify: %d %s", replay.Code, replay.Body.String())
 	}
-	// A reload still shows the receipt.
+	
 	reloaded := doJSON(t, srv, "GET", "/v1/checkout/sessions/"+token, nil, requestOptions{})
 	if reloaded.Code != http.StatusOK || !strings.Contains(reloaded.Body.String(), `"state":"VERIFIED"`) {
 		t.Fatalf("a decided session does not read back: %d %s", reloaded.Code, reloaded.Body.String())
 	}
 }
 
-// The merchant's shop name, logo and contact details are saved on the profile and
-// carried to the public checkout so the buyer sees who they are paying.
+
+
 func TestCheckoutCarriesMerchantShopBranding(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -233,7 +233,7 @@ func TestCheckoutCarriesMerchantShopBranding(t *testing.T) {
 	logo := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 	csrf := map[string]string{"X-CSRF-Token": csrfOf(cookies)}
 
-	// A logo format that can carry script is refused before it reaches the database.
+	
 	bad := doJSON(t, srv, "PUT", "/v1/merchant/profile", map[string]any{
 		"full_name": "Shop Owner", "shop_logo": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
 	}, requestOptions{cookies: cookies, headers: csrf})
@@ -285,8 +285,8 @@ func TestCheckoutCarriesMerchantShopBranding(t *testing.T) {
 	}
 }
 
-// An amount that does not match the session closes it as failed, even though the
-// TrxID is real.
+
+
 func TestCheckoutAmountMismatchFailsTheSession(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -311,7 +311,7 @@ func TestCheckoutAmountMismatchFailsTheSession(t *testing.T) {
 	}
 }
 
-// A link that has run out of time is refused, and says so in the buyer's words.
+
 func TestExpiredCheckoutSessionIsRefused(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -326,7 +326,7 @@ func TestExpiredCheckoutSessionIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The buyer submits first, while the session is still open but out of time.
+	
 	verify := doJSON(t, srv, "POST", "/v1/checkout/sessions/"+token+"/verify",
 		map[string]any{"provider": "bkash", "trx_id": "CHECKOUT03"}, requestOptions{})
 	if verify.Code != http.StatusGone {
@@ -339,15 +339,15 @@ func TestExpiredCheckoutSessionIsRefused(t *testing.T) {
 	if !strings.Contains(read.Body.String(), "expired") {
 		t.Fatalf("the refusal does not explain itself: %s", read.Body.String())
 	}
-	// A submit that arrives after the link was already closed says the same thing
-	// rather than "already decided", which would leave the buyer guessing.
+	
+	
 	late := doJSON(t, srv, "POST", "/v1/checkout/sessions/"+token+"/verify",
 		map[string]any{"provider": "bkash", "trx_id": "CHECKOUT03"}, requestOptions{})
 	if late.Code != http.StatusGone {
 		t.Fatalf("a closed link answered a verify with %d %s", late.Code, late.Body.String())
 	}
 
-	// The session is closed as expired rather than left open for ever.
+	
 	var state string
 	if err := srv.store.Pool().QueryRow(context.Background(),
 		`SELECT state FROM checkout_sessions WHERE token_hash = $1`, sha256Of(token)).Scan(&state); err != nil {
@@ -358,7 +358,7 @@ func TestExpiredCheckoutSessionIsRefused(t *testing.T) {
 	}
 }
 
-// An unknown or malformed token is a 404 with no hint that a session might exist.
+
 func TestUnknownCheckoutTokenIsNotFound(t *testing.T) {
 	srv := newTestServer(t)
 	for _, token := range []string{"short", strings.Repeat("x", 43)} {
@@ -369,8 +369,8 @@ func TestUnknownCheckoutTokenIsNotFound(t *testing.T) {
 	}
 }
 
-// registerOrder declares an order on the server with a secret key, which is
-// what a publishable key needs before it may open a checkout for that order.
+
+
 func registerOrder(t *testing.T, srv *Server, secretKey, orderID string, amount int64) {
 	t.Helper()
 	recorder := doJSON(t, srv, "POST", "/v1/checkout/orders",
@@ -380,7 +380,7 @@ func registerOrder(t *testing.T, srv *Server, secretKey, orderID string, amount 
 	}
 }
 
-// openSession creates a session over the API and returns its token.
+
 func openSession(t *testing.T, srv *Server, key, orderID string, amount int64) string {
 	t.Helper()
 	recorder := doJSON(t, srv, "POST", "/v1/checkout/sessions",
@@ -395,7 +395,7 @@ func openSession(t *testing.T, srv *Server, key, orderID string, amount int64) s
 	if payload.Token == "" {
 		t.Fatalf("no token in %s", recorder.Body.String())
 	}
-	// Only the hash may be stored.
+	
 	var stored []byte
 	if err := srv.store.Pool().QueryRow(context.Background(),
 		`SELECT token_hash FROM checkout_sessions WHERE token_hash = $1`, sha256Of(payload.Token)).Scan(&stored); err != nil {

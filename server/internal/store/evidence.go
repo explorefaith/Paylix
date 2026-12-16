@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// evidenceSelect is the shared projection for evidence rows. Device and message
-// identifiers are joined so the dashboard can show which phone produced a claim.
+
+
 const evidenceSelect = `SELECT e.id::text, e.provider, e.sender_address, COALESCE(e.trx_id, ''),
 	COALESCE(e.amount_paisa, 0), COALESCE(e.payer_number, ''), e.reference,
 	e.occurred_at, e.received_at, COALESCE(e.fingerprint, ''), COALESCE(e.config_version, 0),
@@ -19,9 +19,9 @@ const evidenceSelect = `SELECT e.id::text, e.provider, e.sender_address, COALESC
 	FROM sms_evidence e
 	LEFT JOIN devices d ON d.id = e.device_id`
 
-// SaveEvidence stores one device claim. A repeated fingerprint is not stored
-// twice: the existing row is returned and created is false, so the caller can
-// raise a duplicate fraud event.
+
+
+
 func (s *Store) SaveEvidence(ctx context.Context, input EvidenceInput) (Evidence, bool, error) {
 	input.State = defaultState(input.State)
 	input.RiskLevel = defaultRisk(input.RiskLevel)
@@ -70,7 +70,7 @@ func (s *Store) SaveEvidence(ctx context.Context, input EvidenceInput) (Evidence
 	return full, true, nil
 }
 
-// UpdateEvidenceDecision records the server-side verdict on one evidence row.
+
 func (s *Store) UpdateEvidenceDecision(ctx context.Context, id, state, riskLevel, confidence, rejectionReason string, riskScore int) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE sms_evidence SET state = $2, risk_level = $3, confidence = $4,
@@ -79,14 +79,14 @@ func (s *Store) UpdateEvidenceDecision(ctx context.Context, id, state, riskLevel
 	return err
 }
 
-// AttachEvidenceTransaction links evidence to the transaction it produced.
+
 func (s *Store) AttachEvidenceTransaction(ctx context.Context, evidenceID, transactionID string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE sms_evidence SET transaction_id = NULLIF($2, '')::uuid WHERE id = $1`, evidenceID, transactionID)
 	return err
 }
 
-// GetEvidence returns one evidence row for the merchant.
+
 func (s *Store) GetEvidence(ctx context.Context, merchantID, id string) (Evidence, error) {
 	var evidence Evidence
 	err := s.pool.QueryRow(ctx, evidenceSelect+` WHERE e.id = $1 AND e.merchant_id = $2`, id, merchantID).
@@ -97,15 +97,15 @@ func (s *Store) GetEvidence(ctx context.Context, merchantID, id string) (Evidenc
 	return evidence, err
 }
 
-// ListEvidenceForTransaction returns the evidence rows behind one transaction.
+
 func (s *Store) ListEvidenceForTransaction(ctx context.Context, merchantID, transactionID string) ([]Evidence, error) {
 	return s.queryEvidence(ctx, evidenceSelect+
 		` WHERE e.merchant_id = $1 AND e.transaction_id = $2 ORDER BY e.created_at DESC`, merchantID, transactionID)
 }
 
-// ListEvidence returns recent evidence, optionally filtered by state, parse
-// status or originating address. An empty filter means no filter; the sender
-// match is case-insensitive because provider addresses are not case-stable.
+
+
+
 func (s *Store) ListEvidence(ctx context.Context, merchantID, state, parseStatus, sender string, limit int) ([]Evidence, error) {
 	return s.queryEvidence(ctx, evidenceSelect+
 		` WHERE e.merchant_id = $1 AND ($2 = '' OR e.state = $2) AND ($3 = '' OR e.parse_status = $3)
@@ -113,14 +113,14 @@ func (s *Store) ListEvidence(ctx context.Context, merchantID, state, parseStatus
 		  ORDER BY e.created_at DESC LIMIT $5`, merchantID, state, parseStatus, sender, limit)
 }
 
-// ListDeviceEvidence returns the latest evidence produced by one device.
+
 func (s *Store) ListDeviceEvidence(ctx context.Context, merchantID, deviceID string, limit int) ([]Evidence, error) {
 	return s.queryEvidence(ctx, evidenceSelect+
 		` WHERE e.merchant_id = $1 AND e.device_id = $2 ORDER BY e.created_at DESC LIMIT $3`,
 		merchantID, deviceID, limit)
 }
 
-// FindEvidenceByFingerprint returns the evidence row for a fingerprint, if any.
+
 func (s *Store) FindEvidenceByFingerprint(ctx context.Context, merchantID, fingerprint string) (Evidence, error) {
 	var evidence Evidence
 	err := s.pool.QueryRow(ctx, evidenceSelect+

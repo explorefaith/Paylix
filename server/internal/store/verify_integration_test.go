@@ -12,9 +12,9 @@ import (
 )
 
 func TestConcurrentClaims(t *testing.T) {
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -107,9 +107,9 @@ func TestConcurrentClaims(t *testing.T) {
 }
 
 func TestCleanupDeletesExpiredMessages(t *testing.T) {
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -141,9 +141,9 @@ func TestCleanupDeletesExpiredMessages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Recovery tokens are dead once they expire, so the retention job should
-	// remove an old one and keep a live one. A week of grace means only a token
-	// expired for longer than that is collected.
+	
+	
+	
 	oldTokenID := uuid.NewString()
 	liveTokenID := uuid.NewString()
 	for _, item := range []struct {

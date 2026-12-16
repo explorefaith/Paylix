@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/store"
-	"paylix/server/internal/webhook"
+	"swippay/server/internal/store"
+	"swippay/server/internal/webhook"
 )
 
 func (s *Server) getWebhook(w http.ResponseWriter, r *http.Request) {
@@ -27,9 +27,9 @@ func (s *Server) getWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"webhook": hook})
 }
 
-// allowWebhookWrite rate limits webhook management per merchant. Saving or
-// updating an endpoint resolves DNS and writes an audit row, so a loop of calls
-// must not become a free database and network amplifier.
+
+
+
 func (s *Server) allowWebhookWrite(w http.ResponseWriter, r *http.Request, session sessionState) bool {
 	if !s.allow(r.Context(), "webhooks:"+session.MerchantID, 60, time.Hour) {
 		writeError(w, http.StatusTooManyRequests, "too many webhook changes, try again later")
@@ -84,7 +84,7 @@ func (s *Server) rotateWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"secret": secret})
 }
 
-// normalizeWebhookName trims a name and returns the fallback when it is empty.
+
 func normalizeWebhookName(raw, fallback string) (string, bool) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
@@ -96,7 +96,7 @@ func normalizeWebhookName(raw, fallback string) (string, bool) {
 	return name, true
 }
 
-// listWebhooks handles GET /v1/webhooks: every endpoint of the merchant.
+
 func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	hooks, err := s.hooks.List(r.Context(), session.MerchantID)
@@ -107,8 +107,8 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"webhooks": hooks})
 }
 
-// createWebhook handles POST /v1/webhooks. The signing secret is in this answer
-// and nowhere else.
+
+
 func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allowWebhookWrite(w, r, session) {
@@ -149,7 +149,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"webhook": hook, "secret": secret})
 }
 
-// updateWebhook handles PUT /v1/webhooks/{id}.
+
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allowWebhookWrite(w, r, session) {
@@ -195,7 +195,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"webhook": hook})
 }
 
-// deleteWebhook handles DELETE /v1/webhooks/{id}.
+
 func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allowWebhookWrite(w, r, session) {
@@ -218,7 +218,7 @@ func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// rotateWebhookByID handles POST /v1/webhooks/{id}/rotate.
+
 func (s *Server) rotateWebhookByID(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allowWebhookWrite(w, r, session) {

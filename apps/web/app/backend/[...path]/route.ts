@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
-// The API runs on a free host that sleeps when idle. A cold start can take about
-// a minute, so give the proxy the longest duration this plan allows.
+
+
 export const maxDuration = 60;
 export const runtime = "nodejs";
 
@@ -17,7 +17,7 @@ const requestHeaders = [
   "cookie",
 ];
 
-/** The visitor address as seen by this proxy, never the browser's own header. */
+
 function visitorIP(request: NextRequest): string {
   const direct = request.headers.get("x-real-ip")?.trim();
   if (direct) return direct;
@@ -26,16 +26,7 @@ function visitorIP(request: NextRequest): string {
   return "";
 }
 
-/**
- * The only API call a shop's own page makes. The embed snippet runs on the
- * merchant's site, so this one path has to be readable from any origin. That is
- * safe because it is authenticated by a publishable key — which is public by
- * design and can do nothing but open a checkout — and because the answer carries
- * no cookie and no secret, only a checkout link. Everything else stays closed.
- *
- * The preflight is answered from the same helper as the POST, because the browser
- * will not send the POST at all until the OPTIONS request has been allowed.
- */
+
 const OPEN_ORIGIN_PATH = "v1/checkout/sessions";
 
 function openOriginCors(request: NextRequest, path: string[]) {
@@ -52,7 +43,7 @@ function openOriginCors(request: NextRequest, path: string[]) {
   };
 }
 
-/** The preflight for that one call. Nothing else answers an OPTIONS request. */
+
 export async function OPTIONS(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const cors = openOriginCors(request, path);
@@ -70,10 +61,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  // Forward the visitor IP only together with the shared proxy secret. The API
-  // ignores both headers unless that secret matches, so a direct caller cannot
-  // spoof its own rate-limit bucket.
-  const proxySecret = process.env.PAYLIX_PROXY_SECRET;
+  
+  
+  
+  const proxySecret = process.env.SWIPPAY_PROXY_SECRET;
   const clientIP = visitorIP(request);
   if (proxySecret && clientIP) {
     headers.set("x-swippay-proxy-secret", proxySecret);

@@ -15,25 +15,25 @@ import (
 	"time"
 )
 
-// Time-based one-time passwords, as every authenticator app expects them by
-// default: SHA-1, six digits and a thirty second step. Nothing here is novel, so
-// Google Authenticator, Authy, 1Password and the rest all work unchanged.
+
+
+
 const (
 	totpDigits      = 6
 	totpStepSeconds = 30
 	totpSecretBytes = 20
-	// totpSkew accepts the neighbouring steps too, which absorbs a phone clock
-	// that is up to half a minute out.
+	
+	
 	totpSkew = 1
 )
 
 var (
-	// ErrInvalidTOTPSecret is returned for a secret that is not base32.
+	
 	ErrInvalidTOTPSecret = errors.New("two-factor secret is not valid")
 	base32NoPadding      = base32.StdEncoding.WithPadding(base32.NoPadding)
 )
 
-// NewTOTPSecret returns a fresh secret and the base32 form to show the user.
+
 func NewTOTPSecret() ([]byte, string, error) {
 	secret := make([]byte, totpSecretBytes)
 	if _, err := rand.Read(secret); err != nil {
@@ -42,8 +42,8 @@ func NewTOTPSecret() ([]byte, string, error) {
 	return secret, base32NoPadding.EncodeToString(secret), nil
 }
 
-// DecodeTOTPSecret accepts the base32 form, ignoring spaces and case, so a user
-// can paste what their app shows.
+
+
 func DecodeTOTPSecret(encoded string) ([]byte, error) {
 	normalized := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(encoded), " ", ""))
 	if normalized == "" {
@@ -56,7 +56,7 @@ func DecodeTOTPSecret(encoded string) ([]byte, error) {
 	return secret, nil
 }
 
-// totpCode returns the code for one step.
+
 func totpCode(secret []byte, step int64) string {
 	var counter [8]byte
 	binary.BigEndian.PutUint64(counter[:], uint64(step))
@@ -72,15 +72,15 @@ func totpCode(secret []byte, step int64) string {
 	return fmt.Sprintf("%0*d", totpDigits, value%modulus)
 }
 
-// TOTPCodeAt returns the code a secret produces at a given time. It is the
-// generator that VerifyTOTP matches against, exposed so callers and tests can
-// produce the code their own authenticator would show.
+
+
+
 func TOTPCodeAt(secret []byte, now time.Time) string {
 	return totpCode(secret, now.Unix()/totpStepSeconds)
 }
 
-// VerifyTOTP checks a submitted code and returns the step it matched. The caller
-// records that step so the same code cannot be used twice inside its window.
+
+
 func VerifyTOTP(secret []byte, code string, now time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != totpDigits {
@@ -100,8 +100,8 @@ func VerifyTOTP(secret []byte, code string, now time.Time) (int64, bool) {
 	return 0, false
 }
 
-// TOTPProvisioningURI is the otpauth:// URI an authenticator app scans. The
-// secret travels in it, so it is shown to the user once and never stored.
+
+
 func TOTPProvisioningURI(issuer, account, encodedSecret string) string {
 	label := issuer + ":" + account
 	return "otpauth://totp/" + urlEscape(label) +
@@ -110,11 +110,11 @@ func TOTPProvisioningURI(issuer, account, encodedSecret string) string {
 		"&algorithm=SHA1&digits=6&period=30"
 }
 
-// recoveryAlphabet avoids characters that are easy to misread when a code is
-// written down or read aloud.
+
+
 const recoveryAlphabet = "abcdefghjkmnpqrstuvwxyz23456789"
 
-// NewRecoveryCodes returns codes to show once and the SHA-256 hashes to store.
+
 func NewRecoveryCodes(count int) ([]string, [][]byte, error) {
 	codes := make([]string, 0, count)
 	hashes := make([][]byte, 0, count)
@@ -137,9 +137,9 @@ func NewRecoveryCodes(count int) ([]string, [][]byte, error) {
 	return codes, hashes, nil
 }
 
-// HashRecoveryCode normalises and hashes a recovery code. Recovery codes are
-// high-entropy and single use, so a plain SHA-256 is enough; there is no
-// dictionary to attack.
+
+
+
 func HashRecoveryCode(code string) []byte {
 	normalized := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(code), "-", ""))
 	sum := sha256.Sum256([]byte(normalized))

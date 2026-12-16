@@ -11,12 +11,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// newTestStore opens the integration database and creates one merchant.
+
 func newTestStore(t *testing.T) (*Store, Merchant) {
 	t.Helper()
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestTrustedSenderLifecycle(t *testing.T) {
 		t.Fatalf("unexpected first upsert: %#v created=%v", sender, created)
 	}
 
-	// A repeated add must not create a second row and must not fail.
+	
 	again, created, err := st.UpsertTrustedSender(ctx, merchant.ID, TrustedSenderInput{
 		Provider: "bkash", SenderID: "BKASH", Source: SenderSourceManual,
 		ProviderConfidence: ProviderUnconfirmed,
@@ -105,7 +105,7 @@ func TestTrustedSenderLifecycle(t *testing.T) {
 		t.Fatalf("second delete should be not found, got %v", err)
 	}
 
-	// Another merchant must never see this merchant's senders.
+	
 	other, err := st.CreateMerchant(ctx, fmt.Sprintf("other-%s@example.test", uuid.NewString()), "hash")
 	if err != nil {
 		t.Fatal(err)
@@ -119,9 +119,9 @@ func TestTrustedSenderLifecycle(t *testing.T) {
 	}
 }
 
-// The sender list the dashboard shows must count the messages the sender really
-// produced. The denormalised columns on trusted_senders were never written, so
-// the page reported zero messages for every sender and never opened its history.
+
+
+
 func TestTrustedSenderCountsComeFromEvidence(t *testing.T) {
 	st, merchant := newTestStore(t)
 	ctx := context.Background()
@@ -134,7 +134,7 @@ func TestTrustedSenderCountsComeFromEvidence(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// A second sender that never produces a message, so the zero case is covered.
+	
 	if _, _, err := st.UpsertTrustedSender(ctx, merchant.ID, TrustedSenderInput{
 		Provider: "rocket", SenderID: "16216", Source: SenderSourceInbox,
 		ProviderConfidence: ProviderUnconfirmed, DeviceID: &device.ID,
@@ -159,11 +159,11 @@ func TestTrustedSenderCountsComeFromEvidence(t *testing.T) {
 	newer := time.Now().UTC().Add(-1 * time.Hour).Truncate(time.Microsecond)
 	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", address, older)
 	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", address, newer)
-	// A message from a different address must not be counted for this sender.
+	
 	saveEvidenceFor(t, st, merchant.ID, device.ID, "bkash", "16248", newer)
-	// Nor one from this address under a provider that has no trust row.
+	
 	saveEvidenceFor(t, st, merchant.ID, device.ID, "nagad", address, newer)
-	// Nor another account's message from that address.
+	
 	other := merchantWithSuffix(t, st, "counts-other")
 	saveEvidenceFor(t, st, other.ID, device.ID, "bkash", address, newer)
 
@@ -187,8 +187,8 @@ func TestTrustedSenderCountsComeFromEvidence(t *testing.T) {
 	}
 }
 
-// saveEvidenceFor stores one evidence row for a sender, which is what the
-// derived message count is built from.
+
+
 func saveEvidenceFor(t *testing.T, st *Store, merchantID, deviceID, provider, address string, receivedAt time.Time) {
 	t.Helper()
 	_, _, err := st.SaveEvidence(context.Background(), EvidenceInput{
@@ -205,8 +205,8 @@ func saveEvidenceFor(t *testing.T, st *Store, merchantID, deviceID, provider, ad
 	}
 }
 
-// merchantWithSuffix creates a second account, so a count can be shown not to
-// include another merchant's rows.
+
+
 func merchantWithSuffix(t *testing.T, st *Store, suffix string) Merchant {
 	t.Helper()
 	merchant, err := st.CreateMerchant(context.Background(),
@@ -231,7 +231,7 @@ func TestDeviceConfigVersionAndHeartbeat(t *testing.T) {
 	if version != 2 {
 		t.Fatalf("config version = %d, want 2", version)
 	}
-	if err := st.TouchHeartbeat(ctx, device.ID, false, "1.2.3"); err != nil {
+	if err := st.TouchHeartbeat(ctx, device.ID, false, "1.2.3", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	auth, err := st.DeviceAuthByID(ctx, device.ID)
@@ -272,7 +272,7 @@ func TestEvidenceFingerprintDeduplication(t *testing.T) {
 		t.Fatal("first evidence save should create a row")
 	}
 
-	// The same payment claimed twice must not produce a second evidence row.
+	
 	duplicate := input
 	duplicate.ID = uuid.NewString()
 	repeated, created, err := st.SaveEvidence(ctx, duplicate)
@@ -381,7 +381,7 @@ func TestOrderStateMachineAndReview(t *testing.T) {
 		t.Fatalf("unexpected order: %#v", order)
 	}
 
-	// A repeated upsert must not rewrite the expected amount.
+	
 	order, err = st.UpsertOrder(ctx, OrderInput{
 		MerchantID: merchant.ID, OrderID: "order-review", ExpectedAmountPaisa: 99000,
 	})
@@ -426,7 +426,7 @@ func TestOrderStateMachineAndReview(t *testing.T) {
 		t.Fatalf("audit trail missing the review: %#v", logs)
 	}
 
-	// A settled transaction must not be reopened by a later state update.
+	
 	if err := st.UpdateTransactionState(ctx, merchant.ID, transactionID, StateFraudSuspected, 99, RiskCritical, ConfidenceObserved); err != ErrNotFound {
 		t.Fatalf("settled transaction accepted a state change: %v", err)
 	}
@@ -466,7 +466,7 @@ func TestRestrictedIdentifiersAndAudit(t *testing.T) {
 		t.Fatal("a lifted restriction still blocked the identifier")
 	}
 
-	// Another merchant is unaffected by this merchant's restriction.
+	
 	other, err := st.CreateMerchant(ctx, fmt.Sprintf("restrict-%s@example.test", uuid.NewString()), "hash")
 	if err != nil {
 		t.Fatal(err)
@@ -601,7 +601,7 @@ func TestProviderCatalogAndDashboardSummary(t *testing.T) {
 	if summary.DeviceMonitoringStatus != "never_synced" {
 		t.Fatalf("monitoring status = %q", summary.DeviceMonitoringStatus)
 	}
-	if err := st.TouchHeartbeat(ctx, device.ID, true, "0.3.0"); err != nil {
+	if err := st.TouchHeartbeat(ctx, device.ID, true, "0.3.0", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	summary, err = st.DashboardSummary(ctx, merchant.ID)
@@ -622,8 +622,8 @@ func TestDevicePauseAndResume(t *testing.T) {
 		t.Fatalf("a new device started paused: %#v", device.PausedAt)
 	}
 
-	// Pausing is a reversible refusal: the row keeps its pairing, so the device
-	// still authenticates and the middleware is what refuses its requests.
+	
+	
 	paused, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, true)
 	if err != nil {
 		t.Fatal(err)
@@ -642,7 +642,7 @@ func TestDevicePauseAndResume(t *testing.T) {
 		t.Fatal("pausing must not revoke the device")
 	}
 
-	// Pausing twice is not an error, and it does not move the timestamp.
+	
 	again, err := st.SetDevicePaused(ctx, merchant.ID, device.ID, true)
 	if err != nil {
 		t.Fatalf("a repeated pause must be accepted: %v", err)
@@ -659,8 +659,8 @@ func TestDevicePauseAndResume(t *testing.T) {
 		t.Fatalf("resuming left the device paused: %#v", resumed.PausedAt)
 	}
 
-	// A revoked phone cannot be paused: revocation is final and the dashboard
-	// must be told to pair it again instead.
+	
+	
 	if err := st.RevokeDevice(ctx, merchant.ID, device.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -668,7 +668,7 @@ func TestDevicePauseAndResume(t *testing.T) {
 		t.Fatalf("pausing a revoked device returned %v, want ErrConflict", err)
 	}
 
-	// Another merchant cannot touch this device at all.
+	
 	other, err := st.CreateMerchant(ctx, fmt.Sprintf("mon-other-%s@example.test", uuid.NewString()), "not-a-real-hash")
 	if err != nil {
 		t.Fatal(err)
@@ -705,7 +705,7 @@ func TestListEvidenceBySender(t *testing.T) {
 		t.Fatalf("sender filter returned %#v", only)
 	}
 
-	// The match ignores case, because provider addresses are not case-stable.
+	
 	upper, err := st.ListEvidence(ctx, merchant.ID, "", "", "BKASH", 50)
 	if err != nil {
 		t.Fatal(err)

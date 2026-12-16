@@ -12,9 +12,9 @@ func (s *Store) CreateMerchant(ctx context.Context, email, passwordHash string) 
 	return s.CreateMerchantWithProfile(ctx, email, passwordHash, MerchantProfile{})
 }
 
-// merchantColumns is the column list every merchant read shares, so the profile
-// fields stay in one place. Nullable profile columns are coalesced so they always
-// scan into plain strings.
+
+
+
 const merchantColumns = `id::text, email,
 	COALESCE(full_name, ''), COALESCE(username, ''), dob, COALESCE(gender, ''),
 	COALESCE(business_type, ''), COALESCE(business_name, ''), COALESCE(whatsapp_number, ''),
@@ -54,7 +54,7 @@ func (s *Store) CreateMerchantWithProfile(ctx context.Context, email, passwordHa
 	return merchant, err
 }
 
-// MerchantByID reads one merchant with its profile.
+
 func (s *Store) MerchantByID(ctx context.Context, id string) (Merchant, error) {
 	merchant, err := scanMerchant(s.pool.QueryRow(ctx,
 		`SELECT `+merchantColumns+` FROM merchants WHERE id = $1`, id))
@@ -64,8 +64,8 @@ func (s *Store) MerchantByID(ctx context.Context, id string) (Merchant, error) {
 	return merchant, err
 }
 
-// UpdateMerchantProfile replaces the profile fields. Email, password and the
-// created date are handled elsewhere.
+
+
 func (s *Store) UpdateMerchantProfile(ctx context.Context, id string, p MerchantProfile) (Merchant, error) {
 	merchant, err := scanMerchant(s.pool.QueryRow(ctx,
 		`UPDATE merchants SET
@@ -89,7 +89,7 @@ func (s *Store) UpdateMerchantProfile(ctx context.Context, id string, p Merchant
 	return merchant, err
 }
 
-// SetMerchantPassword replaces the owner's password hash.
+
 func (s *Store) SetMerchantPassword(ctx context.Context, id, passwordHash string) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE merchants SET password_hash = $2 WHERE id = $1`, id, passwordHash)
 	if err != nil {
@@ -101,7 +101,7 @@ func (s *Store) SetMerchantPassword(ctx context.Context, id, passwordHash string
 	return nil
 }
 
-// SetMemberPassword replaces a member's password hash and marks them active.
+
 func (s *Store) SetMemberPassword(ctx context.Context, merchantID, memberID, passwordHash string) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE merchant_members SET password_hash = $3, status = 'active', updated_at = now()

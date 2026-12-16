@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
-const base = process.env.PAYLIX_API_URL ?? "http://127.0.0.1:8080";
+const base = process.env.swippay_API_URL ?? "http://127.0.0.1:8080";
 const receiverBase = "https://webhook.site";
-const keepReceiver = process.env.PAYLIX_WEBHOOK_KEEP === "1";
+const keepReceiver = process.env.swippay_WEBHOOK_KEEP === "1";
 const jar = new Map();
 
 function rememberCookies(response) {

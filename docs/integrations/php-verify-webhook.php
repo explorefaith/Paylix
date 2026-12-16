@@ -6,14 +6,14 @@
  *
  *   require __DIR__ . '/php-verify-webhook.php';
  *   $rawBody = file_get_contents('php://input');
- *   $signature = $_SERVER['HTTP_X_PAYLIX_SIGNATURE'] ?? '';
- *   $secret = getenv('PAYLIX_WEBHOOK_SECRET');
+ *   $signature = $_SERVER['HTTP_X_swippay_SIGNATURE'] ?? '';
+ *   $secret = getenv('swippay_WEBHOOK_SECRET');
  *   if (!swippay_verify_webhook($rawBody, $signature, $secret)) {
  *       http_response_code(400);
  *       echo json_encode(['error' => 'invalid signature']);
  *       exit;
  *   }
- *   // Deduplicate with $_SERVER['HTTP_X_PAYLIX_DELIVERY'] in your database.
+ *   // Deduplicate with $_SERVER['HTTP_X_swippay_DELIVERY'] in your database.
  *   $event = json_decode($rawBody, true);
  *   if (($event['event'] ?? '') === 'verification.verified') {
  *       // Mark the order paid using $event['data']['order_id'], trx_id and amount_paisa.

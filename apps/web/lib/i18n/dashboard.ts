@@ -4,14 +4,7 @@ import { useCallback } from "react";
 import { useLocale } from "@/components/LanguageProvider";
 import type { Locale } from "./core";
 
-/**
- * Dashboard strings live in their own namespace with an English fallback. The
- * landing page's Dict is strict — a new key breaks the build until all five
- * locales have it — which is right for the marketing copy but wrong for a
- * dashboard with hundreds of operational labels. A missing translation here falls
- * back to English instead of failing, so the shell can ship and translations can
- * follow.
- */
+
 
 const en = {
   "nav.group.payments": "Payments",

@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
 func TestRiskThresholdsChangeTheDecision(t *testing.T) {
@@ -38,7 +38,7 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 		t.Fatalf("default thresholds = %+v, want low/high", initial.Thresholds)
 	}
 
-	// Invalid combinations are refused before anything is stored.
+	
 	for _, body := range []map[string]string{
 		{"review_from": "high", "quarantine_from": "medium"},
 		{"review_from": "none", "quarantine_from": "high"},
@@ -50,8 +50,8 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 		}
 	}
 
-	// A payment with one earlier fraud event scores 12 (level medium): under the
-	// default policy it goes to review. Raising the thresholds makes it verified.
+	
+	
 	ctx := context.Background()
 	email := fmt.Sprintf("risk-%s@example.test", uuid.NewString())
 	password := "a-perfectly-long-password"
@@ -64,7 +64,7 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	sender := "01700000000"
-	// The event makes recentFraudCount return 1 for this payer.
+	
 	if _, err := srv.store.Pool().Exec(ctx,
 		`INSERT INTO fraud_events (merchant_id, kind, severity, risk_score, identifier_masked, order_id)
 		 VALUES ($1, 'unusual_pattern', 'medium', 12, $2, 'old-order')`, merchant.ID, fraud.MaskNumber(sender)); err != nil {
@@ -92,7 +92,7 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 		t.Fatalf("with default thresholds the test payment resulted in %q, want under_review", before.Result)
 	}
 
-	// Move the thresholds: only high risk is reviewed now, critical quarantined.
+	
 	update := doJSON(t, srv, "PUT", "/v1/merchant/risk-thresholds",
 		map[string]string{"review_from": "high", "quarantine_from": "critical"},
 		requestOptions{cookies: cookies, headers: headers})
@@ -120,9 +120,9 @@ func TestRiskThresholdsChangeTheDecision(t *testing.T) {
 	}
 }
 
-// The database constraints and the API check must accept and refuse the same
-// pairs. These probe the database directly with the pairs the API rejects and
-// with a valid non-default pair.
+
+
+
 func TestRiskThresholdDatabaseMatchesAPI(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -130,10 +130,10 @@ func TestRiskThresholdDatabaseMatchesAPI(t *testing.T) {
 	merchantID := ownerMerchantID(t, srv, cookies)
 
 	invalid := [][2]string{
-		{"high", "medium"}, // review above quarantine
-		{"low", "low"},     // quarantine not above review
-		{"none", "high"},   // review cannot be none
-		{"low", "none"},    // quarantine cannot be none
+		{"high", "medium"}, 
+		{"low", "low"},     
+		{"none", "high"},   
+		{"low", "none"},    
 		{"critical", "high"},
 	}
 	for _, pair := range invalid {

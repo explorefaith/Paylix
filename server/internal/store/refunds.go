@@ -10,15 +10,15 @@ import (
 )
 
 var (
-	// ErrRefundNotVerified means a refund was recorded for a payment that is not
-	// in the verified state. Only a verified payment can be marked refunded.
+	
+	
 	ErrRefundNotVerified = errors.New("only a verified payment can be recorded as refunded")
-	// ErrRefundExceedsAmount means the total refunded would be more than the
-	// payment amount.
+	
+	
 	ErrRefundExceedsAmount = errors.New("the refund is more than the remaining refundable amount")
 )
 
-// Refund is one manual refund record. It does not move money.
+
 type Refund struct {
 	ID            string    `json:"id"`
 	TransactionID string    `json:"transaction_id"`
@@ -38,9 +38,9 @@ type RefundInput struct {
 	ActorID     string
 }
 
-// CreateRefund records a refund against a verified transaction. The transaction
-// row is locked while the previous refunds are summed, so two concurrent
-// requests cannot together refund more than the payment amount.
+
+
+
 func (s *Store) CreateRefund(ctx context.Context, merchantID, transactionID string, input RefundInput) (Refund, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *Store) CreateRefund(ctx context.Context, merchantID, transactionID stri
 	return refund, nil
 }
 
-// ListRefunds returns the refund records for one transaction, newest first.
+
 func (s *Store) ListRefunds(ctx context.Context, merchantID, transactionID string) ([]Refund, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id::text, transaction_id::text, amount_paisa, reason, reference, actor_type, actor_id, created_at
@@ -115,7 +115,7 @@ func (s *Store) ListRefunds(ctx context.Context, merchantID, transactionID strin
 	return refunds, rows.Err()
 }
 
-// TransactionRefundedTotal returns how much of one transaction is refunded.
+
 func (s *Store) TransactionRefundedTotal(ctx context.Context, merchantID, transactionID string) (int64, error) {
 	if _, err := uuid.Parse(transactionID); err != nil {
 		return 0, nil

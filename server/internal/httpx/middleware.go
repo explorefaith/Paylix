@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/device"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/device"
+	"swippay/server/internal/store"
 )
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
@@ -85,7 +85,7 @@ func (s *Server) recoverPanic(next http.Handler) http.Handler {
 
 func (s *Server) session(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		cookie, err := r.Cookie("paylix_session")
+		cookie, err := r.Cookie("swippay_session")
 		if err != nil || cookie.Value == "" {
 			writeError(w, http.StatusUnauthorized, "sign in required")
 			return
@@ -109,8 +109,8 @@ func (s *Server) session(next http.Handler) http.Handler {
 			CSRF:              authSession.CSRFToken,
 			MerchantCreatedAt: authSession.MerchantCreatedAt,
 		}
-		// Recorded at most every few minutes, so a busy dashboard does not write
-		// to the sessions table on every request.
+		
+		
 		if err := s.store.TouchSession(r.Context(), authSession.ID, s.clientIP(r), r.UserAgent()); err != nil {
 			log.Printf("touch session: %v", err)
 		}
@@ -137,8 +137,8 @@ func (s *Server) web(next http.Handler) http.Handler {
 	}))
 }
 
-// webSettings is web plus a role check on writes: the merchant profile, API
-// keys, the webhook and the team. Every role may read.
+
+
 func (s *Server) webSettings(next http.Handler) http.Handler {
 	return s.web(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -152,9 +152,9 @@ func (s *Server) webSettings(next http.Handler) http.Handler {
 	}))
 }
 
-// webReview is web plus a role check on writes: approving or rejecting a payment,
-// resolving a fraud event and lifting a restriction. A viewer cannot do any of
-// them, and neither can a role that is somehow unknown.
+
+
+
 func (s *Server) webReview(next http.Handler) http.Handler {
 	return s.web(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -168,9 +168,9 @@ func (s *Server) webReview(next http.Handler) http.Handler {
 	}))
 }
 
-// apiKeyPrefixes are the two key families the API accepts. They are told apart
-// by the token itself rather than by a column, because the prefix is what the
-// caller and the dashboard both already show.
+
+
+
 var apiKeyPrefixes = []string{"plx_", "pk_"}
 
 func (s *Server) apiKey(next http.Handler) http.Handler {
@@ -211,11 +211,11 @@ func hasAPIKeyPrefix(raw string) bool {
 	return false
 }
 
-// apiKeyScope is apiKey plus the one scope this route needs. A key that is real
-// but carries the wrong purpose is refused with 403 rather than 401: the caller
-// has a valid key and needs to be told it is the wrong kind, not that it is
-// invalid. That is exactly the mistake a shop makes when it puts a `plx_` key in
-// a page, or when a server is handed a `pk_` one.
+
+
+
+
+
 func (s *Server) apiKeyScope(scope string, next http.Handler) http.Handler {
 	return s.apiKey(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key, _ := apiKeyFrom(r.Context())
@@ -234,10 +234,10 @@ func (s *Server) device(next http.Handler) http.Handler {
 		nonce := r.Header.Get("X-Nonce")
 		signature := r.Header.Get("X-Signature")
 		if deviceID == "" || !device.ValidTimestamp(timestamp, time.Now()) || !device.ValidNonce(nonce) || signature == "" {
-			// The response stays deliberately vague so a caller cannot probe for
-			// device ids, but the operator needs to know which check failed: a
-			// phone with a wrong clock and a phone signing the wrong path look
-			// identical from the app.
+			
+			
+			
+			
 			log.Printf("device auth rejected: %s %s device=%q timestamp=%q nonce=%d chars signature=%d chars",
 				r.Method, r.URL.Path, deviceID, timestamp, len(nonce), len(signature))
 			writeError(w, http.StatusUnauthorized, "device signature is invalid")
@@ -267,8 +267,8 @@ func (s *Server) device(next http.Handler) http.Handler {
 			return
 		}
 		if authDevice.PausedAt != nil {
-			// Paused by the merchant, not by the phone: say so, because the app
-			// otherwise reports it as a connection problem.
+			
+			
 			writeError(w, http.StatusForbidden, "this phone is paused; resume it from the dashboard")
 			return
 		}

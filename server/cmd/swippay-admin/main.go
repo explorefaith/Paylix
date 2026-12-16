@@ -1,10 +1,10 @@
-// Command swippay-admin is the operator's tool for the jobs a seller cannot do
-// from the dashboard: the path back into an account whose password AND second
-// factor are both lost, and a look at the queues.
-//
-// Every change writes an audit_logs row with actor_type 'admin' and prints what
-// it did. It talks to the same database as the API and needs DATABASE_URL from
-// the environment (the same .env the API reads).
+
+
+
+
+
+
+
 package main
 
 import (
@@ -20,8 +20,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"paylix/server/internal/config"
-	"paylix/server/internal/store"
+	"swippay/server/internal/config"
+	"swippay/server/internal/store"
 )
 
 const adminActor = "swippay-admin"
@@ -88,8 +88,8 @@ func subjectIDOf(p principal) string {
 	return p.MemberID
 }
 
-// run dispatches one command. Keeping it free of os.Exit and globals is what
-// lets the integration test drive every command against a real database.
+
+
 func run(ctx context.Context, st *store.Store, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New(usage)

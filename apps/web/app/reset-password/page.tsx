@@ -10,10 +10,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/**
- * The page behind a reset link. The token stays in the URL — it is the
- * credential, and the page never stores or logs it — and the form posts it once.
- */
+
 export default async function ResetPasswordPage({
   searchParams,
 }: {

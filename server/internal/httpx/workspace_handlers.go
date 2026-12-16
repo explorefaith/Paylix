@@ -13,21 +13,21 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/auth"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
-// The workspace API: team members and invitations, the merchant profile and
-// password, signed-in sessions, two-factor enrolment, the payment metrics the
-// dashboard charts, and the webhook delivery log. Everything here is scoped to
-// the signed-in merchant by the session, and every write is audited.
+
+
+
+
 
 const inviteTTL = 7 * 24 * time.Hour
 
-// auditAs records one action by the signed-in identity: the actor is the member
-// id when a member acted, and the merchant id when the owner did. It delegates to
-// the shared audit helper so every audit row is written the same way.
+
+
+
 func (s *Server) auditAs(r *http.Request, session sessionState, action, subjectType, subjectID string, detail map[string]any) {
 	actorID := session.MemberID
 	if actorID == "" {
@@ -36,11 +36,11 @@ func (s *Server) auditAs(r *http.Request, session sessionState, action, subjectT
 	s.audit(r, session.MerchantID, "user", actorID, action, subjectType, subjectID, detail)
 }
 
-// --- shared list parameters --------------------------------------------------
 
-// parseListQuery reads the shared list parameters: limit, cursor, q, from, to and
-// sort. It returns a human-readable problem for anything malformed, so a panel
-// gets a clear 400 instead of a silently wrong page.
+
+
+
+
 func parseListQuery(r *http.Request) (store.ListQuery, string) {
 	query := r.URL.Query()
 	cursor, err := store.DecodeCursor(query.Get("cursor"))
@@ -48,14 +48,40 @@ func parseListQuery(r *http.Request) (store.ListQuery, string) {
 		return store.ListQuery{}, "the cursor is not valid; start from the first page"
 	}
 	sortOrder := strings.ToLower(strings.TrimSpace(query.Get("sort")))
-	if sortOrder != "" && sortOrder != "newest" && sortOrder != "oldest" {
-		return store.ListQuery{}, "sort must be newest or oldest"
+	switch sortOrder {
+	case "", "newest", "oldest", "amount_desc", "amount_asc", "provider_asc", "provider_desc",
+		"status_asc", "status_desc", "risk_desc", "risk_asc":
+	default:
+		return store.ListQuery{}, "sort must be newest, oldest, amount_desc, amount_asc, provider_asc, provider_desc, status_asc, status_desc, risk_desc or risk_asc"
+	}
+	page := 0
+	if value := strings.TrimSpace(query.Get("page")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 100000 {
+			return store.ListQuery{}, "page must be a positive number"
+		}
+		page = parsed
+	}
+	if cursor != nil && page > 0 {
+		return store.ListQuery{}, "cursor and page cannot be combined"
+	}
+	if cursor != nil && sortOrder != "" && sortOrder != "newest" && sortOrder != "oldest" {
+		return store.ListQuery{}, "cursor paging is only available for newest or oldest sort"
+	}
+	risk := strings.ToLower(strings.TrimSpace(query.Get("risk")))
+	switch risk {
+	case "", "none", "low", "medium", "elevated", "high", "critical":
+	default:
+		return store.ListQuery{}, "risk must be none, low, medium, elevated, high or critical"
 	}
 	q := store.ListQuery{
-		Limit:  pathLimit(r),
-		Cursor: cursor,
-		Search: strings.TrimSpace(query.Get("q")),
-		Oldest: sortOrder == "oldest",
+		Limit:     pathLimit(r),
+		Cursor:    cursor,
+		Search:    strings.TrimSpace(query.Get("q")),
+		Oldest:    sortOrder == "oldest",
+		Sort:      sortOrder,
+		RiskLevel: risk,
+		Page:      page,
 	}
 	if len([]rune(q.Search)) > 100 {
 		return store.ListQuery{}, "the search text is too long"
@@ -80,10 +106,10 @@ func parseListQuery(r *http.Request) (store.ListQuery, string) {
 	return q, ""
 }
 
-// --- payment metrics --------------------------------------------------------
 
-// dashboardMetrics returns the daily series and the breakdowns the charts use.
-// The window is a set of inclusive UTC days.
+
+
+
 func (s *Server) dashboardMetrics(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	from, to, problem := metricsWindow(r)
@@ -99,7 +125,7 @@ func (s *Server) dashboardMetrics(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"metrics": metrics})
 }
 
-// metricsWindow resolves ?range=today|7d|30d|90d|custom (&from=&to=YYYY-MM-DD).
+
 func metricsWindow(r *http.Request) (time.Time, time.Time, string) {
 	now := time.Now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -131,7 +157,7 @@ func metricsWindow(r *http.Request) (time.Time, time.Time, string) {
 	}
 }
 
-// --- team -------------------------------------------------------------------
+
 
 type inviteInput struct {
 	Email string `json:"email"`
@@ -143,8 +169,8 @@ type acceptInviteInput struct {
 	Password string `json:"password"`
 }
 
-// listTeam returns the members, the pending invitations and the roles that can be
-// assigned.
+
+
 func (s *Server) listTeam(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	members, err := s.store.ListMembers(r.Context(), session.MerchantID, 100)
@@ -162,9 +188,9 @@ func (s *Server) listTeam(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	// The owner is the merchant row and has no member row, so its sign-in time
-	// comes from its own sessions. Without this the team list showed a dash
-	// beside the owner while every member had a time.
+	
+	
+	
 	ownerSeen, err := s.store.OwnerLastSeen(r.Context(), session.MerchantID)
 	if err != nil {
 		s.internalError(w, err)
@@ -180,8 +206,8 @@ func (s *Server) listTeam(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// createInvite mints a one-time code. There is no mailer, so the code is returned
-// to the owner to pass on.
+
+
 func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "invite:"+session.MerchantID, 20, time.Hour) {
@@ -242,8 +268,8 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// acceptInvite is public: the code is the credential. It sets the new member's
-// password and signs them in.
+
+
 func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 	if !s.allow(r.Context(), "invite-accept:"+s.clientIP(r), 10, 10*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "too many attempts, try again later")
@@ -329,8 +355,8 @@ func (s *Server) removeTeamMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "member not found")
 		return
 	}
-	// A member may remove themselves; beyond that the owner and admins manage the
-	// team, which the route's role check enforces.
+	
+	
 	if err := s.store.DeleteMember(r.Context(), session.MerchantID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "member not found")
@@ -375,7 +401,7 @@ func (s *Server) setTeamMemberRole(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"member": member})
 }
 
-// --- merchant profile, password and sessions --------------------------------
+
 
 type profileBody struct {
 	FullName       string `json:"full_name"`
@@ -396,8 +422,8 @@ type profileBody struct {
 	LegalDocType   string `json:"legal_document_type"`
 }
 
-// parse validates a profile with exactly the same rules the signup form uses, so
-// the two can never drift apart.
+
+
 func (b profileBody) parse() (store.MerchantProfile, string) {
 	return parseProfile(registerInput{
 		FullName: b.FullName, Username: b.Username, DateOfBirth: b.DateOfBirth, Gender: b.Gender,
@@ -442,8 +468,8 @@ func (s *Server) updateMerchantProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"merchant": merchant})
 }
 
-// changePassword verifies the current password, replaces it, and ends every other
-// session so a stolen session cannot outlive the password it was obtained with.
+
+
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "password:"+session.MerchantID, 10, time.Hour) {
@@ -548,7 +574,7 @@ func (s *Server) revokeOtherSessions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"sessions_revoked": revoked})
 }
 
-// --- two-factor -------------------------------------------------------------
+
 
 type twoFactorCode struct {
 	Code string `json:"code"`
@@ -573,9 +599,9 @@ func (s *Server) twoFactorStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// twoFactorSetup starts enrolment: a fresh secret is generated and returned once,
-// together with the otpauth URI an authenticator app scans. It stays unconfirmed
-// until a code proves the app works.
+
+
+
 func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "2fa:"+session.MerchantID, 10, time.Hour) {
@@ -607,8 +633,8 @@ func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// twoFactorConfirm proves the app works by checking one code, then hands over the
-// recovery codes, which are shown once and stored hashed.
+
+
 func (s *Server) twoFactorConfirm(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "2fa:"+session.MerchantID, 10, time.Hour) {
@@ -655,8 +681,8 @@ func (s *Server) twoFactorConfirm(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// twoFactorDisable requires a live code (or a recovery code) so a stolen session
-// cannot turn the second factor off.
+
+
 func (s *Server) twoFactorDisable(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	var input twoFactorCode
@@ -686,7 +712,7 @@ func (s *Server) twoFactorDisable(w http.ResponseWriter, r *http.Request) {
 			ok = true
 		}
 	} else {
-		// Never confirmed, so nothing is protecting the account yet.
+		
 		ok = true
 	}
 	if !ok {
@@ -701,7 +727,7 @@ func (s *Server) twoFactorDisable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 }
 
-// --- webhook delivery log ---------------------------------------------------
+
 
 func (s *Server) listDeliveries(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
@@ -737,8 +763,8 @@ func (s *Server) replayDelivery(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"delivery": entry})
 }
 
-// testWebhook queues a synthetic event so a merchant can prove their endpoint and
-// signature check work before a real payment depends on it.
+
+
 func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "webhook-test:"+session.MerchantID, 10, time.Hour) {
@@ -754,7 +780,7 @@ func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "save a webhook URL first")
 		return
 	}
-	// A test event goes to every active endpoint. It only needs at least one.
+	
 	var webhook store.Webhook
 	for _, hook := range hooks {
 		if hook.Active {
@@ -779,9 +805,9 @@ func (s *Server) testWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"queued": true, "event": "webhook.test"})
 }
 
-// webhookTestPayload is the body of a synthetic webhook.test event. It has the
-// same shape as a real verification event, so a receiver can exercise its
-// signature check and its handler before a real payment depends on them.
+
+
+
 func webhookTestPayload() ([]byte, error) {
 	return json.Marshal(map[string]any{
 		"event":      "webhook.test",
@@ -798,13 +824,13 @@ func webhookTestPayload() ([]byte, error) {
 	})
 }
 
-// --- CSV exports ------------------------------------------------------------
 
-// exportLimit caps an export. It is high enough for a real month of payments and
-// low enough that one request cannot pull an unbounded table.
+
+
+
 const exportLimit = 10000
 
-// csvTaka renders paisa as taka with two decimals, without floating point.
+
 func csvTaka(paisa int64) string {
 	sign := ""
 	if paisa < 0 {
@@ -813,8 +839,8 @@ func csvTaka(paisa int64) string {
 	return fmt.Sprintf("%s%d.%02d", sign, paisa/100, paisa%100)
 }
 
-// csvSafeCell prefixes a leading formula character so a spreadsheet does not
-// run a merchant-written value (=cmd, +cmd, -cmd, @cmd, tab/CR-led) as code.
+
+
 func csvSafeCell(value string) string {
 	if value == "" {
 		return value
@@ -834,7 +860,7 @@ func csvRow(cells []string) []string {
 	return out
 }
 
-// writeCSVHeader sets up a download and returns the csv writer to fill in.
+
 func writeCSVHeader(w http.ResponseWriter, name string) *csv.Writer {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="swippay-`+name+`-`+time.Now().UTC().Format("2006-01-02")+`.csv"`)
@@ -842,65 +868,102 @@ func writeCSVHeader(w http.ResponseWriter, name string) *csv.Writer {
 	return csv.NewWriter(w)
 }
 
-// exportTransactions streams the transactions that match the current filters as
-// CSV. It starts from the first row regardless of any cursor the caller sent,
-// and pages internally so the response stays bounded.
+
+
+
 func (s *Server) exportTransactions(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	state := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("state")))
 	provider := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("provider")))
-	if state != "" && !validState(state) {
+	if state != "" && state != "DUPLICATE" && state != "RECEIVED" && !validState(state) {
 		writeError(w, http.StatusBadRequest, "state is not a known transaction state")
 		return
 	}
-	if provider != "" && !validProvider(provider) {
-		writeError(w, http.StatusBadRequest, "provider is not known")
-		return
+	if provider != "" {
+		if _, err := s.store.GetProvider(r.Context(), provider); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, "provider is not known")
+			} else {
+				s.internalError(w, err)
+			}
+			return
+		}
 	}
 	query, problem := parseListQuery(r)
 	if problem != "" {
 		writeError(w, http.StatusBadRequest, problem)
 		return
 	}
+	
+	
 	query.Cursor = nil
+	query.Page = 1
+	query.Limit = 100
 
 	out := writeCSVHeader(w, "transactions")
 	defer out.Flush()
-	_ = out.Write([]string{"created_at", "occurred_at", "provider", "trx_id", "amount_paisa", "amount_taka",
-		"sender_number", "reference", "state", "risk_level", "risk_score", "claimed_order_id", "reviewed_at"})
+	_ = out.Write([]string{"provider", "date", "status", "trx_id", "amount_bdt", "risk_percent",
+		"order_id", "reference", "sender_masked", "recorded_at", "transaction_id"})
 	written := 0
 	for written < exportLimit {
 		items, meta, err := s.store.ListTransactionsPage(r.Context(), session.MerchantID, state, provider, query)
 		if err != nil {
-			// The headers are already sent, so the honest thing is to stop and log.
+			
 			log.Printf("export transactions: %v", err)
 			return
 		}
 		for _, item := range items {
 			_ = out.Write(csvRow([]string{
-				item.CreatedAt.UTC().Format(time.RFC3339),
-				item.OccurredAt.UTC().Format(time.RFC3339),
-				item.Provider, item.TrxID, strconv.FormatInt(item.AmountPaisa, 10), csvTaka(item.AmountPaisa),
-				item.SenderNumber, item.Reference, item.State, item.RiskLevel,
-				strconv.Itoa(item.RiskScore), derefString(item.ClaimedOrderID), formatOptionalTime(item.ReviewedAt),
+				item.Provider,
+				formatDhakaCSV(item.OccurredAt),
+				transactionStatusText(item),
+				item.TrxID,
+				csvTaka(item.AmountPaisa),
+				strconv.Itoa(item.RiskScore),
+				derefString(item.ClaimedOrderID),
+				item.Reference,
+				item.SenderMasked,
+				formatDhakaCSV(item.CreatedAt),
+				item.ID,
 			}))
 			written++
 			if written >= exportLimit {
 				break
 			}
 		}
-		if !meta.HasMore || meta.NextCursor == "" || written >= exportLimit {
+		if !meta.HasMore || len(items) == 0 || written >= exportLimit {
 			break
 		}
-		cursor, err := store.DecodeCursor(meta.NextCursor)
-		if err != nil {
-			break
-		}
-		query.Cursor = cursor
+		query.Page++
 	}
 }
 
-// exportOrders streams the orders that match the current filters as CSV.
+func formatDhakaCSV(at time.Time) string {
+	return at.In(dhakaZone).Format("2006-01-02 15:04")
+}
+
+
+
+
+func transactionStatusText(item store.Transaction) string {
+	switch item.State {
+	case store.StateVerified:
+		return "Verified"
+	case store.StateUnderReview:
+		return "Under Review"
+	case store.StateRejected, store.StateSenderRejected:
+		return "Rejected"
+	case store.StateFraudSuspected:
+		if item.HasDuplicate {
+			return "Duplicate"
+		}
+		return "Under Review"
+	default:
+		return "Received"
+	}
+}
+
+
 func (s *Server) exportOrders(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	state := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("state")))

@@ -3,23 +3,112 @@ package httpx
 import (
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/auth"
-	"paylix/server/internal/device"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/device"
+	"swippay/server/internal/store"
 )
 
 func (s *Server) listDevices(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
-	devices, err := s.store.ListDevices(r.Context(), session.MerchantID)
+	page := 1
+	if value := strings.TrimSpace(r.URL.Query().Get("page")); value != "" {
+		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
+			page = parsed
+		}
+	}
+	limit := 20
+	if value := strings.TrimSpace(r.URL.Query().Get("limit")); value != "" {
+		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	devices, meta, err := s.store.ListDevicesPage(r.Context(), session.MerchantID, store.DeviceListQuery{
+		Search:         strings.TrimSpace(r.URL.Query().Get("search")),
+		Status:         strings.TrimSpace(r.URL.Query().Get("status")),
+		Monitoring:     strings.TrimSpace(r.URL.Query().Get("monitoring")),
+		AndroidVersion: strings.TrimSpace(r.URL.Query().Get("android_version")),
+		Sort:           strings.TrimSpace(r.URL.Query().Get("sort")),
+		Page:           page,
+		Limit:          limit,
+	})
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"devices": devices})
+	all, _ := s.store.ListDevices(r.Context(), session.MerchantID)
+	summary := map[string]int{"total": len(all), "monitoring": 0, "paused": 0, "needs_attention": 0}
+	for _, device := range all {
+		if device.RevokedAt != nil {
+			continue
+		}
+		if device.PausedAt != nil {
+			summary["paused"]++
+			continue
+		}
+		if !device.MonitoringEnabled {
+			summary["needs_attention"]++
+			continue
+		}
+		lastSeen := device.LastSeenAt
+		if lastSeen == nil || time.Since(*lastSeen) > 45*time.Minute {
+			summary["needs_attention"]++
+			continue
+		}
+		summary["monitoring"]++
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"devices": devices, "pagination": meta, "summary": summary})
+}
+
+func (s *Server) renameDevice(w http.ResponseWriter, r *http.Request) {
+	session, _ := sessionFrom(r.Context())
+	id := r.PathValue("id")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	var input struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := auth.ValidateDeviceName(input.Name); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	device, err := s.store.RenameDevice(r.Context(), session.MerchantID, id, strings.TrimSpace(input.Name))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "device not found")
+		} else {
+			s.internalError(w, err)
+		}
+		return
+	}
+	s.auditAs(r, session, "device.renamed", "device", id, map[string]any{"name": device.Name})
+	writeJSON(w, http.StatusOK, map[string]any{"device": device})
+}
+
+func (s *Server) deviceActivity(w http.ResponseWriter, r *http.Request) {
+	session, _ := sessionFrom(r.Context())
+	id := r.PathValue("id")
+	if _, err := uuid.Parse(id); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	entries, err := s.store.ListAuditForSubject(r.Context(), session.MerchantID, "device", id, pathLimit(r))
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"activity": entries})
 }
 
 func (s *Server) createPairing(w http.ResponseWriter, r *http.Request) {
@@ -55,9 +144,9 @@ func (s *Server) revokeDevice(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// setDeviceStatus pauses or resumes one phone. Pausing is the reversible
-// counterpart of revocation: the phone keeps its pairing, so resuming restores
-// it, while a revoked phone has to be paired again.
+
+
+
 func (s *Server) setDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	id := r.PathValue("id")

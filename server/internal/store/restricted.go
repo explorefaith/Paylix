@@ -10,8 +10,8 @@ import (
 const restrictedColumns = `id::text, kind, value_masked, reason, severity, source_event_id::text,
 	created_at, lifted_at, COALESCE(lifted_by, ''), COALESCE(lift_note, '')`
 
-// IsIdentifierRestricted reports whether an identifier is currently restricted
-// for this merchant. An identifier whose restriction was lifted is not.
+
+
 func (s *Store) IsIdentifierRestricted(ctx context.Context, merchantID, kind, valueHash string) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx,
@@ -21,9 +21,9 @@ func (s *Store) IsIdentifierRestricted(ctx context.Context, merchantID, kind, va
 	return exists, err
 }
 
-// RestrictIdentifier restricts a payer identifier. Only a keyed hash and a
-// masked display form are stored. A repeated restriction for the same value
-// updates the reason instead of adding a row.
+
+
+
 func (s *Store) RestrictIdentifier(ctx context.Context, merchantID, kind, valueHash, masked, reason, severity, sourceEventID string) (RestrictedIdentifier, error) {
 	var identifier RestrictedIdentifier
 	err := s.pool.QueryRow(ctx,
@@ -44,8 +44,8 @@ func (s *Store) RestrictIdentifier(ctx context.Context, merchantID, kind, valueH
 	return identifier, nil
 }
 
-// ListRestrictedIdentifiers returns restricted identifiers. By default only the
-// active ones are returned.
+
+
 func (s *Store) ListRestrictedIdentifiers(ctx context.Context, merchantID string, includeLifted bool, limit int) ([]RestrictedIdentifier, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+restrictedColumns+` FROM restricted_identifiers
@@ -66,8 +66,8 @@ func (s *Store) ListRestrictedIdentifiers(ctx context.Context, merchantID string
 	return items, rows.Err()
 }
 
-// LiftRestriction removes a restriction so the identifier can be matched again.
-// The lift is recorded with the actor and the note.
+
+
 func (s *Store) LiftRestriction(ctx context.Context, merchantID, id, actor, note string) (RestrictedIdentifier, error) {
 	var identifier RestrictedIdentifier
 	err := s.pool.QueryRow(ctx,

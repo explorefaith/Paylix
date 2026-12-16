@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
 )
 
 var (
@@ -16,9 +16,9 @@ var (
 	orderPattern = regexp.MustCompile(`^[A-Za-z0-9_.:/-]{1,64}$`)
 )
 
-// Result values returned to the caller. The first four are unchanged from the
-// original contract so an existing integration keeps working; the last three are
-// added by the state machine.
+
+
+
 const (
 	ResultVerified       = store.ResultVerified
 	ResultNotFound       = store.ResultNotFound
@@ -66,8 +66,8 @@ func NewService(st *store.Store, masterKey []byte) *Service {
 	return &Service{store: st, masterKey: masterKey}
 }
 
-// Verify is the only place a payment becomes verified. The caller supplies a
-// TrxID, an amount and an order; every check below runs on the server.
+
+
 func (s *Service) Verify(ctx context.Context, merchantID string, request Request) (Response, error) {
 	normalized := Request{
 		Provider: strings.ToLower(strings.TrimSpace(request.Provider)),
@@ -97,9 +97,9 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 	if err != nil {
 		return Response{}, err
 	}
-	// An order that has already been decided keeps its result. This is what makes
-	// a repeat call idempotent, and it is why a settled payment cannot be
-	// reopened by resending the same request.
+	
+	
+	
 	if order.State != store.StatePending {
 		response.State = order.State
 		response.RiskLevel = order.RiskLevel
@@ -114,8 +114,8 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 
 	transaction, err := s.store.TransactionByTrxID(ctx, merchantID, normalized.Provider, normalized.TrxID)
 	if errors.Is(err, store.ErrNotFound) {
-		// Nothing has arrived yet. The order stays pending and the not_found
-		// result is remembered, as the API has always documented.
+		
+		
 		response.Result = ResultNotFound
 		if err := s.store.SetOrderDecision(ctx, merchantID, normalized.OrderID, store.StatePending, 0, store.RiskNone, ""); err != nil && !errors.Is(err, store.ErrNotFound) {
 			return Response{}, err
@@ -129,8 +129,8 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 		return Response{}, err
 	}
 
-	// A transaction that the monitoring side already flagged, or that could not
-	// be read completely, is never approved automatically. It has to be reviewed.
+	
+	
 	record := func(result, state string) error {
 		response.Result = result
 		response.State = state
@@ -176,14 +176,14 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 	settled := transaction.State == store.StateRejected || transaction.State == store.StateSenderRejected
 	claimedByOther := transaction.ClaimedOrderID != nil && *transaction.ClaimedOrderID != normalized.OrderID
 	amountMismatch := transaction.AmountPaisa != normalized.Amount
-	// A fully refunded payment cannot settle a new order. The refund is only a
-	// record: the transaction state stays verified for the ledger.
+	
+	
 	refundedTotal, err := s.store.TransactionRefundedTotal(ctx, merchantID, transaction.ID)
 	if err != nil {
 		return Response{}, err
 	}
 	fullyRefunded := transaction.State == store.StateVerified && refundedTotal >= transaction.AmountPaisa
-	// The order intent is available for comparison in every case below.
+	
 
 	assessment := fraud.Evaluate(fraud.Input{
 		SenderTrusted:        true,
@@ -191,11 +191,11 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 		ParseStatus:          "parsed",
 		Structured:           true,
 		DuplicateFingerprint: claimedByOther,
-		// The order intent is available to compare against in every case below, so
-		// the amount check always runs. A mismatch is exactly what it exists to
-		// find. The reference is not compared: the order carries the merchant's own
-		// order id while the SMS carries the provider's, so the two only matched by
-		// coincidence and correct payments were held for review because of it.
+		
+		
+		
+		
+		
 		OrderAvailable:          true,
 		OrderExpectedAmount:     normalized.Amount,
 		AmountPaisa:             transaction.AmountPaisa,
@@ -261,8 +261,8 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 			return Response{}, err
 		}
 	default:
-		// ClaimVerification writes the verification row inside the same
-		// transaction that claims the payment, so this is the atomic path.
+		
+		
 		result, err := s.store.ClaimVerification(ctx, merchantID, normalized.Provider, normalized.TrxID, normalized.OrderID, normalized.Amount)
 		if err != nil {
 			return Response{}, err
@@ -282,7 +282,7 @@ func (s *Service) Verify(ctx context.Context, merchantID string, request Request
 	return response, nil
 }
 
-// resultForState maps a settled order state back to a result value.
+
 func resultForState(state string) string {
 	switch state {
 	case store.StateVerified:
@@ -298,9 +298,9 @@ func resultForState(state string) string {
 	}
 }
 
-// quarantine sends a payment and its order to review and records why. High
-// confidence events also restrict the payer identifier so it cannot approve
-// automatically again.
+
+
+
 func (s *Service) quarantine(ctx context.Context, merchantID, orderID string, transaction store.Transaction, assessment fraud.Assessment, reason string) error {
 	if err := s.store.SetOrderDecision(ctx, merchantID, orderID, store.StateUnderReview, assessment.Score, assessment.Level, transaction.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
@@ -337,7 +337,7 @@ func (s *Service) quarantine(ctx context.Context, merchantID, orderID string, tr
 	if err != nil {
 		return err
 	}
-	// Only a high or critical event with observed evidence restricts the payer.
+	
 	if created && identifierHash != "" && (assessment.Level == store.RiskCritical || assessment.Level == store.RiskHigh) {
 		if _, err := s.store.RestrictIdentifier(ctx, merchantID, "payer_number", identifierHash, masked, reason, assessment.Level, event.ID); err != nil {
 			return err
@@ -346,7 +346,7 @@ func (s *Service) quarantine(ctx context.Context, merchantID, orderID string, tr
 	return nil
 }
 
-// recordEvent stores one fraud event without restricting the identifier.
+
 func (s *Service) recordEvent(ctx context.Context, merchantID, orderID string, transaction store.Transaction, assessment fraud.Assessment, kind string) error {
 	var transactionRef *string
 	if transaction.ID != "" {
@@ -377,15 +377,15 @@ func (s *Service) recordEvent(ctx context.Context, merchantID, orderID string, t
 	return err
 }
 
-// ReviewOrder approves or rejects an order after a merchant review. An approval
-// must carry an independent verification reference: the merchant's word alone is
-// not enough to mark a payment verified.
+
+
+
 func (s *Service) ReviewOrder(ctx context.Context, merchantID, orderID, decision, note, verificationRef, actor string) (store.PaymentOrder, error) {
 	decision = strings.ToLower(strings.TrimSpace(decision))
 	note = strings.TrimSpace(note)
 	verificationRef = strings.TrimSpace(verificationRef)
-	// Input is validated before the order is read, so a bad request is a bad
-	// request whatever the order turns out to be.
+	
+	
 	if decision != "approve" && decision != "reject" {
 		return store.PaymentOrder{}, RequestError{Message: "decision must be approve or reject"}
 	}
@@ -405,8 +405,8 @@ func (s *Service) ReviewOrder(ctx context.Context, merchantID, orderID, decision
 		if err != nil {
 			return store.PaymentOrder{}, err
 		}
-		// The claim is made under the reviewed order so the TrxID cannot also be
-		// used by another order.
+		
+		
 		if reviewed.MatchedTransactionID != nil && *reviewed.MatchedTransactionID != "" {
 			transaction, err := s.store.GetTransaction(ctx, merchantID, *reviewed.MatchedTransactionID)
 			if err == nil {
@@ -429,8 +429,8 @@ func (s *Service) ReviewOrder(ctx context.Context, merchantID, orderID, decision
 	return store.PaymentOrder{}, RequestError{Message: "decision must be approve or reject"}
 }
 
-// liftRestrictionForPayer removes a restriction once a merchant has approved the
-// payment after a review, so the customer is not blocked for ever.
+
+
 func (s *Service) liftRestrictionForPayer(ctx context.Context, merchantID string, order store.PaymentOrder, actor, note string) error {
 	if order.MatchedTransactionID == nil || *order.MatchedTransactionID == "" {
 		return nil
@@ -470,16 +470,16 @@ func (s *Service) recentFraudCount(ctx context.Context, merchantID, payerNumber 
 			count++
 		}
 	}
-	// Only recent events matter for the repeated attempt signal.
+	
 	if count > 5 {
 		count = 5
 	}
 	return count
 }
 
-// eventSeverity makes sure a recorded event always carries a severity the schema
-// accepts, so a code path that somehow reached a write with no signals can never
-// fail the request on a constraint.
+
+
+
 func eventSeverity(level string) string {
 	switch level {
 	case store.RiskLow, store.RiskMedium, store.RiskElevated, store.RiskHigh, store.RiskCritical:
@@ -496,9 +496,9 @@ func strongestKind(assessment fraud.Assessment) string {
 	return fraud.KindUnusualPattern
 }
 
-// Validate checks a whole verify request. The parts are exported separately too,
-// because the checkout API decides the amount and the order itself and needs to
-// apply exactly the same rules to values no buyer ever supplied.
+
+
+
 func Validate(request Request) error {
 	if err := ValidateProvider(request.Provider); err != nil {
 		return err
@@ -512,7 +512,7 @@ func Validate(request Request) error {
 	return ValidateOrderID(request.OrderID)
 }
 
-// ValidateProvider accepts only the providers the parser knows.
+
 func ValidateProvider(provider string) error {
 	if provider != "bkash" && provider != "nagad" && provider != "rocket" {
 		return RequestError{Message: "provider must be bkash, nagad or rocket"}
@@ -520,7 +520,7 @@ func ValidateProvider(provider string) error {
 	return nil
 }
 
-// ValidateAmount accepts a positive amount in paisa within the documented cap.
+
 func ValidateAmount(amount int64) error {
 	if amount <= 0 || amount > 10_000_000_000 {
 		return RequestError{Message: "amount must be a positive integer in paisa"}
@@ -528,7 +528,7 @@ func ValidateAmount(amount int64) error {
 	return nil
 }
 
-// ValidateOrderID accepts the merchant's own order reference.
+
 func ValidateOrderID(orderID string) error {
 	if !orderPattern.MatchString(orderID) {
 		return RequestError{Message: "order_id must be 1 to 64 URL-safe characters"}
@@ -536,8 +536,8 @@ func ValidateOrderID(orderID string) error {
 	return nil
 }
 
-// riskThresholds reads the merchant's risk tolerance, falling back to the
-// default policy when it cannot be read.
+
+
 func (s *Service) riskThresholds(ctx context.Context, merchantID string) fraud.Thresholds {
 	thresholds, err := s.store.GetRiskThresholds(ctx, merchantID)
 	if err != nil {

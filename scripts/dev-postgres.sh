@@ -1,43 +1,43 @@
-#!/usr/bin/env bash
-# A local PostgreSQL for development and tests, without Docker.
-#
-# PostgreSQL 16.4 is fetched once from zonky's relocatable build into a user-space
-# prefix, a data directory is initialised, and a server is started on
-# 127.0.0.1:5433 with the `paylix` database and trust authentication, matching the
-# DATABASE_URL used throughout the docs.
-#
-# Usage:
-#   scripts/dev-postgres.sh start     # fetch if needed, init, start, wait
-#   scripts/dev-postgres.sh stop
-#   scripts/dev-postgres.sh status
-#
-# Environment overrides:
-#   PGHOME       prefix the binaries live under (default ~/.local/opt/paylix-pg)
-#   PGDATA_DIR   data directory                (default ~/.local/share/paylix-pg/data)
-#   PGPORT       port                          (default 5433)
-#   PG_VERSION   zonky build version            (default 16.4.0)
-#
-# Everything lives outside /tmp on purpose: a temporary-file cleanup there would
-# otherwise delete the test database mid-run.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 
-PGHOME="${PGHOME:-$HOME/.local/opt/paylix-pg}"
-PGDATA_DIR="${PGDATA_DIR:-$HOME/.local/share/paylix-pg/data}"
+PGHOME="${PGHOME:-$HOME/.local/opt/swippay-pg}"
+PGDATA_DIR="${PGDATA_DIR:-$HOME/.local/share/swippay-pg/data}"
 PGPORT="${PGPORT:-5433}"
 PG_VERSION="${PG_VERSION:-16.4.0}"
-PGUSER="${PGUSER:-paylix}"
-PGDATABASE="${PGDATABASE:-paylix}"
-PGLOG="${PGLOG:-$HOME/.local/share/paylix-pg/server.log}"
+PGUSER="${PGUSER:-swippay}"
+PGDATABASE="${PGDATABASE:-swippay}"
+PGLOG="${PGLOG:-$HOME/.local/share/swippay-pg/server.log}"
 
 PGBIN="$PGHOME/bin"
 ZONKY_BASE="https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64"
 JAR="embedded-postgres-binaries-linux-amd64-$PG_VERSION.jar"
 
-# PostgreSQL finds its own share/ and lib/ directories relative to the path it was
-# started from. `exec -a` pins argv[0] to the real binary path so that lookup is
-# correct even when the caller's argv[0] is something else (some wrapped or
-# sandboxed shells report the wrapper instead of the binary). The subshell keeps
-# `exec` from replacing this script.
+
+
+
+
+
 run_as() {
   local bin="$1"
   shift
@@ -76,9 +76,9 @@ init_cluster() {
 }
 
 create_database() {
-  # The bundled build ships no client tools (no psql, no createdb), so the database
-  # is created in single-user mode, before the server starts. An already existing
-  # database makes this fail, which is fine and ignored.
+  
+  
+  
   if "$PGBIN/postgres" --single -D "$PGDATA_DIR" postgres >/dev/null 2>&1 <<SQL
 CREATE DATABASE $PGDATABASE OWNER $PGUSER;
 SQL

@@ -49,7 +49,7 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
   `transactions`; widens the provider checks to include `rocket`; and backfills from `allowed_senders` and
   `verifications`. `000005_verify_results` widens the stored result set.
 - Phase 2: complete. A per-provider parser registry for bKash, Nagad and Rocket, in Go and in the Rust core
-  (`paylixParse(provider, body)`); one provider's wording is refused for another.
+  (`swippayParse(provider, body)`); one provider's wording is refused for another.
 - Phase 3: complete. Trust is canonical in `trusted_senders`, written only by a signed device request or a server
   administrator. `POST`/`DELETE /v1/allowed-senders` now return 403 and are audited, and every device write bumps
   `config_version` and appends an `audit_logs` row.
@@ -69,7 +69,7 @@ are added. Full detail is in `docs/implementation-report-0.3.0.md` and `docs/mon
 ### Verification performed (0.3.0)
 
 - `gofmt -l .` and `go vet ./...` are clean, and `go test ./...` passes.
-- The PostgreSQL-backed store and integration tests pass with `PAYLIX_TEST_DATABASE_URL` set. `scripts/test.sh` now
+- The PostgreSQL-backed store and integration tests pass with `swippay_TEST_DATABASE_URL` set. `scripts/test.sh` now
   runs them instead of only the two originally named tests.
 - `scripts/e2e.mjs` passes **27/27 scenarios** against a running API on real PostgreSQL 16.4, twice in a row and again
   after the database was recreated. It covers the website sender refusal (403 plus audit row), pairing and code reuse,
@@ -137,7 +137,7 @@ detail is in `docs/api.md`; the search/paging limitation is in `docs/monitoring.
 ### Verification performed (workspace)
 
 - `gofmt -l .`, `go vet ./...` and `go test ./...` are clean. The PostgreSQL-backed tests pass with
-  `PAYLIX_TEST_DATABASE_URL` set, including the new role, invite, session, TOTP, metrics, paging, CSV,
+  `swippay_TEST_DATABASE_URL` set, including the new role, invite, session, TOTP, metrics, paging, CSV,
   team, password, 2FA and delivery-log cases.
 - `scripts/e2e.mjs` passes **34/34 scenarios** against a live API on PostgreSQL 16.4: the original 27 plus
   cursor paging/search/sort/date windows, the metrics buckets and their totals, the CSV exports, an invite
@@ -249,7 +249,7 @@ five separate causes rather than one.
   path, retry and backoff rather than a second way in. `TrustedSendersScreen` shows the result and
   offers **Import again**, because an automatic import that comes up short has to be runnable twice.
 
-The server accepts a `received_at` up to `PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31) old so an imported
+The server accepts a `received_at` up to `swippay_MESSAGE_MAX_AGE_DAYS` (default 31) old so an imported
 message is not refused on arrival. The old bound was a hardcoded 30 days, which rejected a message at
 exactly the app's lookback edge by a few milliseconds.
 
@@ -414,7 +414,7 @@ API's startup migration created `checkout_sessions`; `/checkout/<token>` is serv
 sends `frame-ancestors 'none'`; the snippet's preflight answers 204; and `/swippay.js` is served.
 
 The one step left is the phone test from the plan, which needs a real publishable key: create one in
-the dashboard's **API keys** panel, put it in `~/Desktop/swippay-checkout/.paylix-publishable-key`, and
+the dashboard's **API keys** panel, put it in `~/Desktop/swippay-checkout/.swippay-publishable-key`, and
 open `/hosted` on the phone against the live site.
 
 ## Sign-in and sign-up without the wait
@@ -559,7 +559,7 @@ way an attacker would and fixes what it finds.
    goroutine. Registration's verification mail got the same treatment, so sign-up does not wait for a
    relay either. The tests now poll a locked capture mailer instead of assuming a synchronous send.
 6. **`MAIL FROM` carried the display name.** The setup docs recommend
-   `PAYLIX_MAIL_FROM=SwipPay <you@gmail.com>` so the From header reads well, but the mailer passed the
+   `swippay_MAIL_FROM=SwipPay <you@gmail.com>` so the From header reads well, but the mailer passed the
    same string to `MAIL FROM`, producing `MAIL FROM:<SwipPay <you@gmail.com>>` — a malformed command a
    relay rejects. The header keeps the name; the envelope now unwraps the bare address, with a test
    for the documented forms.
@@ -573,7 +573,7 @@ setup docs now include `expectedCertSha256`, without which the new publish check
 - `gofmt -l` and `go vet ./...` are clean, and `scripts/test.sh` (Go, web build and the Android debug
   build, Rust tests) passes end to end.
 - `go test ./... -count=1` passes with
-  `PAYLIX_TEST_DATABASE_URL` against PostgreSQL 16.4, including the new recovery, forgot-password
+  `swippay_TEST_DATABASE_URL` against PostgreSQL 16.4, including the new recovery, forgot-password
   enumeration, member-reset, resend and login-flag tests, and the extended retention test. The
   recovery tests also pass under `go test -race`, which the detached sends made worth running; the
   capture mailer is locked for the same reason.
@@ -662,7 +662,7 @@ setup docs now include `expectedCertSha256`, without which the new publish check
 - No real bKash or Nagad SMS sample was available. All parser data is fake.
 - The local test PostgreSQL is a standalone instance (binaries in `/tmp/pgbin`, data in `/tmp/pgdata`, port 5433) started
   by hand rather than a service, and it lives under `/tmp`. A temporary-file cleanup removed it during this work, so it
-  was recreated; its `paylix` database is not durable either.
+  was recreated; its `swippay` database is not durable either.
 - The bundled PostgreSQL package ships no client tools (`psql`, `createdb`), so the database was created with a small
   throwaway Go program rather than a client.
 
@@ -694,12 +694,12 @@ local `improvements` branch (not pushed, not deployed).
   signature rejected, stale timestamp rejected. PHP is not installed here, so the PHP sample was not
   run.
 - **2.1–2.2 Shared rate limits and trusted proxies.** Fixed-window counters moved to PostgreSQL with
-  an in-memory fallback for tests. `PAYLIX_TRUSTED_PROXIES` limits which proxy forwarding headers
+  an in-memory fallback for tests. `swippay_TRUSTED_PROXIES` limits which proxy forwarding headers
   are believed.
 - **2.3 Nonce CSP.** The web proxy sets a per-request nonce CSP; the checkout route keeps
   `frame-ancestors *`. Checked with curl against `next start`: all script tags carried the nonce and
   the header was present.
-- **2.4 Key rotation.** Keyring encryptor, `PAYLIX_MASTER_KEY_PREVIOUS`, `cmd/rekey` with
+- **2.4 Key rotation.** Keyring encryptor, `swippay_MASTER_KEY_PREVIOUS`, `cmd/rekey` with
   verify-only and idempotent runs. Identifier-hash caveat documented in `docs/setup.md` and
   `docs/decisions.md`.
 - **2.5 Reliability tools.** `/health` now reports database status and worker ticks.
@@ -729,7 +729,7 @@ local `improvements` branch (not pushed, not deployed).
 ### Checks run in this pass
 
 - `gofmt -l .` clean, `go vet ./...` clean, full Go test suite with
-  `PAYLIX_TEST_DATABASE_URL` pointing at local PostgreSQL.
+  `swippay_TEST_DATABASE_URL` pointing at local PostgreSQL.
 - `npx tsc --noEmit`, `npm run lint` and `npm run build` in `apps/web`.
 - `node --check` on the Node sample and WooCommerce JS; Node sample run on signed test data.
 - Supabase mirrors for migrations `000012`–`000017` were added.

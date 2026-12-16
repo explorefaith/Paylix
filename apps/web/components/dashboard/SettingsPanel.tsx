@@ -40,13 +40,13 @@ function pretty(value: string) {
   return value.replace(/_/g, " ").replace(/^\w/, (character) => character.toUpperCase());
 }
 
-/** Account security: the signup profile, the password, two-factor and sessions. */
+
 export function SettingsPanel({ role }: { role: string }) {
   const [tab, setTab] = useState<TabID>("profile");
   const canEditProfile = role === "owner" || role === "admin";
-  // The posture line reads the same endpoints the sections do, and useApi
-  // caches them, so this is one fetch for the whole page rather than one per
-  // card.
+  
+  
+  
   const twoFactor = useApi<TwoFactorState>("/v1/merchant/2fa", "Could not load two-factor settings.");
   const sessions = useApi<{ sessions: SessionSummary[] }>("/v1/merchant/sessions", "Could not load your sessions.");
   const liveSessions = (sessions.data?.sessions ?? []).filter((session) => !session.current).length;
@@ -110,7 +110,7 @@ export function SettingsPanel({ role }: { role: string }) {
   );
 }
 
-/** Email alerts for the events a seller needs to act on. */
+
 function AlertsSection({ canEdit }: { canEdit: boolean }) {
   const { data, error, setError, reload } = useApi<{ alert_emails: boolean }>(
     "/v1/merchant/alerts",
@@ -215,9 +215,9 @@ function ProfileForm({
     setForm((previous) => ({ ...previous, [field]: value }));
   }
 
-  // The logo is kept as a small data URL so the checkout and receipt can show it
-  // without a separate file host. Same rules as the server: PNG, JPEG or WebP,
-  // up to 300 KB.
+  
+  
+  
   function chooseLogo(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
     const file = input.files?.[0];
@@ -301,7 +301,7 @@ function ProfileForm({
           <Field label="Shop logo" hint="PNG, JPEG or WebP, up to 300 KB. Shown on the checkout window and invoice.">
             <div className="shop-logo-field">
               {form.shop_logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                
                 <img src={form.shop_logo} alt="Shop logo preview" className="shop-logo-preview" />
               ) : (
                 <span className="shop-logo-placeholder" aria-hidden="true">

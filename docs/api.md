@@ -34,14 +34,14 @@ Errors use an HTTP status and one JSON field:
 
 Register or log in to receive two cookies:
 
-- `paylix_session`: session token, `HttpOnly`, `SameSite=Lax`, `Secure` outside local development.
-- `paylix_csrf`: the CSRF token, readable by the dashboard.
+- `swippay_session`: session token, `HttpOnly`, `SameSite=Lax`, `Secure` outside local development.
+- `swippay_csrf`: the CSRF token, readable by the dashboard.
 
 Every authenticated dashboard request that is not `GET` must send the CSRF value in
 `X-CSRF-Token`. The response also includes `csrf_token` from register, login, and me. CORS
-allows only the origins in `PAYLIX_CORS_ORIGINS`.
+allows only the origins in `swippay_CORS_ORIGINS`.
 
-Sessions last `PAYLIX_SESSION_TTL_HOURS` (168 hours by default). Logout deletes the session and
+Sessions last `swippay_SESSION_TTL_HOURS` (168 hours by default). Logout deletes the session and
 clears both cookies.
 
 ### Store API key
@@ -894,7 +894,7 @@ Signed device request.
 ```
 
 `received_at` must be RFC3339, not more than 5 minutes in the future, and not older than
-`PAYLIX_MESSAGE_MAX_AGE_DAYS` (default 31). The past bound exists because the app imports the
+`swippay_MESSAGE_MAX_AGE_DAYS` (default 31). The past bound exists because the app imports the
 messages a sender already sent when it is trusted, and those carry their original timestamp; an
 import lookback longer than this window is refused on arrival, so keep the two in step.
 `config_version` and `app_version` are optional and are recorded with the evidence.
@@ -1061,7 +1061,7 @@ the same rules `POST /v1/verify` uses.
 }
 ```
 
-The link stays usable for `PAYLIX_CHECKOUT_TTL_MINUTES` (default 30). Only a hash of the token is
+The link stays usable for `swippay_CHECKOUT_TTL_MINUTES` (default 30). Only a hash of the token is
 stored, so a database read cannot replay a live checkout.
 
 ### GET /v1/checkout/sessions/{token}

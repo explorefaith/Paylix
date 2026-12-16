@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
+	"swippay/server/internal/crypto"
 )
 
-// The daily summary is built from real counts, renders in English and Bangla,
-// and is sent once per merchant per day.
+
+
 func TestDailySummaryMail(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -29,7 +29,7 @@ func TestDailySummaryMail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Only a verified inbox receives alert mail.
+	
 	if _, err := srv.store.Pool().Exec(ctx, `UPDATE merchants SET email_verified_at = now() WHERE id = $1`, merchant.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestDailySummaryMail(t *testing.T) {
 		}
 	}
 
-	// A second run the same day does not send a second copy.
+	
 	srv.sendDailySummaries(ctx)
 	count := 0
 	for _, message := range mail.snapshot() {

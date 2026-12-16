@@ -8,9 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DeliveryLogEntry is one webhook delivery attempt as the developer tools show
-// it: what the event was, how many times we tried, what the receiver answered,
-// and whether it is still going to be retried.
+
+
+
 type DeliveryLogEntry struct {
 	ID            string     `json:"id"`
 	Event         string     `json:"event"`
@@ -25,7 +25,7 @@ type DeliveryLogEntry struct {
 	CreatedAt     time.Time  `json:"created_at"`
 }
 
-// ListDeliveries returns a merchant's webhook delivery log, newest first.
+
 func (s *Store) ListDeliveries(ctx context.Context, merchantID string, limit int) ([]DeliveryLogEntry, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT d.id::text, d.event, d.status_code, d.attempt, d.delivered_at IS NOT NULL,
@@ -53,9 +53,9 @@ func (s *Store) ListDeliveries(ctx context.Context, merchantID string, limit int
 	return entries, rows.Err()
 }
 
-// ReplayDelivery copies an existing delivery into a fresh pending attempt, so a
-// merchant can resend an event their endpoint missed. The original row is left
-// untouched as the record of what happened.
+
+
+
 func (s *Store) ReplayDelivery(ctx context.Context, merchantID, deliveryID string) (DeliveryLogEntry, error) {
 	var entry DeliveryLogEntry
 	err := s.pool.QueryRow(ctx,
@@ -76,8 +76,8 @@ func (s *Store) ReplayDelivery(ctx context.Context, merchantID, deliveryID strin
 	return entry, err
 }
 
-// RecordDeliveryOutcome stores what the receiver answered. The response body is
-// truncated by the caller; it is shown to the merchant to explain a failure.
+
+
 func (s *Store) RecordDeliveryOutcome(ctx context.Context, id string, statusCode *int, responseBody, failure string) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE webhook_deliveries SET response_body = NULLIF($2, ''), error = NULLIF($3, '')

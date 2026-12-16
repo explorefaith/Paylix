@@ -1,6 +1,6 @@
-# SwipPay Supabase config. Only the hosted Postgres is used by the Go API.
-# `supabase start` (local) is optional; production uses a cloud project.
-project_id = "paylix"
+
+
+project_id = "swippay"
 
 [api]
 enabled = true

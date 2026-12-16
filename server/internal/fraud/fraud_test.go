@@ -9,7 +9,7 @@ import (
 func TestFingerprintIsStableAndDistinct(t *testing.T) {
 	at := time.Date(2026, 12, 10, 7, 15, 0, 0, time.UTC)
 	first := Fingerprint("bkash", "bKash", "DLA7MUXGRT", 406000, "01779469204", at, "leh gorib")
-	// Case and spacing in the address and reference must not change identity.
+	
 	second := Fingerprint("BKASH", "  bKash ", "dla7muxgrt", 406000, "0177 946 9204", at, "  Leh   Gorib ")
 	if first != second {
 		t.Fatal("fingerprint is not stable across formatting differences")
@@ -29,8 +29,8 @@ func TestFingerprintIsStableAndDistinct(t *testing.T) {
 	}
 }
 
-// The attack in the brief: a real looking body from a personal number. The
-// sender is not trusted, so nothing else can save it.
+
+
 func TestUntrustedSenderIsCritical(t *testing.T) {
 	assessment := Evaluate(Input{
 		SenderTrusted: false, AddressProviderMatch: false,
@@ -102,11 +102,11 @@ func TestAmountMismatchGoesToReview(t *testing.T) {
 	if !assessment.Has(KindAmountMismatch) {
 		t.Fatalf("expected the amount signal: %#v", assessment.Signals)
 	}
-	// The level follows the signal's own severity — the amount signal is high —
-	// rather than the summed score, which is why dropping the reference signal did
-	// not lower it. In verify this assessment never decides the outcome on its own:
-	// the explicit amount-mismatch case rejects the payment before the decision is
-	// consulted.
+	
+	
+	
+	
+	
 	if assessment.Level != LevelHigh {
 		t.Fatalf("level = %s, want high", assessment.Level)
 	}
@@ -130,7 +130,7 @@ func TestRestrictedIdentifierBlocksAutomaticApproval(t *testing.T) {
 	}
 }
 
-// A weak signal on its own must not permanently block an innocent customer.
+
 func TestSingleWeakSignalDoesNotQuarantine(t *testing.T) {
 	assessment := Evaluate(Input{
 		SenderTrusted: true, AddressProviderMatch: true,
@@ -170,7 +170,7 @@ func TestUnverifiedDeviceSignatureIsElevated(t *testing.T) {
 	if !assessment.Has(KindDeviceIntegrity) {
 		t.Fatal("device integrity signal missing")
 	}
-	// The brief grades a device integrity warning as elevated.
+	
 	if assessment.Level != LevelElevated {
 		t.Fatalf("level = %s, want elevated", assessment.Level)
 	}

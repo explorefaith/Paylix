@@ -1,5 +1,5 @@
-//! Device API client: pairing, uploading SMS messages and heartbeat.
-//! Uses the same signed requests the server expects from a device.
+
+
 
 use serde::{Deserialize, Serialize};
 
@@ -10,15 +10,19 @@ pub struct DeviceSettings {
     pub server_url: String,
     pub device_id: String,
     pub secret: String,
-    /// The configuration version the phone last saw from the server. The server
-    /// records this with each message so evidence can be tied to the exact
-    /// configuration that produced it.
+    
+    
+    
     #[serde(default)]
     pub config_version: Option<i32>,
-    /// The app version, so the dashboard can show which build a phone runs.
+    
     #[serde(default)]
     pub app_version: Option<String>,
-    /// Whether monitoring is switched on, mirrored to the server.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub android_version: Option<String>,
+    
     #[serde(default)]
     pub monitoring_enabled: Option<bool>,
 }
@@ -114,7 +118,7 @@ fn signed_post(
     Ok((status, text))
 }
 
-/// Pair this phone with a one-time code from the web dashboard.
+
 pub fn pair(server_url: &str, code: &str, device_name: &str) -> Result<PairResponse, ClientError> {
     let url = format!("{}/v1/pair", server_url.trim_end_matches('/'));
     let payload = serde_json::json!({ "code": code, "device_name": device_name });
@@ -126,8 +130,8 @@ pub fn pair(server_url: &str, code: &str, device_name: &str) -> Result<PairRespo
     serde_json::from_str(&text).map_err(|_| ClientError::Decode)
 }
 
-/// Upload one SMS message. Returns true when the server accepted it.
-/// The server accepted the message (2xx).
+
+
 pub fn upload_message(settings: &DeviceSettings, msg: &SmsToUpload) -> Result<bool, ClientError> {
     let path = "/v1/device/messages";
     let url = format!("{}{}", settings.server_url.trim_end_matches('/'), path);
@@ -144,14 +148,16 @@ pub fn upload_message(settings: &DeviceSettings, msg: &SmsToUpload) -> Result<bo
     Ok((200..300).contains(&status))
 }
 
-/// Send a heartbeat so the dashboard knows this phone is alive, together with
-/// the monitoring state and the configuration version the phone is running.
+
+
 pub fn heartbeat(settings: &DeviceSettings) -> Result<bool, ClientError> {
     let path = "/v1/device/heartbeat";
     let url = format!("{}{}", settings.server_url.trim_end_matches('/'), path);
     let payload = serde_json::json!({
         "monitoring_enabled": settings.monitoring_enabled.unwrap_or(true),
         "app_version": settings.app_version.clone().unwrap_or_default(),
+        "model": settings.model.clone().unwrap_or_default(),
+        "android_version": settings.android_version.clone().unwrap_or_default(),
         "config_version": settings.config_version,
     });
     let body = serde_json::to_vec(&payload).map_err(|_| ClientError::Decode)?;

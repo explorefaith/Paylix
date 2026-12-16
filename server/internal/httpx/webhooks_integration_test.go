@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
+	"swippay/server/internal/crypto"
 )
 
-// A merchant can keep several webhook endpoints. Each has its own secret and
-// delivery rows, every active endpoint gets an event, and the old single-webhook
-// calls keep working on the first endpoint.
+
+
+
 func TestMultipleWebhookEndpoints(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -82,7 +82,7 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 		t.Fatalf("the endpoint list leaks a secret field: %s", list.Body.String())
 	}
 
-	// A test event fans out to both active endpoints.
+	
 	if test := doJSON(t, srv, "POST", "/v1/webhook/test", map[string]any{}, auth); test.Code != http.StatusAccepted {
 		t.Fatalf("test event: %d %s", test.Code, test.Body.String())
 	}
@@ -96,7 +96,7 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 		t.Fatalf("one event created %d deliveries, want 2", deliveries)
 	}
 
-	// Swapping one endpoint off halves the fan-out.
+	
 	disable := doJSON(t, srv, "PUT", "/v1/webhooks/"+secondBody.Webhook.ID,
 		map[string]any{"name": "Backup", "url": "https://example.org/hook", "active": false}, auth)
 	if disable.Code != http.StatusOK || !strings.Contains(disable.Body.String(), `"active":false`) {
@@ -114,20 +114,20 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 		t.Fatalf("a disabled endpoint still received an event (%d deliveries, want 3)", deliveries)
 	}
 
-	// Per-endpoint secret rotation leaves the other secret alone.
+	
 	rotate := doJSON(t, srv, "POST", "/v1/webhooks/"+secondBody.Webhook.ID+"/rotate", map[string]any{}, auth)
 	if rotate.Code != http.StatusOK || !strings.Contains(rotate.Body.String(), "secret") {
 		t.Fatalf("rotate endpoint secret: %d %s", rotate.Code, rotate.Body.String())
 	}
 
-	// The legacy single-webhook read is the first endpoint, not the newest.
+	
 	legacy := doJSON(t, srv, "GET", "/v1/webhook", nil, requestOptions{cookies: cookies})
 	if legacy.Code != http.StatusOK || !strings.Contains(legacy.Body.String(), first.Webhook.ID) {
 		t.Fatalf("legacy webhook read does not name the first endpoint: %d %s", legacy.Code, legacy.Body.String())
 	}
 
-	// Validation and ownership: a bad URL is refused, and another merchant's
-	// endpoint is not found.
+	
+	
 	if bad := doJSON(t, srv, "POST", "/v1/webhooks", map[string]any{"name": "Bad", "url": "https://127.0.0.1/hook"}, auth); bad.Code != http.StatusBadRequest {
 		t.Fatalf("a loopback webhook URL was accepted: %d", bad.Code)
 	}
@@ -144,7 +144,7 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 	}
 	_ = other
 
-	// Delete removes the endpoint and its deliveries.
+	
 	if del := doJSON(t, srv, "DELETE", "/v1/webhooks/"+secondBody.Webhook.ID, nil, auth); del.Code != http.StatusOK {
 		t.Fatalf("delete endpoint: %d %s", del.Code, del.Body.String())
 	}
@@ -158,9 +158,9 @@ func TestMultipleWebhookEndpoints(t *testing.T) {
 	}
 }
 
-// Deleting the first endpoint moves the legacy single-webhook target to the next
-// remaining endpoint. Deleting every endpoint makes the legacy read return null,
-// and a legacy save creates a fresh Default endpoint with a new secret.
+
+
+
 func TestLegacyWebhookAfterEndpointDelete(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -229,7 +229,7 @@ func TestLegacyWebhookAfterEndpointDelete(t *testing.T) {
 		t.Fatalf("legacy save after deleting every endpoint: %d %s", recreated.Code, recreated.Body.String())
 	}
 
-	// An 80-character non-ASCII name is valid; the check counts characters, not bytes.
+	
 	banglaName := strings.Repeat("ন", 80)
 	named := doJSON(t, srv, "POST", "/v1/webhooks", map[string]any{"name": banglaName, "url": "https://example.com/bangla", "active": true}, auth)
 	if named.Code != http.StatusCreated {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"paylix/server/internal/config"
+	"swippay/server/internal/config"
 )
 
 func mustPrefix(t *testing.T, value string) netip.Prefix {
@@ -55,8 +55,8 @@ func TestClientIPBehindTrustedProxy(t *testing.T) {
 	}
 }
 
-// Without a database the in-memory limiter is still the gate, so unit tests do
-// not need PostgreSQL for a limit that never reaches the store.
+
+
 func TestAllowFallsBackToMemoryWithoutAStore(t *testing.T) {
 	server := &Server{limiter: newRateLimiter()}
 	ctx := context.Background()

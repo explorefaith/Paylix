@@ -1,6 +1,4 @@
-/* Auth pages: the hero photograph is the surface.
-   No card — the form sits directly on the image's quiet left side,
-   shaded only by a soft paper wash so type stays legible. */
+
 
 .auth-page--signup {
   position: relative;
@@ -114,7 +112,7 @@
   gap: 22px;
 }
 
-/* Underline fields: the label does the talking, the line answers focus. */
+
 .field-line {
   position: relative;
   gap: 4px;
@@ -207,8 +205,7 @@
   height: 21px;
 }
 
-/* Directional stage transitions: forward drifts in from the right,
-   back returns from the left; children stagger a breath behind. */
+
 .stage {
   display: grid;
   gap: 20px;
@@ -319,7 +316,7 @@
   text-wrap: balance;
 }
 
-/* Segmented progress rail: one quiet line per step. */
+
 .step-meta {
   display: grid;
   gap: 10px;
@@ -353,7 +350,7 @@
   transform: scaleY(1.7);
 }
 
-/* Actions */
+
 .step-actions {
   display: flex;
   flex-wrap: wrap;
@@ -427,7 +424,7 @@
   flex: none;
 }
 
-/* Errors and review float on a whisper of paper so they read over the photo. */
+
 .auth-form .form-error {
   border-left: 0;
   border-inline-start: 2px solid var(--margin);
@@ -498,7 +495,7 @@ h3,
   min-width: 0;
 }
 
-/* RTL: mirror the composition — photo and copy swap sides. */
+
 :root[dir="rtl"] .auth-bg {
   background-position: left center;
 }
@@ -568,7 +565,7 @@ h3,
   }
 }
 
-/* SwipPay design system: neutral auth stage, blue primary action. */
+
 .auth-page--signup {
   background-color: var(--bg);
 }

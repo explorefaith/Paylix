@@ -14,12 +14,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/config"
-	"paylix/server/internal/device"
+	"swippay/server/internal/config"
+	"swippay/server/internal/device"
 )
 
-// newJSONRequest builds a request around an exact body, because the device
-// signature has to match those bytes.
+
+
 func newJSONRequest(method, path string, body []byte) *http.Request {
 	request := httptest.NewRequest(method, path, bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -32,8 +32,8 @@ func serveTest(srv *Server, request *http.Request) *httptest.ResponseRecorder {
 	return recorder
 }
 
-// pairTestDevice pairs a phone and returns its id and signing secret, so a test
-// can make the same signed request the app makes.
+
+
 func pairTestDevice(t *testing.T, srv *Server) (string, string) {
 	t.Helper()
 	cookies := registerMerchant(t, srv)
@@ -77,8 +77,8 @@ func pairTestDevice(t *testing.T, srv *Server) (string, string) {
 	return result.Device.ID, result.Secret
 }
 
-// uploadSigned posts one message the way the app does, with a device signature,
-// and returns the status code.
+
+
 func uploadSigned(t *testing.T, srv *Server, deviceID, secret, receivedAt string) int {
 	t.Helper()
 	path := "/v1/device/messages"
@@ -105,13 +105,13 @@ func uploadSigned(t *testing.T, srv *Server, deviceID, secret, receivedAt string
 	return recorder.Code
 }
 
-// A message the phone already had is uploaded with its own timestamp, so the
-// accepted age has to cover the app's import lookback. Anything older than the
-// window, or dated in the future, is refused before the text is looked at.
-//
-// The sender is not trusted in these tests, so a message inside the window comes
-// back 422 (refused for trust) and one outside it comes back 400 (refused for
-// age); that difference is what pins the boundary down.
+
+
+
+
+
+
+
 func TestDeviceMessageAgeWindow(t *testing.T) {
 	srv := newTestServer(t)
 	deviceID, secret := pairTestDevice(t, srv)
@@ -135,7 +135,7 @@ func TestDeviceMessageAgeWindow(t *testing.T) {
 	}
 }
 
-// The window is an operator setting, so a deployment can allow a longer import.
+
 func TestDeviceMessageAgeWindowIsConfigurable(t *testing.T) {
 	srv := newTestServerWithConfig(t, func(cfg *config.Config) { cfg.MessageMaxAgeDays = 7 })
 	deviceID, secret := pairTestDevice(t, srv)
@@ -149,8 +149,8 @@ func TestDeviceMessageAgeWindowIsConfigurable(t *testing.T) {
 	}
 }
 
-// A server built without a configuration at all still applies the default rather
-// than a zero-length window that would refuse every message.
+
+
 func TestMessageMaxAgeFallsBackToTheDefault(t *testing.T) {
 	srv := &Server{cfg: config.Config{}}
 	if got := srv.messageMaxAge(); got != 31*24*time.Hour {

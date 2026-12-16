@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// TOTPCredential is one person's two-factor state. The owner has no member row,
-// so MemberID is empty for the owner's credential.
+
+
 type TOTPCredential struct {
 	ID              string
 	MerchantID      string
@@ -20,12 +20,12 @@ type TOTPCredential struct {
 	LastUsedStep    *int64
 }
 
-// SaveTOTPSecret stores an unconfirmed secret only when the person has no
-// confirmed credential yet. When one is already confirmed the existing row is
-// kept untouched and ErrConflict is returned, so calling setup again can
-// never silently turn a protected account back into a password-only one.
-// To replace a confirmed credential the owner must first disable it with a
-// live code (see the disable handler).
+
+
+
+
+
+
 func (s *Store) SaveTOTPSecret(ctx context.Context, merchantID, memberID string, secretEncrypted []byte) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -59,8 +59,8 @@ func (s *Store) SaveTOTPSecret(ctx context.Context, merchantID, memberID string,
 	return tx.Commit(ctx)
 }
 
-// ConfirmTOTP marks the current secret confirmed and stores the hashed recovery
-// codes. The caller generates and shows the codes; only their hashes are kept.
+
+
 func (s *Store) ConfirmTOTP(ctx context.Context, merchantID, memberID string, recoveryHashes [][]byte) error {
 	hashes := recoveryHashes
 	if hashes == nil {
@@ -80,7 +80,7 @@ func (s *Store) ConfirmTOTP(ctx context.Context, merchantID, memberID string, re
 	return nil
 }
 
-// TOTPFor reads a person's two-factor credential, confirmed or not.
+
 func (s *Store) TOTPFor(ctx context.Context, merchantID, memberID string) (TOTPCredential, error) {
 	var credential TOTPCredential
 	var storedMemberID *string
@@ -101,7 +101,7 @@ func (s *Store) TOTPFor(ctx context.Context, merchantID, memberID string) (TOTPC
 	return credential, err
 }
 
-// DeleteTOTP removes two-factor for one person.
+
 func (s *Store) DeleteTOTP(ctx context.Context, merchantID, memberID string) error {
 	_, err := s.pool.Exec(ctx,
 		`DELETE FROM totp_credentials WHERE merchant_id = $1 AND member_id IS NOT DISTINCT FROM $2`,
@@ -109,9 +109,9 @@ func (s *Store) DeleteTOTP(ctx context.Context, merchantID, memberID string) err
 	return err
 }
 
-// AcceptTOTPStep records that a time step was used for one credential. It returns
-// false when that step, or a later one, was already used, which stops a code from
-// being replayed inside its own thirty-second window.
+
+
+
 func (s *Store) AcceptTOTPStep(ctx context.Context, credentialID string, step int64) (bool, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE totp_credentials SET last_used_step = $2
@@ -123,8 +123,8 @@ func (s *Store) AcceptTOTPStep(ctx context.Context, credentialID string, step in
 	return tag.RowsAffected() > 0, nil
 }
 
-// ConsumeRecoveryCode spends one recovery code. It returns false when the code
-// does not match, and the code cannot be used a second time.
+
+
 func (s *Store) ConsumeRecoveryCode(ctx context.Context, credentialID string, codeHash []byte) (bool, error) {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE totp_credentials SET recovery_code_hashes = array_remove(recovery_code_hashes, $2::bytea)

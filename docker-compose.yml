@@ -2,11 +2,11 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-paylix}
-      POSTGRES_USER: ${POSTGRES_USER:-paylix}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paylix-dev-password}
+      POSTGRES_DB: ${POSTGRES_DB:-swippay}
+      POSTGRES_USER: ${POSTGRES_USER:-swippay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-swippay-dev-password}
     volumes:
-      - paylix-db:/var/lib/postgresql/data
+      - swippay-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -19,15 +19,15 @@ services:
     build:
       context: ./server
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-paylix}:${POSTGRES_PASSWORD:-paylix-dev-password}@db:5432/${POSTGRES_DB:-paylix}?sslmode=disable
-      PAYLIX_ADDR: :8080
-      PAYLIX_ENV: ${PAYLIX_ENV:-development}
-      PAYLIX_PUBLIC_URL: ${PAYLIX_PUBLIC_URL:-http://localhost:3000}
-      PAYLIX_CORS_ORIGINS: ${PAYLIX_CORS_ORIGINS:-http://localhost:3000}
-      PAYLIX_COOKIE_SECURE: ${PAYLIX_COOKIE_SECURE:-false}
-      PAYLIX_SESSION_TTL_HOURS: ${PAYLIX_SESSION_TTL_HOURS:-168}
-      PAYLIX_MASTER_KEY: ${PAYLIX_MASTER_KEY:-ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=}
-      PAYLIX_RETENTION_DAYS: ${PAYLIX_RETENTION_DAYS:-30}
+      DATABASE_URL: postgres://${POSTGRES_USER:-swippay}:${POSTGRES_PASSWORD:-swippay-dev-password}@db:5432/${POSTGRES_DB:-swippay}?sslmode=disable
+      swippay_ADDR: :8080
+      swippay_ENV: ${swippay_ENV:-development}
+      swippay_PUBLIC_URL: ${swippay_PUBLIC_URL:-http://localhost:3000}
+      swippay_CORS_ORIGINS: ${swippay_CORS_ORIGINS:-http://localhost:3000}
+      swippay_COOKIE_SECURE: ${swippay_COOKIE_SECURE:-false}
+      swippay_SESSION_TTL_HOURS: ${swippay_SESSION_TTL_HOURS:-168}
+      swippay_MASTER_KEY: ${swippay_MASTER_KEY:-ZGV2LW9ubHktMzItYnl0ZS1rZXktZG8tbm90LXVzZS0=}
+      swippay_RETENTION_DAYS: ${swippay_RETENTION_DAYS:-30}
     depends_on:
       db:
         condition: service_healthy
@@ -48,4 +48,4 @@ services:
       - "3000:3000"
 
 volumes:
-  paylix-db:
+  swippay-db:

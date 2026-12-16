@@ -30,7 +30,7 @@ The public site runs on Vercel, built from this repository.
   lives on `feat/app-lock-qr-auth-stage`, so the running build predates both: either the service tracks a
   branch without them, or it has not been redeployed since they landed. Redeploying from a branch that has
   them is what closes this.
-- If the service keeps `PAYLIX_SKIP_MIGRATE=true`, schema is **not** applied at boot: apply
+- If the service keeps `swippay_SKIP_MIGRATE=true`, schema is **not** applied at boot: apply
   `supabase/migrations/20261213000000_monitoring_core.sql` and
   `supabase/migrations/20261213120000_workspace.sql` in the Supabase SQL Editor first, or set the flag to
   `false` so the embedded migrations run on start. The API embeds `server/migrations` (`//go:embed *.sql`),

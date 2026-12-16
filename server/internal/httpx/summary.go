@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/mailer"
-	"paylix/server/internal/store"
+	"swippay/server/internal/mailer"
+	"swippay/server/internal/store"
 )
 
-// Dhaka has no daylight saving, so a fixed +06:00 zone is exact for the
-// merchant day boundary. The summary covers yesterday in Dhaka time.
+
+
 var dhakaZone = time.FixedZone("Asia/Dhaka", 6*60*60)
 
-// summaryDateWindow returns the start and end of yesterday and the date label
-// for the request moment.
+
+
 func summaryDateWindow(now time.Time) (time.Time, time.Time, string) {
 	local := now.In(dhakaZone)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, dhakaZone)
@@ -25,8 +25,8 @@ func summaryDateWindow(now time.Time) (time.Time, time.Time, string) {
 	return start, today, start.Format("2006-01-02")
 }
 
-// dailySummaryMail renders the same summary in English and Bangla, because the
-// merchant's inbox language is not known. The numbers are counted values.
+
+
 func dailySummaryMail(summary store.DailySummary, publicURL string) (string, string) {
 	dashboard := strings.TrimRight(publicURL, "/") + "/dashboard"
 	subject := fmt.Sprintf("SwipPay daily summary for %s", summary.Date)
@@ -58,10 +58,10 @@ func dailySummaryMail(summary store.DailySummary, publicURL string) (string, str
 	return subject, body
 }
 
-// sendDailySummaries mails yesterday's summary to every verified merchant with
-// alerts on. It is safe to call on every tick and from several instances: the
-// claim row keeps it to one mail per merchant per day, and a failed send
-// releases the claim for the next tick.
+
+
+
+
 func (s *Server) sendDailySummaries(ctx context.Context) {
 	recipients, err := s.store.AlertRecipients(ctx)
 	if err != nil {
@@ -101,8 +101,8 @@ func (s *Server) sendDailySummaries(ctx context.Context) {
 	}
 }
 
-// runDailySummaries is the daily summary worker. It checks every ten minutes so
-// the mail goes out shortly after the Dhaka day changes.
+
+
 func (s *Server) runDailySummaries(ctx context.Context) {
 	s.sendDailySummaries(ctx)
 	ticker := time.NewTicker(10 * time.Minute)

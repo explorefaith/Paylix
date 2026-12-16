@@ -7,15 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
-// checkoutSessionTTL is how long a hosted checkout link stays usable. A Server
-// built without going through config.Load falls back to the default rather than
-// handing out links that expired the moment they were created.
+
+
+
 func (s *Server) checkoutSessionTTL() time.Duration {
 	if s.cfg.CheckoutTTL <= 0 {
 		return 30 * time.Minute
@@ -32,9 +32,9 @@ type checkoutProviderView struct {
 	DisplayName string `json:"display_name"`
 }
 
-// checkoutSessionView is what a buyer is allowed to see about their own session.
-// It carries no merchant id, no device and no API key: the token in the URL is
-// the whole credential, so the answer is limited to what the receipt needs.
+
+
+
 type checkoutSessionView struct {
 	Reference       string     `json:"reference"`
 	OrderID         string     `json:"order_id"`
@@ -58,15 +58,15 @@ type checkoutSessionView struct {
 type checkoutSessionResponse struct {
 	Session   checkoutSessionView    `json:"session"`
 	Providers []checkoutProviderView `json:"providers"`
-	// ServerTime lets the checkout page measure the buyer's clock skew, so its
-	// expiry countdown follows the server's clock rather than the phone's.
+	
+	
 	ServerTime time.Time `json:"server_time"`
 }
 
-// registerCheckoutOrder is the server-trusted step: a secret key (or a signed-in
-// dashboard session, server-side only) declares the order and amount before any
-// browser-facing publishable key may open a checkout for it. A publishable key
-// alone can never choose an amount.
+
+
+
+
 func (s *Server) registerCheckoutOrder(w http.ResponseWriter, r *http.Request) {
 	key, _ := apiKeyFrom(r.Context())
 	if !s.allow(r.Context(), "checkout-order-register:"+key.MerchantID, 300, time.Minute) {
@@ -108,9 +108,9 @@ func (s *Server) registerCheckoutOrder(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// createCheckoutSession opens a payment window. It needs a publishable key, and
-// the amount and the order must match an order the merchant's server already
-// registered — a public pk_ key cannot invent its own amount any more.
+
+
+
 func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	key, _ := apiKeyFrom(r.Context())
 	if !s.allow(r.Context(), "checkout-create:"+key.MerchantID, 120, time.Minute) {
@@ -163,8 +163,8 @@ func (s *Server) createCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// publicCheckoutSession serves the popup page's data. The token is the only
-// credential, so this route takes no key.
+
+
 func (s *Server) publicCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	if !s.allow(r.Context(), "checkout-read:"+s.clientIP(r), 240, time.Minute) {
 		w.Header().Set("Retry-After", "60")
@@ -179,9 +179,9 @@ func (s *Server) publicCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
-// verifyCheckoutSession is the buyer's one action: a TrxID and the provider it
-// came from. The amount and the order come from the session, so a tampered page
-// cannot ask for a cheaper payment than the merchant quoted.
+
+
+
 func (s *Server) verifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.checkoutSessionFromToken(w, r)
 	if !ok {
@@ -193,8 +193,8 @@ func (s *Server) verifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if session.State != store.CheckoutOpen {
-		// Expiry was already answered by the token lookup; what is left here is a
-		// session the buyer has to read rather than retry.
+		
+		
 		s.writeCheckoutConflict(w, r, session)
 		return
 	}
@@ -222,15 +222,15 @@ func (s *Server) verifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if response.Result == store.ResultVerified {
-		// The transaction id is kept so the receipt, and anyone reloading the
-		// page, can name the payment that settled this order.
+		
+		
 		s.completeCheckoutSession(w, r, session, store.CheckoutVerified, response,
 			s.matchedTransactionID(r, session))
 		return
 	}
-	// A payment that has not reached the server yet is not a verdict. The session
-	// stays open so the buyer can try again in a few seconds, which is the normal
-	// path when the phone has not uploaded the SMS yet.
+	
+	
+	
 	if response.Result == store.ResultNotFound {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"result":  response.Result,
@@ -246,8 +246,8 @@ func (s *Server) verifyCheckoutSession(w http.ResponseWriter, r *http.Request) {
 	s.completeCheckoutSession(w, r, session, state, response, "")
 }
 
-// completeCheckoutSession records the decision, then answers with the session as
-// it now stands.
+
+
 func (s *Server) completeCheckoutSession(w http.ResponseWriter, r *http.Request, session store.CheckoutSession,
 	state string, response verify.Response, transactionID string) {
 	err := s.store.CompleteCheckoutSession(r.Context(), session.ID, state, response.Provider,
@@ -264,8 +264,8 @@ func (s *Server) completeCheckoutSession(w http.ResponseWriter, r *http.Request,
 	}
 	status := http.StatusOK
 	if lostRace {
-		// A second request that lost the race is told what the first one decided
-		// rather than being allowed to decide it again.
+		
+		
 		status = http.StatusConflict
 	}
 	writeJSON(w, status, map[string]any{
@@ -274,9 +274,9 @@ func (s *Server) completeCheckoutSession(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-// matchedTransactionID reads back the transaction the verify step claimed, so a
-// verified session can name it. A missing link is not an error: the payment is
-// still verified.
+
+
+
 func (s *Server) matchedTransactionID(r *http.Request, session store.CheckoutSession) string {
 	order, err := s.store.GetOrder(r.Context(), session.MerchantID, session.OrderID)
 	if err != nil || order.MatchedTransactionID == nil {
@@ -292,8 +292,8 @@ func (s *Server) writeCheckoutConflict(w http.ResponseWriter, r *http.Request, s
 	})
 }
 
-// checkoutDecisionMessage explains a session that has already been decided, in
-// the words the buyer needs rather than a status code.
+
+
 func checkoutDecisionMessage(session store.CheckoutSession) string {
 	switch session.State {
 	case store.CheckoutVerified:
@@ -307,8 +307,8 @@ func checkoutDecisionMessage(session store.CheckoutSession) string {
 	}
 }
 
-// checkoutSessionFromToken resolves the token and applies expiry, writing the
-// error response itself when the link cannot be used.
+
+
 func (s *Server) checkoutSessionFromToken(w http.ResponseWriter, r *http.Request) (store.CheckoutSession, bool) {
 	token := r.PathValue("token")
 	if len(token) < 16 || len(token) > 128 {
@@ -324,8 +324,8 @@ func (s *Server) checkoutSessionFromToken(w http.ResponseWriter, r *http.Request
 		s.internalError(w, err)
 		return store.CheckoutSession{}, false
 	}
-	// A link that ran out of time answers a read and a submit the same way: one
-	// place decides expiry, so the page and the buyer always hear the same words.
+	
+	
 	if session.State == store.CheckoutExpired || session.Expired(time.Now()) {
 		if err := s.store.ExpireCheckoutSession(r.Context(), session.ID); err != nil {
 			log.Printf("expire checkout session: %v", err)
@@ -337,8 +337,8 @@ func (s *Server) checkoutSessionFromToken(w http.ResponseWriter, r *http.Request
 	return session, true
 }
 
-// checkoutExpiredMessage names the merchant, because "ask for a new link" is
-// useless advice if the buyer does not know who to ask.
+
+
 func checkoutExpiredMessage(session store.CheckoutSession) string {
 	if name := session.MerchantDisplayName(); name != "" {
 		return "this checkout link has expired. Ask " + name + " for a new one"
@@ -355,9 +355,9 @@ func (s *Server) checkoutResponse(r *http.Request, session store.CheckoutSession
 	}
 }
 
-// checkoutView builds the buyer-facing view. The masked payer comes from the
-// transaction, so even the buyer sees their own number masked. `providers` is
-// the already-read catalog when the caller has one, so a request reads it once.
+
+
+
 func (s *Server) checkoutView(r *http.Request, session store.CheckoutSession, providers []checkoutProviderView) checkoutSessionView {
 	view := checkoutSessionView{
 		Reference:       checkoutReference(session.ID),
@@ -384,8 +384,8 @@ func (s *Server) checkoutView(r *http.Request, session store.CheckoutSession, pr
 	}
 	if session.TransactionID != nil && *session.TransactionID != "" {
 		transaction, err := s.store.GetTransaction(r.Context(), session.MerchantID, *session.TransactionID)
-		// Only a real number is masked: MaskNumber of an empty value would put a
-		// meaningless **** on the receipt.
+		
+		
 		if err == nil && transaction.SenderNumber != "" {
 			view.Payer = fraud.MaskNumber(transaction.SenderNumber)
 		}
@@ -393,8 +393,8 @@ func (s *Server) checkoutView(r *http.Request, session store.CheckoutSession, pr
 	return view
 }
 
-// checkoutProviders lists the providers a buyer may choose from: the enabled
-// entries of the platform catalog, which is also where the display names live.
+
+
 func (s *Server) checkoutProviders(r *http.Request) []checkoutProviderView {
 	providers, err := s.store.ListProviders(r.Context())
 	if err != nil {
@@ -411,8 +411,8 @@ func (s *Server) checkoutProviders(r *http.Request) []checkoutProviderView {
 	return views
 }
 
-// checkoutReference is the short handle a buyer and a merchant can both quote.
-// It is derived from the session id, which is opaque and never guessed.
+
+
 func checkoutReference(id string) string {
 	if len(id) < 8 {
 		return strings.ToUpper(id)

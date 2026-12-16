@@ -6,7 +6,7 @@ export type Merchant = {
 
 export type Provider = "bkash" | "nagad" | "rocket";
 
-/** The nine payment states the server can put a payment in. */
+
 export type PaymentState =
   | "PENDING"
   | "SMS_RECEIVED"
@@ -26,11 +26,14 @@ export type Device = {
   id: string;
   name: string;
   platform: string;
+  model?: string;
+  os_version?: string;
   app_version?: string;
   config_version: number;
   monitoring_enabled: boolean;
   last_seen_at: string | null;
   last_heartbeat_at: string | null;
+  last_forwarded_at?: string | null;
   paused_at: string | null;
   revoked_at: string | null;
   created_at: string;
@@ -57,13 +60,13 @@ export type APIKeySummary = {
   id: string;
   name: string;
   prefix: string;
-  /** What the key may do: `verify` for a secret key, `checkout` for a publishable one. */
+  
   scopes: string[];
   last_used_at: string | null;
   created_at: string;
 };
 
-/** The public checkout session the popup and the invoice are built from. */
+
 export type CheckoutSession = {
   reference: string;
   order_id: string;
@@ -89,18 +92,30 @@ export type CheckoutProvider = {
   display_name: string;
 };
 
+export type RiskFactor = {
+  kind: string;
+  severity: RiskLevel;
+  score: number;
+  confidence: Confidence;
+  reason: string;
+};
+
 export type PaymentTransaction = {
   id: string;
   provider: Provider;
   trx_id: string;
   amount_paisa: number;
-  sender_number: string;
+  
+  sender_masked: string;
   reference: string;
   occurred_at: string;
   state: PaymentState;
   risk_score: number;
   risk_level: RiskLevel;
   confidence: Confidence;
+  risk_factors: RiskFactor[];
+  risk_rule_version: string;
+  has_duplicate: boolean;
   fingerprint?: string;
   claimed_order_id: string | null;
   claimed_at: string | null;
@@ -108,7 +123,17 @@ export type PaymentTransaction = {
   reviewed_at: string | null;
   review_note?: string;
   review_verification_ref?: string;
+  verified_by?: string;
+  updated_at: string;
   created_at: string;
+};
+
+export type TransactionActivity = {
+  kind: string;
+  title: string;
+  detail?: string;
+  actor: string;
+  at: string;
 };
 
 export type Refund = {
@@ -212,6 +237,7 @@ export type AuditLog = {
 
 export type DashboardSummary = {
   total_transactions: number;
+  unique_customers: number;
   verified_payments: number;
   pending_payments: number;
   rejected_transactions: number;
@@ -246,6 +272,26 @@ export type ProviderInfo = {
   notes?: string;
 };
 
+export type MerchantProvider = {
+  id: string;
+  merchant_id: string;
+  provider: Provider | string;
+  display_name: string;
+  enabled: boolean;
+  parser_version: string;
+  config: Record<string, unknown>;
+  last_tested_at: string | null;
+  last_test_status: string;
+  last_test_detail: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+  trusted_sender_count: number;
+  trusted_sender_active: number;
+  transaction_count: number;
+  last_activity_at: string | null;
+  status: "active" | "inactive" | "setup_required" | "needs_attention";
+};
+
 export type WebhookSettings = {
   id: string;
   name: string;
@@ -264,6 +310,7 @@ export type MetricPoint = {
   day: string;
   verified_count: number;
   verified_amount_paisa: number;
+  received_amount_paisa: number;
   received_count: number;
   rejected_count: number;
   under_review_count: number;
@@ -292,14 +339,17 @@ export type DashboardMetrics = {
   by_state: BreakdownRow[];
 };
 
-/** The paging object every paginated list returns. */
+
 export type ListPagination = {
   next_cursor?: string;
   has_more: boolean;
   total: number;
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
 };
 
-/** One accepted (or still invited) member of the workspace. */
+
 export type TeamMember = {
   id: string;
   email: string;
@@ -309,7 +359,7 @@ export type TeamMember = {
   created_at: string;
 };
 
-/** A one-time invitation, kept until it is accepted, revoked or expires. */
+
 export type TeamInvite = {
   id: string;
   email: string;
@@ -327,7 +377,7 @@ export type TeamSnapshot = {
   roles: string[];
 };
 
-/** A live sign-in the account can see and end. */
+
 export type SessionSummary = {
   id: string;
   email: string;
@@ -340,7 +390,7 @@ export type SessionSummary = {
   expires_at: string;
 };
 
-/** The merchant row with the signup profile fields the settings screen edits. */
+
 export type MerchantProfile = Merchant & {
   full_name?: string;
   username?: string;

@@ -906,7 +906,7 @@
   overflow: hidden;
 }
 
-/* Handwritten notes on the page background: no paper sheet */
+
 .steps-sheet {
   position: relative;
 }
@@ -983,7 +983,7 @@
   transform: rotate(-0.7deg);
 }
 
-/* Hand-circled number */
+
 .step-number {
   width: 62px;
   height: 62px;
@@ -1031,7 +1031,7 @@
   max-width: 30ch;
 }
 
-/* Doodle dashed arrows between notes */
+
 .step-arrow {
   position: absolute;
   top: 18px;
@@ -1048,7 +1048,7 @@
   display: block;
 }
 
-/* Bangla, Hindi, Urdu: Caveat has no glyphs, keep the native hand-readable face */
+
 :root[lang="bn"] .steps-head h2,
 :root[lang="bn"] .step h3,
 :root[lang="bn"] .steps-head p,
@@ -1222,7 +1222,7 @@ details[open] .faq-plus {
 }
 
 .cta-head {
-  /* Same centered head as .section-head, but a little room here. */
+  
   margin-inline: auto;
 }
 
@@ -1334,8 +1334,7 @@ details[open] .faq-plus {
   }
 }
 
-/* SwipPay design system: neutral fintech landing overrides. Kept here so they
-   win over the earlier warm notebook hero rules in this same file. */
+
 .hero {
   background-color: var(--bg);
   background-image: none;

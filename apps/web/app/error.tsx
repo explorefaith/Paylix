@@ -5,15 +5,7 @@ import Link from "next/link";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { useT } from "@/components/LanguageProvider";
 
-/**
- * What a visitor sees when a page throws while rendering.
- *
- * The message is deliberately the same for every failure: in production Next
- * forwards a generic message for server errors, and a payments site should not
- * guess at a cause it cannot see. The digest is the exception — it is the one
- * piece of information that lets a report be matched to the server's log, so it
- * is shown when it exists and left out when it does not.
- */
+
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   const t = useT();
   const digest =

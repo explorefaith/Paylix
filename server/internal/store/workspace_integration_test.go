@@ -11,21 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// uniqueCode returns a distinct invitation code hash. Invite codes are unique in
-// the database, so a repeated run must not reuse a value an earlier run stored.
+
+
 func uniqueCode() []byte {
 	return []byte("invite-code-" + uuid.NewString())
 }
 
-// The workspace model: owners, members, one-time invitations, sessions that name
-// their role, and two-factor credentials. These run against a real PostgreSQL
-// database, because the guarantees under test are database guarantees (a
-// conditional update consuming a code once, a partial unique index, a cascade).
+
+
+
+
 func workspaceStore(t *testing.T) (*Store, Merchant) {
 	t.Helper()
-	databaseURL := os.Getenv("PAYLIX_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("SWIPPAY_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("set PAYLIX_TEST_DATABASE_URL to run PostgreSQL integration tests")
+		t.Skip("set SWIPPAY_TEST_DATABASE_URL to run PostgreSQL integration tests")
 	}
 	if err := Migrate(databaseURL); err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestInviteIsConsumedExactlyOnce(t *testing.T) {
 		t.Fatalf("invite role = %s", invite.Role)
 	}
 
-	// A wrong code matches nothing.
+	
 	if _, err := st.ConsumeInvite(ctx, []byte("a different code hash value 00000000000"), "hash"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a wrong invite code returned %v", err)
 	}
@@ -73,12 +73,12 @@ func TestInviteIsConsumedExactlyOnce(t *testing.T) {
 		t.Fatal("accepting an invitation should count as the first sign-in")
 	}
 
-	// The same code cannot be used twice, even though the hash still exists.
+	
 	if _, err := st.ConsumeInvite(ctx, codeHash, "second-password-hash"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a spent invite code returned %v", err)
 	}
 
-	// The email is now taken, which is what stops a second account on it.
+	
 	if taken, err := st.EmailTaken(ctx, email); err != nil || !taken {
 		t.Fatalf("EmailTaken(%s) = %v, %v", email, taken, err)
 	}
@@ -117,7 +117,7 @@ func TestExpiredAndRevokedInvitesAreRefused(t *testing.T) {
 	if _, err := st.ConsumeInvite(ctx, liveHash, "hash"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a revoked invitation was accepted: %v", err)
 	}
-	// Revoking twice is a not-found rather than a silent success.
+	
 	if err := st.RevokeInvite(ctx, merchant.ID, invite.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoking twice returned %v", err)
 	}
@@ -143,7 +143,7 @@ func TestMemberRoleChangesAndRemoval(t *testing.T) {
 	if err != nil || promoted.Role != RoleAdmin {
 		t.Fatalf("promote = %#v, %v", promoted, err)
 	}
-	// Another merchant cannot touch this member.
+	
 	other, err := st.CreateMerchant(ctx, fmt.Sprintf("other-%s@example.test", uuid.NewString()), "hash")
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestSessionsCarryRoleAndCanBeRevoked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Token hashes are unique in the database, so each run uses fresh ones.
+	
 	owner := []byte("owner-token-" + uuid.NewString())
 	memberToken := []byte("member-token-" + uuid.NewString())
 	expires := time.Now().Add(time.Hour)
@@ -225,7 +225,7 @@ func TestSessionsCarryRoleAndCanBeRevoked(t *testing.T) {
 		t.Fatalf("a revoked session still resolves: %v", err)
 	}
 
-	// Removing the member takes their sessions with them.
+	
 	if err := st.DeleteMember(ctx, merchant.ID, member.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -234,8 +234,8 @@ func TestSessionsCarryRoleAndCanBeRevoked(t *testing.T) {
 	}
 }
 
-// A member who was removed while signed in must not keep working, and an owner
-// and a member can each have their own two-factor credential.
+
+
 func TestTwoFactorCredentialLifecycle(t *testing.T) {
 	st, merchant := workspaceStore(t)
 	ctx := context.Background()
@@ -274,7 +274,7 @@ func TestTwoFactorCredentialLifecycle(t *testing.T) {
 		t.Fatal("a fresh enrolment must start unconfirmed")
 	}
 
-	// Enrolling again replaces the pending secret rather than stacking rows.
+	
 	if err := st.SaveTOTPSecret(ctx, merchant.ID, member.ID, []byte("replacement-secret")); err != nil {
 		t.Fatal(err)
 	}
@@ -293,8 +293,8 @@ func TestTwoFactorCredentialLifecycle(t *testing.T) {
 		t.Fatalf("confirming for an unknown member returned %v", err)
 	}
 
-	// A step can be spent once, which is what stops a code being replayed within
-	// its own thirty second window.
+	
+	
 	if ok, err := st.AcceptTOTPStep(ctx, confirmed.ID, 100); err != nil || !ok {
 		t.Fatalf("first use of a step = %v, %v", ok, err)
 	}
@@ -308,7 +308,7 @@ func TestTwoFactorCredentialLifecycle(t *testing.T) {
 		t.Fatalf("a later step was refused: %v, %v", ok, err)
 	}
 
-	// A recovery code works once.
+	
 	if ok, err := st.ConsumeRecoveryCode(ctx, confirmed.ID, []byte("recovery-one")); err != nil || !ok {
 		t.Fatalf("first recovery use = %v, %v", ok, err)
 	}

@@ -12,19 +12,19 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/auth"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/store"
 )
 
-// seedTransaction inserts one transaction with known values, so the metric
-// aggregates can be asserted exactly.
+
+
 func seedTransaction(t *testing.T, srv *Server, merchantID, state string, amountPaisa int64) {
 	t.Helper()
 	seedTransactionAt(t, srv, merchantID, "SEED"+uuid.NewString()[:8], "ref", state, amountPaisa, time.Now())
 }
 
-// seedTransactionAt inserts one transaction with exact values, so paging, search
-// and the date filter can be asserted precisely.
+
+
 func seedTransactionAt(t *testing.T, srv *Server, merchantID, trx, reference, state string, amountPaisa int64, occurredAt time.Time) {
 	t.Helper()
 	if _, err := srv.store.Pool().Exec(context.Background(),
@@ -43,8 +43,8 @@ func decodeInto(t *testing.T, recorderBody []byte, destination any) {
 	}
 }
 
-// The metrics endpoint must return real aggregates for the window, not invented
-// numbers, and days with no activity must still appear.
+
+
 func TestDashboardMetricsReflectRealPayments(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -89,7 +89,7 @@ func TestDashboardMetricsReflectRealPayments(t *testing.T) {
 	if body.Metrics.RejectedTransactions != 1 || body.Metrics.TotalTransactions != 3 {
 		t.Fatalf("rejected/total = %d / %d", body.Metrics.RejectedTransactions, body.Metrics.TotalTransactions)
 	}
-	// 2 verified of 3 decided.
+	
 	if body.Metrics.SuccessRate < 0.66 || body.Metrics.SuccessRate > 0.67 {
 		t.Fatalf("success rate = %v", body.Metrics.SuccessRate)
 	}
@@ -117,7 +117,7 @@ func TestDashboardMetricsReflectRealPayments(t *testing.T) {
 		t.Fatalf("state breakdown = %#v", body.Metrics.ByState)
 	}
 
-	// A bad range is a clear 400 rather than a silent default.
+	
 	if recorder := doJSON(t, srv, "GET", "/v1/dashboard/metrics?range=eternity", nil, requestOptions{cookies: cookies}); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("an unknown range returned %d", recorder.Code)
 	}
@@ -126,7 +126,7 @@ func TestDashboardMetricsReflectRealPayments(t *testing.T) {
 	}
 }
 
-// The whole team flow: invite, accept, sign in, and see the same merchant.
+
 func TestTeamInviteAndAcceptFlow(t *testing.T) {
 	srv := newTestServer(t)
 	ownerCookies := registerMerchant(t, srv)
@@ -148,7 +148,7 @@ func TestTeamInviteAndAcceptFlow(t *testing.T) {
 		t.Fatalf("invitation code = %q", inviteBody.Code)
 	}
 
-	// Accepting is public: the code is the credential.
+	
 	accepted := doJSON(t, srv, "POST", "/v1/team/invites/accept",
 		map[string]string{"code": inviteBody.Code, "password": "member-password-123"}, requestOptions{})
 	if accepted.Code != http.StatusCreated {
@@ -163,14 +163,14 @@ func TestTeamInviteAndAcceptFlow(t *testing.T) {
 	}
 	memberCookies := accepted.Result().Cookies()
 
-	// The code is spent.
+	
 	again := doJSON(t, srv, "POST", "/v1/team/invites/accept",
 		map[string]string{"code": inviteBody.Code, "password": "another-password-123"}, requestOptions{})
 	if again.Code != http.StatusUnauthorized {
 		t.Fatalf("a spent invitation returned %d", again.Code)
 	}
 
-	// The new member sees the same merchant and can read the dashboard.
+	
 	me := doJSON(t, srv, "GET", "/v1/auth/me", nil, requestOptions{cookies: memberCookies})
 	var meBody struct {
 		Merchant struct {
@@ -186,7 +186,7 @@ func TestTeamInviteAndAcceptFlow(t *testing.T) {
 		t.Fatalf("the new member cannot read the dashboard: %d", recorder.Code)
 	}
 
-	// The roster shows the owner and the member.
+	
 	team := doJSON(t, srv, "GET", "/v1/team", nil, requestOptions{cookies: ownerCookies})
 	var teamBody struct {
 		Members []struct {
@@ -198,7 +198,7 @@ func TestTeamInviteAndAcceptFlow(t *testing.T) {
 		t.Fatalf("roster = %#v", teamBody.Members)
 	}
 
-	// A second invitation for the same email is refused.
+	
 	duplicate := doJSON(t, srv, "POST", "/v1/team/invites",
 		map[string]string{"email": email, "role": store.RoleViewer},
 		requestOptions{cookies: ownerCookies, headers: map[string]string{"X-CSRF-Token": ownerCSRF}})
@@ -207,7 +207,7 @@ func TestTeamInviteAndAcceptFlow(t *testing.T) {
 	}
 }
 
-// Changing the password must end every other session.
+
 func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	srv := newTestServer(t)
 	first := registerMerchant(t, srv)
@@ -223,7 +223,7 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 		decodeInto(t, me.Body.Bytes(), &body)
 		email = body.Merchant.Email
 	}
-	// A second session for the same account.
+	
 	secondRecorder := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": "a-perfectly-long-password"}, requestOptions{})
 	if secondRecorder.Code != http.StatusOK {
@@ -231,7 +231,7 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	}
 	second := secondRecorder.Result().Cookies()
 
-	// A wrong current password is refused.
+	
 	wrong := doJSON(t, srv, "POST", "/v1/merchant/password",
 		map[string]string{"current_password": "not-the-password", "new_password": "another-long-password"},
 		requestOptions{cookies: first, headers: map[string]string{"X-CSRF-Token": csrfOf(first)}})
@@ -252,14 +252,14 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	if changedBody.SessionsRevoked != 1 {
 		t.Fatalf("revoked %d sessions, want 1", changedBody.SessionsRevoked)
 	}
-	// The session that changed the password still works; the other one does not.
+	
 	if recorder := doJSON(t, srv, "GET", "/v1/dashboard/summary", nil, requestOptions{cookies: first}); recorder.Code != http.StatusOK {
 		t.Fatalf("the current session was ended: %d", recorder.Code)
 	}
 	if recorder := doJSON(t, srv, "GET", "/v1/dashboard/summary", nil, requestOptions{cookies: second}); recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("the other session survived a password change: %d", recorder.Code)
 	}
-	// The new password works and the old one does not.
+	
 	if recorder := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": "another-long-password"}, requestOptions{}); recorder.Code != http.StatusOK {
 		t.Fatalf("the new password was refused: %d", recorder.Code)
@@ -270,8 +270,8 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	}
 }
 
-// Two-factor enrolment through the API: setup, confirm with a real code, status,
-// and the recovery codes handed over exactly once.
+
+
 func TestTwoFactorEnrolmentThroughTheAPI(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -329,7 +329,7 @@ func TestTwoFactorEnrolmentThroughTheAPI(t *testing.T) {
 		t.Fatalf("status after confirm = %#v", afterBody)
 	}
 
-	// Disabling needs a live code, and a wrong one is refused.
+	
 	badDisable := doJSON(t, srv, "POST", "/v1/merchant/2fa/disable",
 		map[string]string{"code": "000000"},
 		requestOptions{cookies: cookies, headers: map[string]string{"X-CSRF-Token": csrf}})
@@ -344,7 +344,7 @@ func TestTwoFactorEnrolmentThroughTheAPI(t *testing.T) {
 	}
 }
 
-// The webhook delivery log records a synthetic test event and can replay it.
+
 func TestWebhookDeliveryLogAndReplay(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -394,7 +394,7 @@ func TestWebhookDeliveryLogAndReplay(t *testing.T) {
 	if afterBody.Deliveries[0].ReplayedFrom == "" {
 		t.Fatalf("the replay row does not point at the original: %#v", afterBody.Deliveries[0])
 	}
-	// A delivery belonging to someone else is not found.
+	
 	missing := doJSON(t, srv, "POST", "/v1/webhook/deliveries/"+uuid.NewString()+"/replay",
 		map[string]any{}, requestOptions{cookies: cookies, headers: map[string]string{"X-CSRF-Token": csrf}})
 	if missing.Code != http.StatusNotFound {
@@ -402,8 +402,8 @@ func TestWebhookDeliveryLogAndReplay(t *testing.T) {
 	}
 }
 
-// Keyset paging must return every row exactly once, and search and the date
-// filter must be real predicates rather than a client-side trim.
+
+
 func TestTransactionPagingSearchAndDateFilter(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -455,7 +455,7 @@ func TestTransactionPagingSearchAndDateFilter(t *testing.T) {
 		t.Fatalf("third page = %#v", third.Pagination)
 	}
 
-	// Every row appears exactly once across the three pages.
+	
 	seen := map[string]bool{}
 	for _, p := range []page{first, second, third} {
 		for _, item := range p.Transactions {
@@ -469,19 +469,19 @@ func TestTransactionPagingSearchAndDateFilter(t *testing.T) {
 		t.Fatalf("saw %d rows across the pages, want 5", len(seen))
 	}
 
-	// Search matches the trx id.
+	
 	found := fetch("/v1/transactions?q=PAGEAAA003")
 	if len(found.Transactions) != 1 || found.Transactions[0].TrxID != "PAGEAAA003" || found.Pagination.Total != 1 {
 		t.Fatalf("search returned %#v", found)
 	}
 
-	// The state filter still works alongside paging.
+	
 	rejected := fetch("/v1/transactions?state=REJECTED&limit=10")
 	if len(rejected.Transactions) != 1 || rejected.Pagination.Total != 1 {
 		t.Fatalf("state filter returned %#v", rejected)
 	}
 
-	// A date range in the future matches nothing, while today's range matches all.
+	
 	future := time.Now().UTC().AddDate(0, 0, 2).Format("2006-01-02")
 	empty := fetch("/v1/transactions?from=" + future)
 	if len(empty.Transactions) != 0 || empty.Pagination.Total != 0 {
@@ -493,13 +493,13 @@ func TestTransactionPagingSearchAndDateFilter(t *testing.T) {
 		t.Fatalf("today's range saw %d rows, want 5", sameDay.Pagination.Total)
 	}
 
-	// Oldest first flips the order.
+	
 	oldest := fetch("/v1/transactions?sort=oldest&limit=1")
 	if oldest.Transactions[0].TrxID != "PAGEAAA001" {
 		t.Fatalf("oldest first returned %s", oldest.Transactions[0].TrxID)
 	}
 
-	// A malformed cursor and an impossible sort are clear 400s.
+	
 	if recorder := doJSON(t, srv, "GET", "/v1/transactions?cursor=not-a-cursor", nil, requestOptions{cookies: cookies}); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("a bad cursor returned %d", recorder.Code)
 	}
@@ -508,7 +508,7 @@ func TestTransactionPagingSearchAndDateFilter(t *testing.T) {
 	}
 }
 
-// The CSV export must return a real download with one row per matching payment.
+
 func TestTransactionsCSVExport(t *testing.T) {
 	srv := newTestServer(t)
 	cookies := registerMerchant(t, srv)
@@ -536,7 +536,7 @@ func TestTransactionsCSVExport(t *testing.T) {
 	if rows[0][3] != "trx_id" {
 		t.Fatalf("unexpected header: %v", rows[0])
 	}
-	// The rejected filter applies to the export too.
+	
 	filtered := doJSON(t, srv, "GET", "/v1/transactions/export.csv?state=REJECTED", nil, requestOptions{cookies: cookies})
 	rows, err = csv.NewReader(strings.NewReader(filtered.Body.String())).ReadAll()
 	if err != nil {

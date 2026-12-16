@@ -71,10 +71,7 @@ function CheckMiniIcon() {
   );
 }
 
-/**
- * Register: one field per step, 13 steps.
- * Login: plain single screen (unchanged).
- */
+
 export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const t = useT();
   const [email, setEmail] = useState("");
@@ -97,9 +94,9 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const [error, setError] = useState("");
   const [stepError, setStepError] = useState("");
   const [busy, setBusy] = useState(false);
-  // True only while the first request is still waiting for a sleeping server to
-  // wake. The button says so plainly instead of spinning silently, and the form
-  // is already warm by the time most visitors submit.
+  
+  
+  
   const [waking, setWaking] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"fwd" | "back">("fwd");
@@ -108,7 +105,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
   const router = useRouter();
   const registering = mode === "register";
 
-  // Focus the first field when the step changes.
+  
   useEffect(() => {
     if (registering) {
       const el = inputRef.current;
@@ -116,9 +113,9 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     }
   }, [step, registering]);
 
-  // Wake the API the moment this page opens, and again on any intent to submit.
-  // The visitor spends far longer typing than the server takes to wake, so the
-  // cold start is paid here, in the background, not after the click.
+  
+  
+  
   useEffect(() => {
     void warmApi();
   }, []);
@@ -190,8 +187,8 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
     setBusy(true);
     setError("");
     void warmApi();
-    // If the server is still asleep after a moment, say so on the button rather
-    // than holding a silent spinner. Cleared as soon as the request settles.
+    
+    
     const wakingTimer = window.setTimeout(() => setWaking(true), 1200);
     try {
       const body: Record<string, string> = { email, password };
@@ -223,12 +220,12 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       );
       window.clearTimeout(wakingTimer);
       setWaking(false);
-      // The dashboard's first question is "who am I?", and the answer is already
-      // in this response. Seeding it means the shell paints at once and only
-      // refreshes in the background.
+      
+      
+      
       if (registering && account && typeof account === "object" && "merchant" in account && !account.merchant) {
-        // The server accepted the email without saying whether an account
-        // already existed. Ask the visitor to sign in instead of navigating.
+        
+        
         setError(t("auth.alreadyExistsHint"));
         setBusy(false);
         return;
@@ -236,7 +233,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       if (account && typeof account === "object" && "merchant" in account) {
         seedApiCache("/v1/auth/me", account);
       }
-      // Start fetching the overview now, while the navigation is in flight.
+      
       prefetchApi("/v1/dashboard/summary");
       prefetchApi("/v1/dashboard/metrics");
       prefetchApi("/v1/devices");

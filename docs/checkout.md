@@ -93,7 +93,7 @@ Node.js (18+) server-side session creation with the built-in `fetch`:
 const response = await fetch("https://swippay.example/v1/checkout/sessions", {
   method: "POST",
   headers: {
-    Authorization: `Bearer ${process.env.PAYLIX_PUBLISHABLE_KEY}`,
+    Authorization: `Bearer ${process.env.swippay_PUBLISHABLE_KEY}`,
     "Content-Type": "application/json",
   },
   body: JSON.stringify({ order_id: "A-1021", amount: 125000 }),
@@ -110,7 +110,7 @@ PHP server-side session creation (plain PHP, no dependencies):
 $payload = json_encode(['order_id' => 'A-1021', 'amount' => 125000]);
 $context = stream_context_create(['http' => [
     'method' => 'POST',
-    'header' => "Authorization: Bearer " . getenv('PAYLIX_PUBLISHABLE_KEY') . "\r\n" .
+    'header' => "Authorization: Bearer " . getenv('swippay_PUBLISHABLE_KEY') . "\r\n" .
                 "Content-Type: application/json\r\n",
     'content' => $payload,
     'timeout' => 15,
@@ -151,7 +151,7 @@ respected.
 | `VERIFIED` | The payment was approved; the order is settled. |
 | `REVIEW` | A real payment held for a merchant review; it can still be approved from the dashboard. |
 | `FAILED` | A terminal refusal: wrong amount, an already-used TrxID, or a rejected payment. |
-| `EXPIRED` | The link ran out of time (`PAYLIX_CHECKOUT_TTL_MINUTES`, default 30). |
+| `EXPIRED` | The link ran out of time (`swippay_CHECKOUT_TTL_MINUTES`, default 30). |
 
 One session gets one decision. A second `verify` on a decided session answers 409 with the
 decision instead of changing it, and the order state machine underneath is idempotent as well, so

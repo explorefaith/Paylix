@@ -19,21 +19,14 @@ import {
 
 type Scope = "all" | "devices" | "senders" | "security";
 
-/**
- * The full change log for this account.
- *
- * Every row is written by the server, not by the browser: a device write records
- * the phone as the actor, a dashboard write records the person, and neither can
- * be edited or deleted from here. The filters are a view over the same list, not
- * separate queries, so nothing can hide between them.
- */
+
 export function ConfigHistoryPanel() {
   const history = useApi<{ audit_logs: AuditLog[] }>("/v1/audit-logs?limit=100", "Could not load the history.");
   const [scope, setScope] = useState<Scope>("all");
   const [query, setQuery] = useState("");
 
-  // A stable identity for the list, so the filter below only recomputes when the
-  // data actually changes rather than on every render.
+  
+  
   const entries = useMemo(() => history.data?.audit_logs ?? [], [history.data]);
 
   const filtered = useMemo(() => {
@@ -145,7 +138,7 @@ function inScope(entry: AuditLog, scope: Scope): boolean {
   if (scope === "all") return true;
   if (scope === "devices") return entry.subject_type === "device";
   if (scope === "senders") return entry.subject_type === "trusted_sender";
-  // Security is everything that can lock a person or a machine out.
+  
   return ["session", "api_key", "webhook", "merchant", "merchant_member", "member_invite", "totp_credential"].includes(
     entry.subject_type,
   );
@@ -161,7 +154,7 @@ function describeSubject(entry: AuditLog): string {
   return parts.join(" · ");
 }
 
-/** Plain words for the action codes, so the log reads like a sentence. */
+
 function actionLabel(action: string): string {
   switch (action) {
     case "trusted_sender.added":

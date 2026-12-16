@@ -1,47 +1,33 @@
-// Verify a SwipPay webhook delivery in Node.js (18+). No dependencies.
-//
-// Usage with Express (keep the raw body for the signature check):
-//
-//   import express from "express";
-//   import { verifySwipPaySignature } from "./node-verify-webhook.mjs";
-//
-//   const app = express();
-//   app.post("/webhooks/swippay", express.raw({ type: "application/json" }), (req, res) => {
-//     const rawBody = req.body; // Buffer
-//     const result = verifySwipPaySignature({
-//       rawBody,
-//       signatureHeader: req.get("X-SwipPay-Signature"),
-//       secret: process.env.PAYLIX_WEBHOOK_SECRET,
-//     });
-//     if (!result.valid) return res.status(400).json({ error: result.reason });
-//     const seen = new Set(); // replace with a table in production
-//     const deliveryId = req.get("X-SwipPay-Delivery");
-//     if (deliveryId && seen.has(deliveryId)) return res.status(200).json({ ok: true });
-//     if (deliveryId) seen.add(deliveryId);
-//     const event = JSON.parse(rawBody.toString("utf8"));
-//     if (event.event === "verification.verified") {
-//       // mark the order paid using event.data.order_id / trx_id / amount_paisa
-//     }
-//     res.status(200).json({ ok: true });
-//   });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/**
- * Check a SwipPay webhook signature header.
- *
- * Header form: t=<unix seconds>,v1=<hex hmac>
- * Signed text: timestamp + "." + raw request body
- * HMAC: SHA-256 with the endpoint's signing secret.
- *
- * @param {object} input
- * @param {string|Buffer} input.rawBody the exact bytes SwipPay sent
- * @param {string} input.signatureHeader the X-SwipPay-Signature header
- * @param {string} input.secret the endpoint signing secret (whsec_...)
- * @param {number} [input.toleranceSeconds] reject older timestamps, default 300
- * @param {number} [input.now] current unix seconds, for tests
- * @returns {{ valid: boolean, reason?: string, timestamp?: number }}
- */
+
 export function verifySwipPaySignature({
   rawBody,
   signatureHeader,

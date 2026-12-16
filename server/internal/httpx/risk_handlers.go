@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/store"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/store"
 )
 
-// getRiskThresholds handles GET /v1/merchant/risk-thresholds.
+
 func (s *Server) getRiskThresholds(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	thresholds, err := s.store.GetRiskThresholds(r.Context(), session.MerchantID)
@@ -20,9 +20,9 @@ func (s *Server) getRiskThresholds(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"thresholds": thresholds, "defaults": fraud.DefaultThresholds()})
 }
 
-// updateRiskThresholds handles PUT /v1/merchant/risk-thresholds. The levels are
-// validated against the scoring table's own names and ordering, and every change
-// is audited with the before and after values.
+
+
+
 func (s *Server) updateRiskThresholds(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "risk-thresholds:"+session.MerchantID, 30, time.Hour) {

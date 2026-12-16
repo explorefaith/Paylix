@@ -10,14 +10,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
-	"paylix/server/internal/verify"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
+	"swippay/server/internal/verify"
 )
 
-// A merchant can record a refund against a verified payment. The record does not
-// move money or change the transaction state, the payment shows as refunded,
-// and a fully refunded TrxID cannot settle another order.
+
+
+
 func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -46,19 +46,19 @@ func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 		 RETURNING id::text`, merchant.ID, trxID).Scan(&transactionID); err != nil {
 		t.Fatal(err)
 	}
-	// A verified payment carries its claim, as a real approve does.
+	
 	if _, err := srv.store.Pool().Exec(ctx,
 		`UPDATE transactions SET claimed_order_id = 'order-1', claimed_at = now() WHERE id = $1`, transactionID); err != nil {
 		t.Fatal(err)
 	}
 
-	// A reference is required.
+	
 	missing := doJSON(t, srv, "POST", "/v1/transactions/"+transactionID+"/refunds",
 		map[string]any{"amount_paisa": 125000, "reason": "Customer returned the item", "reference": ""}, auth)
 	if missing.Code != http.StatusBadRequest {
 		t.Fatalf("refund without a reference: %d %s", missing.Code, missing.Body.String())
 	}
-	// More than the payment is refused.
+	
 	tooMuch := doJSON(t, srv, "POST", "/v1/transactions/"+transactionID+"/refunds",
 		map[string]any{"amount_paisa": 125001, "reason": "Customer returned the item", "reference": "REF-1"}, auth)
 	if tooMuch.Code != http.StatusBadRequest {
@@ -83,7 +83,7 @@ func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 	if created.Refund.ID == "" || created.Refund.Reference != "REF-1" || created.Refund.ActorID == "" {
 		t.Fatalf("refund response is incomplete: %s", full.Body.String())
 	}
-	// The record is listed and the transaction state did not change.
+	
 	list := doJSON(t, srv, "GET", "/v1/transactions/"+transactionID+"/refunds", nil, requestOptions{cookies: cookies})
 	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), "REF-1") {
 		t.Fatalf("list refunds: %d %s", list.Code, list.Body.String())
@@ -97,7 +97,7 @@ func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 		t.Fatalf("refund was not audited: %s", audit.Body.String())
 	}
 
-	// The fully refunded TrxID cannot settle another order.
+	
 	result, err := srv.verify.Verify(ctx, merchant.ID, verify.Request{
 		Provider: "bkash", TrxID: trxID, Amount: 125000, OrderID: "order-2",
 	})
@@ -107,7 +107,7 @@ func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 	if result.Result != verify.ResultAlreadyUsed {
 		t.Fatalf("fully refunded TrxID settled a new order with result %q, want already_used", result.Result)
 	}
-	// A second refund that would exceed the payment is refused.
+	
 	again := doJSON(t, srv, "POST", "/v1/transactions/"+transactionID+"/refunds",
 		map[string]any{"amount_paisa": 1, "reason": "Duplicate entry", "reference": "REF-2"}, auth)
 	if again.Code != http.StatusBadRequest {
@@ -115,7 +115,7 @@ func TestRefundRecordsAndBlocksReuse(t *testing.T) {
 	}
 }
 
-// A payment that is not verified cannot be recorded as refunded.
+
 func TestRefundRequiresVerifiedPayment(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()
@@ -149,8 +149,8 @@ func TestRefundRequiresVerifiedPayment(t *testing.T) {
 	}
 }
 
-// Recording a refund is an accounting action. An operator reviews payments but
-// cannot add a refund; only an owner or an admin can.
+
+
 func TestRefundRequiresOwnerOrAdmin(t *testing.T) {
 	srv := newTestServer(t)
 	ctx := context.Background()

@@ -208,11 +208,7 @@ export function KeysPanel() {
 
 type KeyKind = "secret" | "publishable";
 
-/**
- * What a key can do, in words. The scope is what the API actually enforces; this
- * only names it, so an operator can tell a page key from a server key at a
- * glance and never has to guess which one a row is.
- */
+
 function keyKindLabel(scopes: string[]) {
   if (scopes.includes("checkout")) return "Publishable — hosted checkout only";
   if (scopes.includes("verify")) return "Secret — verify API";

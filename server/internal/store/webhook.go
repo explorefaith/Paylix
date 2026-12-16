@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// GetWebhook is the first endpoint, kept for the single-webhook API. A merchant
-// with several endpoints should use ListWebhooks.
+
+
 func (s *Store) GetWebhook(ctx context.Context, merchantID string) (Webhook, error) {
 	var hook Webhook
 	err := s.pool.QueryRow(ctx,
@@ -23,17 +23,17 @@ func (s *Store) GetWebhook(ctx context.Context, merchantID string) (Webhook, err
 	return hook, err
 }
 
-// SaveWebhook keeps the old "one webhook" call working: it updates the first
-// endpoint if one exists, and otherwise creates the first endpoint (returning a
-// fresh secret).
+
+
+
 func (s *Store) SaveWebhook(ctx context.Context, merchantID, url string, secretEncrypted []byte, active bool) (Webhook, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Webhook{}, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	// Serialize legacy saves for one merchant. Without the lock, two concurrent
-	// first-time PUTs both see no endpoint and both insert, leaving two defaults.
+	
+	
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, "webhooks:"+merchantID); err != nil {
 		return Webhook{}, false, err
 	}
@@ -72,8 +72,8 @@ func (s *Store) SaveWebhook(ctx context.Context, merchantID, url string, secretE
 	return hook, true, nil
 }
 
-// RotateWebhookSecret rotates the first endpoint's secret (the single-webhook
-// API). RotateWebhookSecretByID is the per-endpoint version.
+
+
 func (s *Store) RotateWebhookSecret(ctx context.Context, merchantID string, secretEncrypted []byte) error {
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE webhooks SET secret_encrypted = $1

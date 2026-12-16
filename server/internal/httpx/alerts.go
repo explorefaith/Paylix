@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"paylix/server/internal/mailer"
-	"paylix/server/internal/store"
+	"swippay/server/internal/mailer"
+	"swippay/server/internal/store"
 )
 
-// Alert mail is operational, so it is plain text, short, and says the one thing
-// the merchant has to do. The dashboard link is absolute so the mail works from
-// a phone.
+
+
+
 func alertMail(alert store.Alert, publicURL string) (string, string) {
 	dashboard := strings.TrimRight(publicURL, "/") + "/dashboard"
 	switch alert.Kind {
@@ -47,9 +47,9 @@ func alertMail(alert store.Alert, publicURL string) (string, string) {
 	}
 }
 
-// formatTaka writes paisa as Taka with two decimals. It does not use thousands
-// separators because the same value already appears that way in the API's own
-// JSON and the mail is read by a person, not parsed.
+
+
+
 func formatTaka(paisa int64) string {
 	if paisa < 0 {
 		paisa = -paisa
@@ -57,7 +57,7 @@ func formatTaka(paisa int64) string {
 	return fmt.Sprintf("%d.%02d", paisa/100, paisa%100)
 }
 
-// sendAlertsFor mails every pending alert of one merchant, one mail per event.
+
 func (s *Server) sendAlertsFor(ctx context.Context, recipient store.AlertRecipient) {
 	alerts, err := s.store.PendingAlerts(ctx, recipient.MerchantID)
 	if err != nil {
@@ -67,10 +67,10 @@ func (s *Server) sendAlertsFor(ctx context.Context, recipient store.AlertRecipie
 	for _, alert := range alerts {
 		subject, body := alertMail(alert, s.cfg.PublicURL)
 		if err := s.mail.Send(ctx, recipient.Email, subject, body); err != nil {
-			// A relay that is not configured at all will not become configured
-			// between alerts; the startup warning already says so, and logging
-			// every minute would bury the real errors. Anything else is logged
-			// and retried on the next tick without being marked sent.
+			
+			
+			
+			
 			if !errors.Is(err, mailer.ErrNotConfigured) {
 				log.Printf("send alert mail (%s): %v", alert.Kind, err)
 			}
@@ -82,9 +82,9 @@ func (s *Server) sendAlertsFor(ctx context.Context, recipient store.AlertRecipie
 	}
 }
 
-// runAlerts is the notifier tick. It runs once at start and then every minute.
-// Every send is sequential per merchant and bounded by the mailer's timeout, so
-// one dead relay delays only the alerts behind it.
+
+
+
 func (s *Server) runAlerts(ctx context.Context) {
 	run := func() {
 		recipients, err := s.store.AlertRecipients(ctx)
@@ -115,7 +115,7 @@ func (s *Server) runAlerts(ctx context.Context) {
 	}
 }
 
-// getAlertSettings handles GET /v1/merchant/alerts.
+
 func (s *Server) getAlertSettings(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	enabled, err := s.store.GetAlertSettings(r.Context(), session.MerchantID)
@@ -126,8 +126,8 @@ func (s *Server) getAlertSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"alert_emails": enabled})
 }
 
-// updateAlertSettings handles PUT /v1/merchant/alerts. The choice is audited like
-// any other account setting.
+
+
 func (s *Server) updateAlertSettings(w http.ResponseWriter, r *http.Request) {
 	session, _ := sessionFrom(r.Context())
 	if !s.allow(r.Context(), "alerts:"+session.MerchantID, 30, time.Hour) {

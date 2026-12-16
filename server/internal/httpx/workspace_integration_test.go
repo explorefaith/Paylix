@@ -10,13 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/auth"
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/store"
+	"swippay/server/internal/auth"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/store"
 )
 
-// memberSession creates a member of the given role through the invitation flow
-// and signs in as them, returning the member and their cookies.
+
+
 func memberSession(t *testing.T, srv *Server, merchantID, role, password string) (store.MerchantMember, []*http.Cookie) {
 	t.Helper()
 	email := fmt.Sprintf("member-%s@example.test", uuid.NewString())
@@ -74,9 +74,9 @@ func ownerMerchantID(t *testing.T, srv *Server, cookies []*http.Cookie) string {
 	return body.Merchant.ID
 }
 
-// A member signs in with their own password and only gets what their role
-// allows: a viewer can read the dashboard but cannot change settings or review a
-// payment.
+
+
+
 func TestMemberRoleLimitsWhatTheDashboardAllows(t *testing.T) {
 	srv := newTestServer(t)
 	ownerCookies := registerMerchant(t, srv)
@@ -85,24 +85,24 @@ func TestMemberRoleLimitsWhatTheDashboardAllows(t *testing.T) {
 	_, viewerCookies := memberSession(t, srv, merchantID, store.RoleViewer, "viewer-password-123")
 	viewerCSRF := csrfOf(viewerCookies)
 
-	// Reading is allowed.
+	
 	if recorder := doJSON(t, srv, "GET", "/v1/dashboard/summary", nil, requestOptions{cookies: viewerCookies}); recorder.Code != http.StatusOK {
 		t.Fatalf("a viewer could not read the dashboard: %d", recorder.Code)
 	}
-	// Changing settings is not.
+	
 	settings := doJSON(t, srv, "POST", "/v1/api-keys", map[string]string{"name": "sneaky"},
 		requestOptions{cookies: viewerCookies, headers: map[string]string{"X-CSRF-Token": viewerCSRF}})
 	if settings.Code != http.StatusForbidden {
 		t.Fatalf("a viewer created an API key: %d %s", settings.Code, settings.Body.String())
 	}
-	// Neither is reviewing a payment.
+	
 	review := doJSON(t, srv, "POST", "/v1/orders/order-1/review",
 		map[string]string{"decision": "reject", "note": "no"},
 		requestOptions{cookies: viewerCookies, headers: map[string]string{"X-CSRF-Token": viewerCSRF}})
 	if review.Code != http.StatusForbidden {
 		t.Fatalf("a viewer reviewed a payment: %d %s", review.Code, review.Body.String())
 	}
-	// The owner is unaffected.
+	
 	owner := doJSON(t, srv, "POST", "/v1/api-keys", map[string]string{"name": "owner key"},
 		requestOptions{cookies: ownerCookies, headers: map[string]string{"X-CSRF-Token": csrfOf(ownerCookies)}})
 	if owner.Code != http.StatusCreated {
@@ -110,7 +110,7 @@ func TestMemberRoleLimitsWhatTheDashboardAllows(t *testing.T) {
 	}
 }
 
-// An operator may review payments but still may not change settings.
+
 func TestOperatorCanReviewButNotChangeSettings(t *testing.T) {
 	srv := newTestServer(t)
 	ownerCookies := registerMerchant(t, srv)
@@ -120,8 +120,8 @@ func TestOperatorCanReviewButNotChangeSettings(t *testing.T) {
 	operatorCSRF := csrfOf(operatorCookies)
 	headers := map[string]string{"X-CSRF-Token": operatorCSRF}
 
-	// Reviewing an order that does not exist is a 404, which proves the role gate
-	// let the request through to the handler.
+	
+	
 	review := doJSON(t, srv, "POST", "/v1/orders/does-not-exist/review",
 		map[string]string{"decision": "reject", "note": "not mine"},
 		requestOptions{cookies: operatorCookies, headers: headers})
@@ -135,8 +135,8 @@ func TestOperatorCanReviewButNotChangeSettings(t *testing.T) {
 	}
 }
 
-// Two-factor is enforced at sign-in once it is confirmed, and a code cannot be
-// replayed inside its own window.
+
+
 func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 	srv := newTestServer(t)
 	ownerCookies := registerMerchant(t, srv)
@@ -165,7 +165,7 @@ func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 	if err := srv.store.SaveTOTPSecret(context.Background(), merchantID, member.ID, encrypted); err != nil {
 		t.Fatal(err)
 	}
-	// Enrolment started but not confirmed must not block sign-in.
+	
 	if recorder := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": password}, requestOptions{}); recorder.Code != http.StatusOK {
 		t.Fatalf("an unconfirmed enrolment blocked sign-in: %d %s", recorder.Code, recorder.Body.String())
@@ -174,7 +174,7 @@ func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Now the code is required, and the response says so.
+	
 	missing := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": password}, requestOptions{})
 	if missing.Code != http.StatusUnauthorized {
@@ -190,7 +190,7 @@ func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 		t.Fatalf("the refusal did not ask for a code: %s", missing.Body.String())
 	}
 
-	// A wrong code is refused.
+	
 	if recorder := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": password, "code": "000000"}, requestOptions{}); recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("a wrong code returned %d", recorder.Code)
@@ -202,14 +202,14 @@ func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 	if accepted.Code != http.StatusOK {
 		t.Fatalf("a valid code was refused: %d %s", accepted.Code, accepted.Body.String())
 	}
-	// The same code cannot be used again, even inside its thirty second window.
+	
 	replayed := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": password, "code": code}, requestOptions{})
 	if replayed.Code != http.StatusUnauthorized {
 		t.Fatalf("a replayed code was accepted: %d %s", replayed.Code, replayed.Body.String())
 	}
 
-	// A recovery code works once and then stops working.
+	
 	recovery := doJSON(t, srv, "POST", "/v1/auth/login",
 		map[string]string{"email": email, "password": password, "code": "recovery"}, requestOptions{})
 	if recovery.Code != http.StatusOK {
@@ -222,7 +222,7 @@ func TestTwoFactorIsRequiredAtSignInAndCannotBeReplayed(t *testing.T) {
 	}
 }
 
-// A removed member cannot keep using the session they already had.
+
 func TestRemovingAMemberEndsTheirSession(t *testing.T) {
 	srv := newTestServer(t)
 	ownerCookies := registerMerchant(t, srv)

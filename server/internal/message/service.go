@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"paylix/server/internal/crypto"
-	"paylix/server/internal/fraud"
-	"paylix/server/internal/parser"
-	"paylix/server/internal/store"
+	"swippay/server/internal/crypto"
+	"swippay/server/internal/fraud"
+	"swippay/server/internal/parser"
+	"swippay/server/internal/store"
 )
 
 var (
@@ -29,8 +29,8 @@ type Service struct {
 	retention time.Duration
 }
 
-// Receipt tells the phone exactly what the server decided, so the app can show
-// the state rather than guessing from an HTTP status.
+
+
 type Receipt struct {
 	MessageID     string   `json:"message_id,omitempty"`
 	Status        string   `json:"status"`
@@ -52,7 +52,7 @@ func NewService(st *store.Store, encryptor *crypto.Encryptor, masterKey []byte, 
 	}
 }
 
-// Receive records one SMS claim from a paired device.
+
 func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, configVersion int, provider, senderAddress, body string, receivedAt time.Time) (Receipt, error) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	senderAddress = strings.TrimSpace(senderAddress)
@@ -68,7 +68,7 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		return Receipt{}, ErrProviderDisabled
 	}
 
-	// Trust is resolved from the real originating address, never from the text.
+	
 	trustedRows, err := s.store.TrustedSendersByAddress(ctx, merchantID, senderAddress)
 	if err != nil {
 		return Receipt{}, fmt.Errorf("check sender: %w", err)
@@ -83,12 +83,12 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		}
 	}
 	if len(trustedRows) > 0 && !senderTrusted {
-		// The address is trusted, but for a different provider.
+		
 		addressProviderMatch = false
 	}
 
-	// A message from an address that is not trusted is never processed. Its text
-	// is not stored: only the fact that it was rejected is recorded.
+	
+	
 	if !senderTrusted {
 		receipt, err := s.rejectUntrustedSender(ctx, merchantID, deviceID, configVersion, provider, senderAddress, receivedAt)
 		if err != nil {
@@ -144,13 +144,13 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 
 	fingerprint := ""
 	if input != nil {
-		// The fingerprint identifies the payment, not the upload. When the message
-		// carried no date of its own, occurred_at is the moment the device reported
-		// it, which differs on every retry; the phone retrying an upload is normal
-		// operation, so leaving that clock in the fingerprint made an identical
-		// retry look like a second, different payment whenever it crossed a second
-		// boundary. The time is part of the identity only when the message itself
-		// stated it, in which case the same text always gives the same instant.
+		
+		
+		
+		
+		
+		
+		
 		fingerprintAt := input.OccurredAt
 		if extracted.TimestampSource != parser.TimestampFromMessage {
 			fingerprintAt = time.Time{}
@@ -199,6 +199,8 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		input.RiskScore = assessment.Score
 		input.RiskLevel = assessment.Level
 		input.Confidence = assessment.Confidence
+		input.RiskFactors = riskFactorsOf(assessment)
+		input.RiskRuleVersion = fraud.RuleVersion
 	}
 	transactionID, transactionCreated, err := s.store.SaveMessage(ctx, record, input)
 	if err != nil {
@@ -245,9 +247,9 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		return Receipt{}, fmt.Errorf("save evidence: %w", err)
 	}
 
-	// An identical claim was already recorded: this is the phone retrying an
-	// upload, which is normal, not fraud. Return what was already decided and
-	// change nothing.
+	
+	
+	
 	if !evidenceCreated {
 		return Receipt{
 			MessageID:     record.ID,
@@ -261,8 +263,8 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 		}, nil
 	}
 
-	// The transaction ID already existed, but this message is not an identical
-	// repeat: the same payment is being claimed with different content.
+	
+	
 	if input != nil && !transactionCreated {
 		assessment = fraud.Evaluate(fraud.Input{
 			SenderTrusted: senderTrusted, AddressProviderMatch: addressProviderMatch,
@@ -274,7 +276,7 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 	}
 
 	if transactionID != "" {
-		if err := s.store.UpdateTransactionState(ctx, merchantID, transactionID, state, assessment.Score, assessment.Level, assessment.Confidence); err != nil && !errors.Is(err, store.ErrNotFound) {
+		if err := s.store.SetTransactionEvaluation(ctx, merchantID, transactionID, state, assessment.Score, assessment.Level, assessment.Confidence, riskFactorsOf(assessment), fraud.RuleVersion); err != nil && !errors.Is(err, store.ErrNotFound) {
 			return Receipt{}, fmt.Errorf("update transaction state: %w", err)
 		}
 		if err := s.store.AttachEvidenceTransaction(ctx, evidence.ID, transactionID); err != nil {
@@ -301,8 +303,8 @@ func (s *Service) Receive(ctx context.Context, merchantID, deviceID string, conf
 	}, nil
 }
 
-// rejectUntrustedSender records the rejection without keeping the message text.
-// The merchant can see that an attempt was made and why it was refused.
+
+
 func (s *Service) rejectUntrustedSender(ctx context.Context, merchantID, deviceID string, configVersion int, provider, senderAddress string, receivedAt time.Time) (Receipt, error) {
 	assessment := fraud.Evaluate(fraud.Input{
 		SenderTrusted: false, ParseStatus: "rejected", Structured: false,
@@ -396,6 +398,20 @@ func (s *Service) raiseEvents(ctx context.Context, merchantID, transactionID str
 	return nil
 }
 
+func riskFactorsOf(assessment fraud.Assessment) []store.RiskFactor {
+	factors := make([]store.RiskFactor, 0, len(assessment.Signals))
+	for _, signal := range assessment.Signals {
+		factors = append(factors, store.RiskFactor{
+			Kind:       signal.Kind,
+			Severity:   signal.Severity,
+			Score:      signal.Score,
+			Confidence: signal.Confidence,
+			Reason:     signal.Reason,
+		})
+	}
+	return factors
+}
+
 func trxIDOf(input *store.TransactionInput) string {
 	if input == nil {
 		return ""
@@ -431,9 +447,9 @@ func occurredAtOf(input *store.TransactionInput, fallback time.Time) time.Time {
 	return input.OccurredAt.UTC()
 }
 
-// riskThresholds reads the merchant's risk tolerance. A read failure falls back
-// to the default policy, because a database hiccup must not silently make every
-// payment allowed or every payment quarantined.
+
+
+
 func (s *Service) riskThresholds(ctx context.Context, merchantID string) fraud.Thresholds {
 	thresholds, err := s.store.GetRiskThresholds(ctx, merchantID)
 	if err != nil {

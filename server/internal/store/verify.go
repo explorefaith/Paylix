@@ -14,16 +14,16 @@ const (
 	ResultAlreadyUsed    = "already_used"
 )
 
-// ProvisionalResult is the one result an order may move on from. A payment that
-// has not arrived yet is not a verdict: the merchant's checkout asks again a few
-// seconds later, by which time the phone may have uploaded the SMS. Every other
-// stored result is a decision and is never replaced.
+
+
+
+
 const ProvisionalResult = ResultNotFound
 
-// RecordVerification stores the result for an order. A repeat keeps the first
-// decision, so an order that has been decided cannot be decided again. The one
-// exception is a provisional `not_found`, which a real outcome replaces — that is
-// what lets an order verify on a later attempt once the payment is known.
+
+
+
+
 func (s *Store) RecordVerification(ctx context.Context, merchantID, orderID, provider, trxID string, amountPaisa int64, result string) error {
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO verifications (merchant_id, order_id, provider, trx_id, amount_paisa, result)
@@ -36,9 +36,9 @@ func (s *Store) RecordVerification(ctx context.Context, merchantID, orderID, pro
 	return err
 }
 
-// VerificationResult returns the decision stored for an order, if one exists. A
-// provisional `not_found` is not a decision, so it reads as absent and the caller
-// falls back to the order's own state.
+
+
+
 func (s *Store) VerificationResult(ctx context.Context, merchantID, orderID string) (string, error) {
 	var result string
 	err := s.pool.QueryRow(ctx,
@@ -91,8 +91,8 @@ func (s *Store) ClaimVerification(ctx context.Context, merchantID, provider, trx
 	} else if err != nil {
 		return "", err
 	} else {
-		// A payment that was fully refunded can never settle an order again,
-		// even when the old claim is still the one on record.
+		
+		
 		var refunded int64
 		if err := tx.QueryRow(ctx,
 			`SELECT COALESCE(SUM(amount_paisa), 0) FROM refunds WHERE transaction_id = $1`,

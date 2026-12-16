@@ -1,4 +1,4 @@
-module paylix/server
+module swippay/server
 
 go 1.26.12
 

@@ -5,7 +5,7 @@ node_modules/
 .next/
 out/
 *.tsbuildinfo
-server/paylix-api
+server/swippay-api
 server/cmd/seed/seed
 server/coverage.out
 apps/mobile/android/.gradle/
