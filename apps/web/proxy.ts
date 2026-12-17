@@ -31,7 +31,7 @@ export function proxy(request: NextRequest) {
   
   
   
-  if (path.startsWith("/dashboard") && !request.cookies.get("swippay_session")) {
+  if (path.startsWith("/dashboard") && (!request.cookies.get("swippay_session") && !request.cookies.get("paylix_session"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 function csrfToken() {
-  const match = document.cookie.match(/(?:^|; )swippay_csrf=([^;]*)/);
+  const match = document.cookie.match(/(?:^|; )swippay_csrf=([^;]*)/) || document.cookie.match(/(?:^|; )paylix_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
