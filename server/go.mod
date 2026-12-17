@@ -1,6 +1,7 @@
 module swippay/server
 
 go 1.26.12
+# SwipPay cookie migration fix
 
 require (
 	github.com/golang-migrate/migrate/v4 v4.18.1
