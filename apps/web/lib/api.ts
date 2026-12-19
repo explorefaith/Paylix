@@ -53,9 +53,13 @@ export async function api<T>(
     }
     const waking = response.status === 502 || response.status === 503 || response.status === 504;
     if (!message) {
-      message = waking
-        ? "The server is starting up. This can take up to a minute on the free plan."
-        : "Something went wrong. Try again.";
+      if (waking) {
+        message = "The server is starting up. This can take up to a minute on the free plan.";
+      } else if (response.status === 404) {
+        message = "This feature is not available on the server yet. Try again later.";
+      } else {
+        message = "Something went wrong. Try again.";
+      }
     }
     if (response.status === 401 && typeof window !== "undefined") {
       
