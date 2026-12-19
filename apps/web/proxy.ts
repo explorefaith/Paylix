@@ -43,7 +43,9 @@ export function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(nonce, isCheckout ? "*" : "'none'");
 
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
+  // Use a CSP-specific name: x-nonce belongs to the paired device signature
+  // that /backend forwards, and overwriting it breaks every signed request.
+  requestHeaders.set("x-csp-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
