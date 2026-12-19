@@ -522,7 +522,7 @@ export function Dashboard() {
       </aside>
 
       <div className="app-body">
-        <header className={section === "transactions" || section === "trusted-senders" ? "app-topbar app-topbar-compact" : "app-topbar"}>
+        <header className={section === "transactions" || section === "trusted-senders" || section === "connected-phone" ? "app-topbar app-topbar-compact" : "app-topbar"}>
           <div className="topbar-heading">
             <button
               type="button"
@@ -536,7 +536,7 @@ export function Dashboard() {
             <div className="topbar-brand-mobile">
               <Brand small />
             </div>
-            {section !== "transactions" && section !== "trusted-senders" ? (
+            {section !== "transactions" && section !== "trusted-senders" && section !== "connected-phone" ? (
               <div className="topbar-heading-copy">
                 <h1>{active.title}</h1>
                 <p>{active.intro}</p>
