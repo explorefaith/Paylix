@@ -14,6 +14,7 @@ import {
   BadgeCheck,
   CircleX,
   Clock,
+  Inbox,
   LoaderCircle,
   ShieldAlert,
   WifiOff,
@@ -265,11 +266,22 @@ export function Table({ label, children }: { label?: string; children: ReactNode
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  children,
+  icon: Icon = Inbox,
+}: {
+  title: string;
+  children?: ReactNode;
+  icon?: LucideIcon;
+}) {
   return (
     <div className="empty-state">
+      <span className="empty-state-icon" aria-hidden="true">
+        <Icon size={18} />
+      </span>
       <strong>{title}</strong>
-      {children}
+      {children ? <p className="empty-state-text">{children}</p> : null}
     </div>
   );
 }

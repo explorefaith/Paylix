@@ -346,6 +346,8 @@ export function Dashboard() {
   }, [router]);
 
   const active = sections.find((item) => item.id === section) ?? sections[0];
+  /* Pair a device is the primary sidebar action, so it is not repeated in the navigation list. */
+  const navSections = sections.filter((item) => item.id !== "pair-phone");
   const retry = useCallback(() => window.location.reload(), []);
   const storeName = merchant?.business_name?.trim() || merchant?.email?.split("@")[0] || "SwipPay";
   const profileName = merchant?.business_name?.trim() || merchant?.full_name?.trim() || storeName;
@@ -461,15 +463,15 @@ export function Dashboard() {
               <input
                 value={navQuery}
                 onChange={(event) => setNavQuery(event.target.value)}
-                placeholder={t("nav.filter")}
-                aria-label={t("nav.filter")}
+                placeholder={t("nav.search")}
+                aria-label={t("nav.search")}
                 maxLength={40}
               />
             </div>
           ) : null}
           {GROUPS.map((group) => {
             const needle = navQuery.trim().toLowerCase();
-            const items = sections.filter((item) => {
+            const items = navSections.filter((item) => {
               if (item.group !== group) return false;
               if (!needle) return true;
               return t(item.label).toLowerCase().includes(needle) || t(group).toLowerCase().includes(needle);
@@ -501,7 +503,7 @@ export function Dashboard() {
           })}
           {!collapsedView &&
           navQuery.trim() &&
-          sections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) &&
+          navSections.every((item) => !t(item.label).toLowerCase().includes(navQuery.trim().toLowerCase())) &&
           !GROUPS.some((group) => t(group).toLowerCase().includes(navQuery.trim().toLowerCase())) ? (
             <p className="nav-empty">{t("nav.noMatches")}</p>
           ) : null}
@@ -550,7 +552,7 @@ export function Dashboard() {
             <VerifyEmailBanner onVerified={() => meState.reload()} />
           ) : null}
           <div className="dashboard-section" key={section}>
-            {section === "overview" ? <HomePanel /> : null}
+            {section === "overview" ? <HomePanel onNavigate={goTo} /> : null}
             {section === "transactions" ? <PaymentsPanel role={role} /> : null}
             {section === "fraud" ? <FraudReviewPanel /> : null}
             {section === "keys" ? <KeysPanel /> : null}

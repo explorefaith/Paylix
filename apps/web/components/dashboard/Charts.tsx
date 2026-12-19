@@ -14,7 +14,7 @@ export type SalesChartPoint = {
 
 const WIDTH = 1200;
 const HEIGHT = 320;
-const PAD = { top: 24, right: 18, bottom: 42, left: 18 };
+const PAD = { top: 22, right: 18, bottom: 40, left: 56 };
 const INNER_WIDTH = WIDTH - PAD.left - PAD.right;
 const INNER_HEIGHT = HEIGHT - PAD.top - PAD.bottom;
 const BASELINE = PAD.top + INNER_HEIGHT;
@@ -58,6 +58,15 @@ function tickIndices(count: number, range: string) {
   return Array.from(new Set(result));
 }
 
+/* A compact BDT label for the Y axis. Input is in paisa. */
+function axisLabel(paisa: number) {
+  const taka = paisa / 100;
+  if (taka >= 10_000_000) return `৳${(taka / 10_000_000).toFixed(taka >= 100_000_000 ? 0 : 1)}Cr`;
+  if (taka >= 100_000) return `৳${(taka / 100_000).toFixed(taka >= 1_000_000 ? 0 : 1)}L`;
+  if (taka >= 1_000) return `৳${(taka / 1_000).toFixed(taka >= 10_000 ? 0 : 1)}k`;
+  return `৳${Math.round(taka)}`;
+}
+
 export function SalesReportChart({
   points,
   range,
@@ -74,16 +83,16 @@ export function SalesReportChart({
 
   const hasData = points.some((point) => point.verified > 0 || point.received > 0);
 
-  const { coordinates, step } = useMemo(() => {
-    const max = Math.max(1, ...points.flatMap((point) => [point.verified, point.received]));
+  const { coordinates, step, max } = useMemo(() => {
+    const highest = Math.max(1, ...points.flatMap((point) => [point.verified, point.received]));
     const gap = points.length > 1 ? INNER_WIDTH / (points.length - 1) : 0;
     const list: ChartCoordinate[] = points.map((point, index) => ({
       ...point,
       x: points.length === 1 ? PAD.left + INNER_WIDTH / 2 : PAD.left + index * gap,
-      yVerified: coordinateY(point.verified, max),
-      yReceived: coordinateY(point.received, max),
+      yVerified: coordinateY(point.verified, highest),
+      yReceived: coordinateY(point.received, highest),
     }));
-    return { coordinates: list, step: gap };
+    return { coordinates: list, step: gap, max: highest };
   }, [points]);
 
   const verifiedPath = useMemo(
@@ -100,8 +109,8 @@ export function SalesReportChart({
     return (
       <div className="sales-zero" role="status">
         <span className="sales-zero-mark" aria-hidden="true" />
-        <strong>No sales data for this period.</strong>
-        <span>Verified sales in the selected range will appear here.</span>
+        <strong>No sales data yet.</strong>
+        <span>Verified sales for the selected period will appear here.</span>
       </div>
     );
   }
@@ -128,14 +137,23 @@ export function SalesReportChart({
         {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
           const y = PAD.top + INNER_HEIGHT * fraction;
           return (
-            <line
-              key={fraction}
-              className="sales-grid-line"
-              x1={PAD.left}
-              x2={WIDTH - PAD.right}
-              y1={y}
-              y2={y}
-            />
+            <g key={fraction}>
+              <line
+                className="sales-grid-line"
+                x1={PAD.left}
+                x2={WIDTH - PAD.right}
+                y1={y}
+                y2={y}
+              />
+              <text
+                className="sales-axis-label sales-axis-label--y"
+                x={PAD.left - 10}
+                y={y + 4}
+                textAnchor="end"
+              >
+                {axisLabel(max * (1 - fraction))}
+              </text>
+            </g>
           );
         })}
 
@@ -203,7 +221,7 @@ export function SalesReportChart({
         <div
           className="sales-tooltip"
           style={{
-            left: `${Math.min(88, Math.max(12, (active.x / WIDTH) * 100))}%`,
+            left: `${Math.min(84, Math.max(16, (active.x / WIDTH) * 100))}%`,
             top: `${(Math.min(active.yVerified, active.yReceived) / HEIGHT) * 100}%`,
           }}
           role="status"
